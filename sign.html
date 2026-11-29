@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>חתימה על מסמך</title>
+<meta name="theme-color" content="#14112b">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* 29.11.2026 איילת: «פידיאף שיודע לרשום חתימות וחותמות» — שלה ושל השותפים.
+   המסמך לא עולה לשום מקום: נפתח, נחתם ונשמר בדפדפן בלבד (pdf.js לתצוגה, pdf-lib לשמירה).
+   רק תמונות החתימות/חותמות נשמרות בענן (public.mc_sigs, RLS — רק bills.ayelet). */
+:root{
+  --bg:#eef0fa; --card:#fff; --line:rgba(80,70,150,.16); --ink:#1d1a33; --ink2:#4b4766; --ink3:#7d7998;
+  --acc:#6a57de; --acc2:#8b7bff; --acc-soft:rgba(106,87,222,.10); --bad:#d6455a; --ok:#1f9d6a;
+  --r:14px; --shadow:0 8px 26px rgba(46,36,120,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Heebo,system-ui,sans-serif}
+button,input,select{font:inherit}
+.hid{display:none!important}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header h1{margin:0;font-size:20px;font-weight:700}
+header .sp{flex:1}
+a.back{color:var(--acc);text-decoration:none;font-weight:500}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{background:var(--acc2)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{padding:4px 10px;font-size:13px}
+.wrap{display:grid;grid-template-columns:290px 1fr;gap:18px;padding:18px 20px;align-items:start}
+aside{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto}
+aside h2{font-size:15px;margin:0 0 8px}
+.note{color:var(--ink3);font-size:13px;margin:4px 0 10px}
+.lib{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.sig{border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:#fff;position:relative;text-align:center}
+.sig:hover{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.sig img{max-width:100%;height:54px;object-fit:contain;display:block;margin:0 auto}
+.sig span{display:block;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sig .del{position:absolute;top:2px;left:4px;border:0;background:none;color:var(--ink3);cursor:pointer;font-size:14px;line-height:1;padding:2px}
+.sig .del:hover{color:var(--bad)}
+.grp{font-size:13px;font-weight:600;color:var(--ink2);margin:10px 0 6px}
+main{min-width:0}
+.drop{border:2px dashed var(--line);border-radius:var(--r);background:var(--card);padding:40px 20px;text-align:center;color:var(--ink2)}
+.drop.over{border-color:var(--acc);background:var(--acc-soft)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar .nm{font-weight:600;max-width:40ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pages{display:flex;flex-direction:column;align-items:center;gap:16px}
+.page{position:relative;background:#fff;box-shadow:var(--shadow);user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.page canvas{display:block;width:100%;height:100%}
+.page .pn{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:12px;color:var(--ink3)}
+.it{position:absolute;border:1px dashed transparent;cursor:move;touch-action:none}
+.it img{width:100%;height:100%;display:block;pointer-events:none}
+.it:hover,.it.sel{border-color:var(--acc)}
+.it .x,.it .rs{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;border:2px solid #fff;display:none;align-items:center;justify-content:center;font-size:13px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.it.sel .x,.it.sel .rs,.it:hover .x,.it:hover .rs{display:flex}
+.it .x{top:-11px;right:-11px;cursor:pointer;background:var(--bad)}
+.it .rs{bottom:-11px;left:-11px;cursor:nesw-resize;touch-action:none}
+.msg{margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--acc-soft);color:var(--ink)}
+.msg.bad{background:rgba(214,69,90,.10);color:var(--bad)}
+dialog{border:0;border-radius:var(--r);padding:18px;width:min(560px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,17,43,.45)}
+dialog h3{margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.row label{color:var(--ink2);font-size:14px}
+.inp{border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-width:0;flex:1}
+.tabs{display:flex;gap:6px;margin:10px 0}
+.tabs button{flex:1}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.prev{border:1px solid var(--line);border-radius:10px;min-height:140px;display:flex;align-items:center;justify-content:center;
+  background-image:linear-gradient(45deg,#f1f0f7 25%,transparent 25%),linear-gradient(-45deg,#f1f0f7 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#f1f0f7 75%),linear-gradient(-45deg,transparent 75%,#f1f0f7 75%);
+  background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0}
+.prev img{max-width:100%;max-height:220px}
+#pad{width:100%;height:200px;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;display:block}
+.gate{max-width:520px;margin:60px auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;text-align:center}
+@media (max-width:820px){
+  .wrap{grid-template-columns:1fr;padding:12px}
+  aside{position:static;max-height:none}
+  .lib{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>חתימה על מסמך</h1>
+  <span class="sp"></span>
+  <a class="back" href="mission.html">← מרכז הבקרה</a>
+</header>
+
+<div class="gate hid" id="gate">
+  <h2>צריך להתחבר</h2>
+  <p>הדף הזה פתוח רק לך. פתחי קודם את מרכז הבקרה והתחברי שם, ואז חזרי לכאן מהקיצור «חתימה על מסמך».</p>
+  <a class="btn pri" href="mission.html">למרכז הבקרה</a>
+</div>
+
+<div class="wrap hid" id="app">
+  <aside>
+    <h2>חתימות וחותמות</h2>
+    <div class="note">לוחצים על חתימה או חותמת והיא נכנסת לעמוד שמול העיניים. אחר כך גוררים אותה למקום, ומגדילים או מקטינים מהעיגול שבפינה.</div>
+    <div id="lib"></div>
+    <button class="btn" id="bNew" type="button">＋ חתימה או חותמת חדשה</button>
+    <div class="grp">עוד</div>
+    <button class="btn" id="bDate" type="button">תאריך של היום</button>
+    <div class="note" id="libMsg"></div>
+  </aside>
+
+  <main>
+    <div class="drop" id="drop">
+      <p><b>גררי לכאן קובץ PDF</b> או</p>
+      <button class="btn pri" id="bPick" type="button">בחירת קובץ PDF</button>
+      <p class="note">הקובץ לא עולה לשום מקום. הוא נפתח, נחתם ונשמר רק במחשב שלך.</p>
+    </div>
+    <div id="doc" class="hid">
+      <div class="bar">
+        <span class="nm" id="docName"></span>
+        <span class="sp" style="flex:1"></span>
+        <button class="btn" id="bOther" type="button">מסמך אחר</button>
+        <button class="btn pri" id="bSave" type="button">שמירת המסמך החתום</button>
+      </div>
+      <div id="docMsg"></div>
+      <div class="pages" id="pages"></div>
+    </div>
+    <input type="file" id="fPdf" accept="application/pdf,.pdf" class="hid">
+  </main>
+</div>
+
+<dialog id="dNew">
+  <h3>חתימה או חותמת חדשה</h3>
+  <div class="row">
+    <label for="nLabel">של מי / מה זה</label>
+    <input class="inp" id="nLabel" placeholder="למשל: איילת — חתימה, חותמת אסא">
+  </div>
+  <div class="row">
+    <label><input type="radio" name="nKind" value="sig" checked> חתימה</label>
+    <label><input type="radio" name="nKind" value="stamp"> חותמת</label>
+  </div>
+  <div class="tabs">
+    <button class="btn on" id="tImg" type="button">מתמונה</button>
+    <button class="btn" id="tDraw" type="button">ציור בעכבר / באצבע</button>
+  </div>
+  <div id="pImg">
+    <div class="row">
+      <button class="btn" id="bImg" type="button">בחירת תמונה</button>
+      <span class="note">או הדבקה (Ctrl+V). חתימה על דף לבן, מצולמת ישר.</span>
+      <input type="file" id="fImg" accept="image/*" class="hid">
+    </div>
+    <div class="row">
+      <label for="thr">ניקוי הרקע</label>
+      <input type="range" id="thr" min="120" max="245" value="200" style="flex:1">
+    </div>
+  </div>
+  <div id="pDraw" class="hid">
+    <canvas id="pad"></canvas>
+    <div class="row"><button class="btn sm" id="bClear" type="button">ניקוי</button></div>
+  </div>
+  <div class="prev" id="prev"><span class="note">כאן תופיע התמונה הנקייה</span></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <span class="note" id="nMsg" style="flex:1"></span>
+    <button class="btn" id="bCancel" type="button">ביטול</button>
+    <button class="btn pri" id="bKeep" type="button" disabled>שמירה</button>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+(function(){
+'use strict';
+var SB='https://mjhywoiwdvuxymuyhhdc.supabase.co';
+var KEY='sb_publishable_c7Y5hKxAqpzIFhhbuhNS2g_u55YKB90';
+var SK='mc-session';   /* אותו חיבור כמו מרכז הבקרה (אותו אתר) */
+var $=function(i){return document.getElementById(i);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ---------- חיבור לענן (כמו במרכז הבקרה) ---------- */
+var S=null, TEST=/[?&]test=1\b/.test(location.search);
+function loadS(){ try{ S=JSON.parse(localStorage.getItem(SK)||'null'); }catch(_){ S=null; } }
+function saveS(o){ S=o; try{ localStorage.setItem(SK,JSON.stringify(o)); }catch(_){} }
+var _ref=null;
+function fresh(){
+  loadS();
+  if(!S) return Promise.reject(new Error('אין חיבור'));
+  if((S.expires_at||0)-Date.now()/1000>120) return Promise.resolve(S);
+  if(!_ref) _ref=fetch(SB+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:S.refresh_token})})
+    .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.msg||j.error_description||'החיבור פג'); return j; }); })
+    .then(function(j){ saveS({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:(j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600)),email:(j.user&&j.user.email)||S.email||''}); _ref=null; return S; },
+          function(e){ _ref=null; throw e; });
+  return _ref;
+}
+function api(method,q,body){
+  return fresh().then(function(){ return fetch(SB+'/rest/v1/'+q,{method:method,headers:{'apikey':KEY,'Authorization':'Bearer '+S.access_token,'Content-Type':'application/json','Prefer':'return=representation'},body:body==null?undefined:JSON.stringify(body)}); })
+    .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t||('שגיאה '+r.status)); return t?JSON.parse(t):null; }); });
+}
+
+/* ---------- ספריית החתימות ---------- */
+var SIGS=[];
+function libRender(){
+  var h='', groups=[['sig','חתימות'],['stamp','חותמות']];
+  groups.forEach(function(g){
+    var list=SIGS.filter(function(s){ return s.kind===g[0]; });
+    h+='<div class="grp">'+g[1]+'</div>';
+    if(!list.length){ h+='<div class="note">עוד אין. ＋ למטה.</div>'; return; }
+    h+='<div class="lib">'+list.map(function(s){
+      return '<div class="sig" data-id="'+esc(s.id)+'" title="להוסיף לעמוד"><button class="del" type="button" data-del="'+esc(s.id)+'" aria-label="מחיקה">×</button>'+
+        '<img alt="" src="'+esc(s.png)+'"><span>'+esc(s.label)+'</span></div>'; }).join('')+'</div>';
+  });
+  $('lib').innerHTML=h;
+}
+function libLoad(){
+  if(TEST){ libRender(); return Promise.resolve(); }
+  return api('GET','mc_sigs?select=id,label,kind,png,w,h&deleted=eq.false&order=created_at').then(function(r){ SIGS=r||[]; libRender(); })
+    .catch(function(e){ $('libMsg').textContent='לא הצלחתי לטעון את החתימות: '+e.message; });
+}
+$('lib').addEventListener('click',function(e){
+  var d=e.target.closest('[data-del]');
+  if(d){ e.stopPropagation(); var s=SIGS.filter(function(x){ return x.id===d.getAttribute('data-del'); })[0]; if(!s) return;
+    if(!confirm('למחוק את «'+s.label+'» מהרשימה?')) return;
+    (TEST?Promise.resolve():api('PATCH','mc_sigs?id=eq.'+encodeURIComponent(s.id),{deleted:true})).then(function(){ SIGS=SIGS.filter(function(x){ return x!==s; }); libRender(); },
+      function(er){ alert('לא נמחק: '+er.message); });
+    return; }
+  var c=e.target.closest('[data-id]'); if(!c) return;
+  var s2=SIGS.filter(function(x){ return x.id===c.getAttribute('data-id'); })[0];
+  if(s2) addItem(s2.png, s2.w, s2.h, s2.kind);
+});
+
+/* ---------- ניקוי רקע: לבן → שקוף, חיתוך לגבולות הדיו ---------- */
+function cleanImage(img, thr){
+  var max=1400, sc=Math.min(1, max/Math.max(img.naturalWidth||img.width, img.naturalHeight||img.height));
+  var W=Math.max(1,Math.round((img.naturalWidth||img.width)*sc)), H=Math.max(1,Math.round((img.naturalHeight||img.height)*sc));
+  var c=document.createElement('canvas'); c.width=W; c.height=H;
+  var x=c.getContext('2d'); x.drawImage(img,0,0,W,H);
+  var d=x.getImageData(0,0,W,H), p=d.data, soft=45, minX=W, minY=H, maxX=-1, maxY=-1;
+  for(var i=0,n=W*H;i<n;i++){
+    var o=i*4, r=p[o], g=p[o+1], b=p[o+2], a0=p[o+3];
+    var lum=0.299*r+0.587*g+0.114*b;
+    var a = lum>=thr ? 0 : (lum<=thr-soft ? 255 : Math.round(255*(thr-lum)/soft));
+    a=Math.min(a,a0);
+    p[o+3]=a;
+    if(a>40){ var px=i%W, py=(i/W)|0; if(px<minX)minX=px; if(px>maxX)maxX=px; if(py<minY)minY=py; if(py>maxY)maxY=py; }
+  }
+  if(maxX<0) return null;
+  x.putImageData(d,0,0);
+  var pad=6; minX=Math.max(0,minX-pad); minY=Math.max(0,minY-pad); maxX=Math.min(W-1,maxX+pad); maxY=Math.min(H-1,maxY+pad);
+  var o2=document.createElement('canvas'); o2.width=maxX-minX+1; o2.height=maxY-minY+1;
+  o2.getContext('2d').drawImage(c,minX,minY,o2.width,o2.height,0,0,o2.width,o2.height);
+  return {png:o2.toDataURL('image/png'), w:o2.width, h:o2.height};
+}
+
+/* ---------- חלון «חתימה חדשה» ---------- */
+var srcImg=null, cur=null, mode='img';
+function showPrev(){
+  if(mode==='img'){ cur=srcImg?cleanImage(srcImg, +$('thr').value):null; }
+  else { cur=cleanImage($('pad'), 250); }
+  $('prev').innerHTML=cur?'<img alt="" src="'+cur.png+'">':'<span class="note">כאן תופיע התמונה הנקייה</span>';
+  $('bKeep').disabled=!cur;
+}
+function loadImgFile(f){
+  if(!f||!/^image\//.test(f.type)){ $('nMsg').textContent='צריך קובץ תמונה'; return; }
+  var u=URL.createObjectURL(f), im=new Image();
+  im.onload=function(){ srcImg=im; $('nMsg').textContent=''; showPrev(); };
+  im.onerror=function(){ $('nMsg').textContent='לא הצלחתי לפתוח את התמונה'; };
+  im.src=u;
+}
+$('bNew').onclick=function(){ srcImg=null; cur=null; $('nLabel').value=''; $('nMsg').textContent=''; setMode('img'); padClear(); showPrev(); $('dNew').showModal(); $('nLabel').focus(); };
+$('bCancel').onclick=function(){ $('dNew').close(); };
+$('bImg').onclick=function(){ $('fImg').click(); };
+$('fImg').onchange=function(){ loadImgFile(this.files[0]); this.value=''; };
+$('thr').oninput=function(){ if(srcImg) showPrev(); };
+document.addEventListener('paste',function(e){
+  if(!$('dNew').open) return;
+  var it=[].slice.call((e.clipboardData||{}).items||[]).filter(function(i){ return /^image\//.test(i.type); })[0];
+  if(it){ setMode('img'); loadImgFile(it.getAsFile()); e.preventDefault(); }
+});
+function setMode(m){ mode=m; $('tImg').classList.toggle('on',m==='img'); $('tDraw').classList.toggle('on',m==='draw');
+  $('pImg').classList.toggle('hid',m!=='img'); $('pDraw').classList.toggle('hid',m!=='draw'); if(m==='draw') padSize(); showPrev(); }
+$('tImg').onclick=function(){ setMode('img'); };
+$('tDraw').onclick=function(){ setMode('draw'); };
+/* ציור */
+var pad=$('pad'), pctx=pad.getContext('2d'), drawing=false, lastP=null, padDirty=false;
+function padSize(){ var r=pad.getBoundingClientRect(); if(!r.width) return; var dpr=Math.max(2,window.devicePixelRatio||1);
+  if(pad.width!==Math.round(r.width*dpr)){ pad.width=Math.round(r.width*dpr); pad.height=Math.round(r.height*dpr); padClear(); } }
+function padClear(){ pctx.fillStyle='#fff'; pctx.fillRect(0,0,pad.width,pad.height); padDirty=false; if(mode==='draw') showPrev(); }
+function padPt(e){ var r=pad.getBoundingClientRect(); return {x:(e.clientX-r.left)*pad.width/r.width, y:(e.clientY-r.top)*pad.height/r.height}; }
+pad.addEventListener('pointerdown',function(e){ drawing=true; pad.setPointerCapture(e.pointerId); lastP=padPt(e); });
+pad.addEventListener('pointermove',function(e){ if(!drawing) return; var p=padPt(e);
+  pctx.strokeStyle='#0b2a8a'; pctx.lineWidth=Math.max(3,pad.width/220); pctx.lineCap='round'; pctx.lineJoin='round';
+  pctx.beginPath(); pctx.moveTo(lastP.x,lastP.y); pctx.lineTo(p.x,p.y); pctx.stroke(); lastP=p; padDirty=true; });
+function padUp(){ if(drawing){ drawing=false; showPrev(); } }
+pad.addEventListener('pointerup',padUp); pad.addEventListener('pointercancel',padUp);
+$('bClear').onclick=padClear;
+$('bKeep').onclick=function(){
+  var label=($('nLabel').value||'').trim(), kind=(document.querySelector('input[name=nKind]:checked')||{}).value||'sig';
+  if(!label){ $('nMsg').textContent='כתבי של מי החתימה או החותמת'; $('nLabel').focus(); return; }
+  if(!cur) return;
+  var b=this; b.disabled=true; $('nMsg').textContent='שומרת…';
+  var row={label:label,kind:kind,png:cur.png,w:cur.w,h:cur.h};
+  (TEST?Promise.resolve([Object.assign({id:'t'+Date.now()},row)]):api('POST','mc_sigs',row)).then(function(r){
+    SIGS.push(r[0]); libRender(); $('dNew').close(); })
+  .catch(function(e){ $('nMsg').textContent='לא נשמר: '+e.message; b.disabled=false; });
+};
+
+/* ---------- המסמך ---------- */
+var DOC=null;   /* {name, bytes, pdf, pages:[{el, vp1, rot}]} */
+var ITEMS=[];   /* {el, page, fx, fy, fw, fh, png} — מיקום כחלק מהעמוד */
+function msg(t,bad){ $('docMsg').innerHTML=t?'<div class="msg'+(bad?' bad':'')+'">'+esc(t)+'</div>':''; }
+$('bPick').onclick=function(){ $('fPdf').click(); };
+$('bOther').onclick=function(){ if(ITEMS.length && !confirm('לסגור את המסמך? החתימות שהוספת עליו לא יישמרו.')) return; closeDoc(); $('fPdf').click(); };
+$('fPdf').onchange=function(){ var f=this.files[0]; this.value=''; if(f) openFile(f); };
+var drop=$('drop');
+['dragenter','dragover'].forEach(function(t){ document.addEventListener(t,function(e){ if(e.dataTransfer&&[].indexOf.call(e.dataTransfer.types||[],'Files')>=0){ e.preventDefault(); drop.classList.add('over'); } }); });
+['dragleave','drop'].forEach(function(t){ document.addEventListener(t,function(e){ if(t==='dragleave'&&e.relatedTarget) return; drop.classList.remove('over'); }); });
+document.addEventListener('drop',function(e){ var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0]; if(!f) return; e.preventDefault();
+  if(DOC && ITEMS.length && !confirm('לסגור את המסמך הפתוח ולפתוח את החדש?')) return; openFile(f); });
+function closeDoc(){ DOC=null; ITEMS=[]; $('pages').innerHTML=''; $('doc').classList.add('hid'); $('drop').classList.remove('hid'); msg(''); }
+function openFile(f){
+  if(!/\.pdf$/i.test(f.name) && f.type!=='application/pdf'){ alert('אפשר לפתוח כאן רק קובץ PDF'); return; }
+  f.arrayBuffer().then(function(buf){ return openBytes(new Uint8Array(buf), f.name); });
+}
+function openBytes(bytes, name){
+  closeDoc();
+  $('drop').classList.add('hid'); $('doc').classList.remove('hid'); $('docName').textContent=name; msg('פותחת…');
+  return pdfjsLib.getDocument({data:bytes.slice()}).promise.then(function(pdf){
+    DOC={name:name, bytes:bytes, pdf:pdf, pages:[]};
+    var chain=Promise.resolve();
+    for(var i=1;i<=pdf.numPages;i++) (function(n){ chain=chain.then(function(){ return renderPage(n); }); })(i);
+    return chain.then(function(){ msg(''); });
+  }).catch(function(e){
+    var t=/password/i.test(e&&e.name||'')||/password/i.test(e&&e.message||'')?'המסמך נעול בסיסמה. צריך קודם לפתוח אותו בלי סיסמה (למשל «הדפסה ← שמירה כ-PDF»), ואז לחתום.':'לא הצלחתי לפתוח את הקובץ: '+(e&&e.message||e);
+    msg(t,true);
+  });
+}
+function pageWidth(){ return Math.min(900, ($('pages').clientWidth||800)-4); }
+function renderPage(n){
+  return DOC.pdf.getPage(n).then(function(pg){
+    var vp1=pg.getViewport({scale:1});
+    var cssW=pageWidth(), cssH=cssW*vp1.height/vp1.width;
+    var dpr=Math.min(2,window.devicePixelRatio||1);
+    var vp=pg.getViewport({scale:cssW/vp1.width*dpr});
+    var el=document.createElement('div'); el.className='page'; el.style.width=cssW+'px'; el.style.height=cssH+'px'; el.dataset.n=n;
+    var cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height); el.appendChild(cv);
+    var pn=document.createElement('div'); pn.className='pn'; pn.textContent='עמוד '+n+' מתוך '+DOC.pdf.numPages; el.appendChild(pn);
+    $('pages').appendChild(el);
+    DOC.pages[n-1]={el:el, vp1:vp1, rot:pg.rotate||0};
+    return pg.render({canvasContext:cv.getContext('2d'), viewport:vp}).promise;
+  });
+}
+function visiblePage(){
+  if(!DOC||!DOC.pages.length) return null;
+  var best=null, bestV=-1, vh=window.innerHeight;
+  DOC.pages.forEach(function(p,i){ var r=p.el.getBoundingClientRect(); var v=Math.min(r.bottom,vh)-Math.max(r.top,0); if(v>bestV){ bestV=v; best=i; } });
+  return best;
+}
+function addItem(png, w, h, kind){
+  if(!DOC){ alert('קודם פותחים מסמך PDF'); return; }
+  var pi=visiblePage(), P=DOC.pages[pi], r=P.el.getBoundingClientRect();
+  var fw=kind==='stamp'?0.22:0.26;                         /* רוחב התחלתי כחלק מרוחב העמוד */
+  var fh=fw*r.width*(h||1)/(w||1)/r.height;
+  var vis=Math.max(0,-r.top)+Math.min(window.innerHeight,r.bottom)-Math.max(0,r.top);
+  var fy=Math.min(1-fh, Math.max(0, (Math.max(0,-r.top)+Math.max(40,vis/2))/r.height - fh/2));
+  var it={page:pi, fx:0.5-fw/2, fy:fy, fw:fw, fh:fh, png:png};
+  makeItemEl(it); ITEMS.push(it); select(it);
+}
+function makeItemEl(it){
+  var el=document.createElement('div'); el.className='it';
+  el.innerHTML='<img alt="" src="'+it.png+'"><span class="x" title="להסיר">×</span><span class="rs" title="להגדיל / להקטין"></span>';
+  it.el=el; DOC.pages[it.page].el.appendChild(el); place(it);
+  el.querySelector('.x').addEventListener('pointerdown',function(e){ e.stopPropagation(); e.preventDefault();
+    el.remove(); ITEMS=ITEMS.filter(function(x){ return x!==it; }); });
+  el.addEventListener('pointerdown',function(e){ if(e.target.classList.contains('x')) return; select(it); startDrag(e, it, e.target.classList.contains('rs')); });
+}
+function place(it){ var s=it.el.style; s.left=(it.fx*100)+'%'; s.top=(it.fy*100)+'%'; s.width=(it.fw*100)+'%'; s.height=(it.fh*100)+'%'; }
+function select(it){ ITEMS.forEach(function(x){ x.el&&x.el.classList.toggle('sel',x===it); }); }
+document.addEventListener('pointerdown',function(e){ if(!e.target.closest('.it')) select(null); });
+function startDrag(e, it, resize){
+  e.preventDefault();
+  var pageEl=DOC.pages[it.page].el, R=pageEl.getBoundingClientRect(), sx=e.clientX, sy=e.clientY, o={fx:it.fx,fy:it.fy,fw:it.fw,fh:it.fh}, ratio=it.fh*R.height/(it.fw*R.width);
+  it.el.setPointerCapture(e.pointerId);
+  function mv(ev){
+    var dx=(ev.clientX-sx)/R.width, dy=(ev.clientY-sy)/R.height;
+    if(resize){   /* ידית בפינה השמאלית-תחתונה: הפינה הימנית-עליונה נשארת במקום */
+      var nw=Math.max(0.04, Math.min(o.fx+o.fw, o.fw-dx));
+      it.fw=nw; it.fh=nw*R.width*ratio/R.height; it.fx=o.fx+o.fw-nw;
+      if(it.fy+it.fh>1){ it.fh=1-it.fy; it.fw=it.fh*R.height/ratio/R.width; it.fx=o.fx+o.fw-it.fw; }
+    } else {
+      it.fx=Math.min(1-it.fw, Math.max(0, o.fx+dx)); it.fy=Math.min(1-it.fh, Math.max(0, o.fy+dy));
+    }
+    place(it);
+  }
+  function up(){ it.el.removeEventListener('pointermove',mv); it.el.removeEventListener('pointerup',up); it.el.removeEventListener('pointercancel',up); }
+  it.el.addEventListener('pointermove',mv); it.el.addEventListener('pointerup',up); it.el.addEventListener('pointercancel',up);
+}
+/* תאריך של היום — נוצר כתמונה כמו חתימה */
+$('bDate').onclick=function(){
+  var d=new Date(), t=('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear();
+  var c=document.createElement('canvas'), x=c.getContext('2d'), fs=64; x.font=fs+'px Heebo, Arial';
+  c.width=Math.ceil(x.measureText(t).width)+16; c.height=Math.round(fs*1.3);
+  x.font=fs+'px Heebo, Arial'; x.fillStyle='#0b2a8a'; x.textBaseline='middle'; x.fillText(t,8,c.height/2);
+  addItem(c.toDataURL('image/png'), c.width, c.height, 'date');
+};
+
+/* ---------- שמירה: כל פריט נצרב במקום שבו הוא מוצג (כולל עמודים מסובבים ותיבת חיתוך) ---------- */
+function signedBytes(){
+  var L=PDFLib;
+  return L.PDFDocument.load(DOC.bytes.slice(), {updateMetadata:false}).then(function(pdf){
+    var cache={}, pages=pdf.getPages(), chain=Promise.resolve();
+    ITEMS.forEach(function(it){ chain=chain.then(function(){
+      var emb=cache[it.png]?Promise.resolve(cache[it.png]):pdf.embedPng(it.png).then(function(im){ cache[it.png]=im; return im; });
+      return emb.then(function(im){
+        var P=DOC.pages[it.page], vp=P.vp1, W=vp.width, H=vp.height;
+        var a=vp.convertToPdfPoint(it.fx*W, (it.fy+it.fh)*H);       /* הפינה השמאלית-תחתונה כפי שהיא מוצגת */
+        pages[it.page].drawImage(im,{x:a[0], y:a[1], width:it.fw*W, height:it.fh*H, rotate:L.degrees(P.rot)});
+      });
+    }); });
+    return chain.then(function(){ return pdf.save(); });
+  });
+}
+function downloadName(){ return DOC.name.replace(/\.pdf$/i,'')+' - חתום.pdf'; }
+$('bSave').onclick=function(){
+  if(!ITEMS.length){ alert('עוד לא הוספת חתימה או חותמת'); return; }
+  var b=this; b.disabled=true; msg('שומרת…');
+  signedBytes().then(function(out){
+    var url=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
+    var a=document.createElement('a'); a.href=url; a.download=downloadName(); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },60000);
+    msg('נשמר: «'+downloadName()+'» (בתיקיית ההורדות).');
+  }).catch(function(e){
+    msg(/encrypt/i.test(e&&e.message||'')?'המסמך מוגן ואי אפשר לשנות אותו. צריך קודם לשמור אותו מחדש בלי הגנה («הדפסה ← שמירה כ-PDF»), ואז לחתום.':'לא נשמר: '+(e&&e.message||e), true);
+  }).then(function(){ b.disabled=false; });
+};
+
+/* לבדיקות (?test=1) */
+if(TEST) window.__sign={openBytes:openBytes, addItem:addItem, items:function(){ return ITEMS; }, signedBytes:signedBytes, setSigs:function(a){ SIGS=a; libRender(); }, cleanImage:cleanImage};
+
+/* ---------- כניסה ---------- */
+loadS();
+if(TEST || (S && S.access_token)){
+  if(!TEST && (S.email||'').toLowerCase()!=='bills.ayelet@gmail.com'){ $('gate').classList.remove('hid'); $('gate').querySelector('p').textContent='הדף הזה פתוח רק לאיילת.'; }
+  else { $('app').classList.remove('hid'); libLoad(); }
+} else $('gate').classList.remove('hid');
+})();
+</script>
+</body>
+</html>
