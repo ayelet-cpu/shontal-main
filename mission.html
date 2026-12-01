@@ -546,7 +546,7 @@ body.emb .wrap{padding-top:6px}
       <button class="btn" id="pnSend" title="רק השורות שמסומנות «לחשבת», מסודרות לפי הכותרות">📋 לשליחה לחשבת השכר</button>
       <button class="btn ghost" id="pnMine">🔒 מה שרק לי</button>
       <button class="btn ghost" id="pnRoy">❓ לשאול את רועי</button>
-      <button class="btn ghost" id="pnXlTop" title="מה שנשלח לחשבת — קובץ אקסל">⬇ אקסל</button>
+      <button class="btn ghost" id="pnXlTop" title="מה שנשלח לחשבת — אקסל, והמסמכים בתוכו">⬇ אקסל + מסמכים</button>
       <button class="btn ghost" id="pnPrTop" title="מה שנשלח לחשבת — הדפסה או PDF">🖨 הדפסה</button>
       <span class="pn-sum" id="pnSum"></span>
     </div>
@@ -1639,7 +1639,7 @@ function pnShow(mine){
     (open?'<div class="pn-sum" style="color:var(--warn)">שימי לב: '+open+' מהשורות האלה עוד לא סומנו «✓ נבדק».</div>':'')+
     (mine?'':'<div class="pn-sum">אפשר לתקן כאן לפני ההעתקה — התיקון לא נשמר ברשימה.</div>')+'</div>'+
     '<div class="dlg-f" style="flex-wrap:wrap"><button class="btn" id="pnCp" title="להדביק בוואטסאפ או במייל">העתקה לוואטסאפ</button>'+
-    '<button class="btn ghost" id="pnXl" title="קובץ אקסל להורדה">⬇ אקסל</button><button class="btn ghost" id="pnPr">🖨 הדפסה</button>'+(pfOfList.length?'<button class="btn ghost" id="pnFl">⬇ הקבצים ('+pfOfList.length+')</button><button class="btn ghost" id="pnFlPdf" title="כל המסמכים של השורות האלה — קובץ PDF אחד, לשלוח יחד עם האקסל">📎 כל המסמכים ב-PDF אחד</button>':'')+(canShare?'<button class="btn ghost" id="pnSh">שיתוף…</button>':'')+'<button class="btn ghost" id="pnC">סגירה</button></div></div>');
+    '<button class="btn ghost" id="pnXl" title="קובץ אקסל להורדה — המסמכים בתוכו">⬇ אקסל'+(pfOfList.length&&!roy?' + מסמכים':'')+'</button><button class="btn ghost" id="pnPr">🖨 הדפסה</button>'+(pfOfList.length?'<button class="btn ghost" id="pnFl">⬇ הקבצים ('+pfOfList.length+')</button><button class="btn ghost" id="pnFlPdf" title="כל המסמכים של השורות האלה — קובץ PDF אחד, לשלוח יחד עם האקסל">📎 כל המסמכים ב-PDF אחד</button>':'')+(canShare?'<button class="btn ghost" id="pnSh">שיתוף…</button>':'')+'<button class="btn ghost" id="pnC">סגירה</button></div></div>');
   $('pnX').onclick=$('pnC').onclick=closeLayer;
   $('pnCp').onclick=function(){ var v=$('pnTxt').value;
     (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){ toast('הועתק — אפשר להדביק בוואטסאפ או במייל'); },function(){ $('pnTxt').select(); toast('ההעתקה לא הצליחה — הטקסט מסומן, להעתיק ידנית'); }); };
@@ -1665,6 +1665,7 @@ function pnShow(mine){
   if(canShare) $('pnSh').onclick=function(){ navigator.share({text:$('pnTxt').value}).catch(function(){}); };
   var title=roy?'לבדוק עם רועי — '+pnRest+' '+pnMonName(pnMon):'הערות שכר '+pnRest+' — '+pnMonName(pnMon)+(mine?' (רק לי)':'');
   $('pnXl').onclick=function(){
+    if(!roy&&pfOfList.length){ toast('מכינה אקסל עם '+pfOfList.length+' המסמכים בפנים…'); pnXlsxDocs(list,title).then(function(){ toast('הורד — המסמכים בלשונית «מסמכים»'); },function(e){ toast('לא הורד: '+e.message); }); return; }
     toast('מכינה קובץ אקסל…');
     pnXlsLib().then(function(X){ X.writeFile(pnXlsBook(X,list,title,roy),title.replace(/[\\\/:*?"<>|]/g,'-')+'.xlsx'); }).catch(function(e){ toast(e.message); });
   };
@@ -1725,6 +1726,52 @@ function pnXlsBook(X,list,title,roy){
   ws['!rows']=rows; ws['!merges']=merges;
   var wb=X.utils.book_new(); X.utils.book_append_sheet(wb,ws,'הערות שכר'); wb.Workbook={Views:[{RTL:true}]};
   return wb;
+}
+/* 01.12.2026 (איילת: «עדיין אין באקסל מסמך» · «עדיין לא טוב»): הכפתור «⬇ אקסל» — המסמכים עצמם בתוך הקובץ.
+   ExcelJS (תמונות בתוך אקסל), PDF → כל עמוד כתמונה (pdf.js), וקישור מכל שורה ללשונית «מסמכים». */
+function pnXlsxDocs(list,title){
+  var EJ, srt=list.slice().sort(function(a,b){ var i=PN_SECS.indexOf(a.sec), j=PN_SECS.indexOf(b.sec); return (i<0?99:i)-(j<0?99:j)||a.sort-b.sort||a.id-b.id; });
+  function pages(f){
+    if(/pdf/.test(f.mime)||/\.pdf$/i.test(f.name)) return _pdfJs().then(function(J){ return J.getDocument({data:f.bytes.slice()}).promise; }).then(function(doc){
+      var out=[], ch=Promise.resolve();
+      for(var i=1;i<=doc.numPages;i++) (function(i){ ch=ch.then(function(){ return _pdfInk(doc,i,1.4).then(function(r){ out.push({d:r.c.toDataURL('image/jpeg',0.8),w:r.w,h:r.h}); }); }); })(i);
+      return ch.then(function(){ return out; }); });
+    return new Promise(function(ok,bad){ var u=URL.createObjectURL(new Blob([f.bytes],{type:f.mime||'image/jpeg'})), im=new Image();
+      im.onload=function(){ var c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; c.getContext('2d').drawImage(im,0,0); URL.revokeObjectURL(u);
+        ok([{d:c.toDataURL('image/jpeg',0.8),w:c.width,h:c.height}]); }; im.onerror=function(){ bad(new Error('תמונה לא נפתחה: '+f.name)); }; im.src=u; });
+  }
+  return loadLib('https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js','ExcelJS').then(function(E){ EJ=E;
+    var wb=new EJ.Workbook(), ws=wb.addWorksheet('לחשבת',{views:[{rightToLeft:true}]}), wd=wb.addWorksheet('מסמכים',{views:[{rightToLeft:true}]});
+    ws.columns=[{width:26},{width:80},{width:42}]; wd.columns=[{width:110}];
+    var line={style:'thin',color:{argb:'FFD9D4EA'}}, box={top:line,bottom:line,left:line,right:line}, al={horizontal:'right',vertical:'top',wrapText:true,readingOrder:'rtl'};
+    function put(row,vals,o){ var r=ws.getRow(row); vals.forEach(function(v,i){ var c=r.getCell(i+1); c.value=v; c.alignment=al; c.border=box; c.font=Object.assign({name:'Arial',size:11},o&&o.font||{}); if(o&&o.fill) c.fill={type:'pattern',pattern:'solid',fgColor:{argb:o.fill}}; }); if(o&&o.h) r.height=o.h; return r; }
+    var R=1; ws.mergeCells(R,1,R,3); put(R,[title,'',''],{font:{bold:true,size:15,color:{argb:'FF3B2F7A'}},fill:'FFEEE8FF',h:28}); R++;
+    put(R,['עובד','הערה','מסמכים (לחיצה — בלשונית «מסמכים»)'],{font:{bold:true,color:{argb:'FFFFFFFF'}},fill:'FF6B5BD6',h:20}); R++;
+    var D=1, jobs=[], links=[], lastSec=null;
+    srt.forEach(function(n){
+      if(n.sec!==lastSec){ lastSec=n.sec; ws.mergeCells(R,1,R,3); put(R,[n.sec,'',''],{font:{bold:true,size:12,color:{argb:'FF3B2F7A'}},fill:'FFF4F1FF',h:22}); R++; }
+      var sp=pnSplitName(n.text), fs=PF.filter(function(f){ return f.note_id===n.id; });
+      var det=sp[1].replace(/^בנק:\s*(.+?)\s*·\s*סניף\s*(.+?)\s*·\s*חשבון\s*(.+)$/m,'בנק: $1\nסניף: $2\nחשבון: $3');
+      var lines=0; det.split('\n').forEach(function(l){ lines+=Math.max(1,Math.ceil(l.length/70)); });
+      put(R,[sp[0],det,fs.length?'📎 '+fs.map(function(f){ return f.name; }).join('\n📎 '):''],{h:Math.max(20,lines*15+5,fs.length*15+5)});
+      ws.getCell(R,1).font={name:'Arial',size:11,bold:true};
+      if(fs.length){ links.push({row:R,emp:sp[0],files:fs}); }
+      R++;
+    });
+    /* המסמכים — לפי סדר השורות */
+    var ch=Promise.resolve();
+    links.forEach(function(L){ ch=ch.then(function(){
+      var first=D;
+      return L.files.reduce(function(p,f){ return p.then(function(){ return pfGet(f.id); }).then(function(x){
+        var hc=wd.getCell(D,1); hc.value=(L.emp?L.emp+' — ':'')+x.name; hc.font={name:'Arial',size:13,bold:true,color:{argb:'FF3B2F7A'}}; hc.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFEEE8FF'}}; hc.alignment=al; wd.getRow(D).height=24; D++;
+        return pages(x).then(function(pp){ pp.forEach(function(pg){ var w=Math.min(760,pg.w), h=Math.round(pg.h*w/pg.w);
+          var id=wb.addImage({base64:pg.d,extension:'jpeg'}); wd.addImage(id,{tl:{col:0,row:D-1},ext:{width:w,height:h}});
+          var rows=Math.ceil(h/20)+1; for(var k=0;k<rows;k++) wd.getRow(D+k).height=15; D+=rows; }); D++; },
+          function(e){ var c=wd.getCell(D,1); c.value='⚠ לא נפתח: '+x.name; D+=2; });
+      }); },Promise.resolve()).then(function(){ var c=ws.getCell(L.row,3), tx=String(c.value||'').replace(/"/g,"'"); c.value={formula:"HYPERLINK(\"#'מסמכים'!A"+first+"\",\""+tx+"\")",result:tx}; c.font={name:'Arial',size:11,color:{argb:'FF0563C1'},underline:true}; });
+    }); });
+    return ch.then(function(){ return wb.xlsx.writeBuffer(); });
+  }).then(function(buf){ snSave(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),title.replace(/[\\\/:*?"<>|]/g,'-')+'.xlsx'); });
 }
 function pnPrevShow(){
   var prev=pnMonths().filter(function(m){ return m<pnMon; })[0]; if(!prev) return;
