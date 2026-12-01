@@ -1462,11 +1462,17 @@ function pnNow(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()<9?'
 function pnMonths(r){ var o={}; PN.forEach(function(n){ if(n.rest===(r||pnRest)) o[n.month]=1; }); return Object.keys(o).sort().reverse(); }
 function pnOf(m){ return PN.filter(function(n){ return n.rest===pnRest&&n.month===m; }).sort(function(a,b){ return a.sort-b.sort||a.id-b.id; }); }
 function pnEditing(){ var a=document.activeElement; return !!(a&&a.classList&&(a.classList.contains('pn-t')||a.classList.contains('pn-qt'))); }
+/* 01.12.2026 (איילת: «כשאני לוחצת על תקין לא קורה כלום ורק בפעם השנייה נלחץ»): רענון מהענן באמצע לחיצה צייר את הרשימה מחדש
+   והלחיצה הלכה לאיבוד — בזמן שהעכבר/האצבע לחוצים, הציור נדחה לרגע שאחרי הלחיצה */
+var pnPtr=false, pnPend=false;
+function pnRender(){ if(pnPtr){ pnPend=true; return; } renderPN(); }
+document.addEventListener('pointerdown',function(e){ if(e.target.closest&&e.target.closest('#pnBody')) pnPtr=true; },true);
+document.addEventListener('pointerup',function(){ if(!pnPtr) return; setTimeout(function(){ pnPtr=false; if(pnPend){ pnPend=false; if(!pnEditing()) renderPN(); } },350); },true);
 function loadPN(){
   api('GET','mc_pay_files?deleted=eq.false&select=id,note_id,name,mime,bytes&order=id.asc&limit=3000').then(function(r){
-    var sig=JSON.stringify(r||[]); if(sig!==JSON.stringify(PF)){ PF=r||[]; if(!pnEditing()) renderPN(); } },function(){});
+    var sig=JSON.stringify(r||[]); if(sig!==JSON.stringify(PF)){ PF=r||[]; if(!pnEditing()) pnRender(); } },function(){});
   return api('GET','mc_pay_notes?deleted=eq.false&select=id,rest,month,sec,text,for_acc,keep,state,roy_q,sort,sn_id,task_id&order=month.desc,sort.asc,id.asc&limit=2000')
-    .then(function(rows){ PN=rows||[]; var sig=JSON.stringify(PN); if(sig!==pnSig&&!pnEditing()){ pnSig=sig; renderPN(); } if(typeof renderSN==='function'&&SN.length) renderSN(); });
+    .then(function(rows){ PN=rows||[]; var sig=JSON.stringify(PN); if(sig!==pnSig&&!pnEditing()){ pnSig=sig; pnRender(); } if(typeof renderSN==='function'&&SN.length) renderSN(); });
 }
 function renderPN(){
   $('pnRest').innerHTML=PN_RESTS.map(function(r){ return '<button class="tab'+(pnRest===r?' on':'')+'" data-pnr="'+esc(r)+'">'+esc(r)+'</button>'; }).join('');
@@ -1629,12 +1635,29 @@ function pnShow(mine){
     (open?'<div class="pn-sum" style="color:var(--warn)">שימי לב: '+open+' מהשורות האלה עוד לא סומנו «✓ נבדק».</div>':'')+
     (mine?'':'<div class="pn-sum">אפשר לתקן כאן לפני ההעתקה — התיקון לא נשמר ברשימה.</div>')+'</div>'+
     '<div class="dlg-f" style="flex-wrap:wrap"><button class="btn" id="pnCp" title="להדביק בוואטסאפ או במייל">העתקה לוואטסאפ</button>'+
-    '<button class="btn ghost" id="pnXl" title="קובץ אקסל להורדה">⬇ אקסל</button><button class="btn ghost" id="pnPr">🖨 הדפסה</button>'+(pfOfList.length?'<button class="btn ghost" id="pnFl">⬇ הקבצים ('+pfOfList.length+')</button>':'')+(canShare?'<button class="btn ghost" id="pnSh">שיתוף…</button>':'')+'<button class="btn ghost" id="pnC">סגירה</button></div></div>');
+    '<button class="btn ghost" id="pnXl" title="קובץ אקסל להורדה">⬇ אקסל</button><button class="btn ghost" id="pnPr">🖨 הדפסה</button>'+(pfOfList.length?'<button class="btn ghost" id="pnFl">⬇ הקבצים ('+pfOfList.length+')</button><button class="btn ghost" id="pnFlPdf" title="כל המסמכים של השורות האלה — קובץ PDF אחד, לשלוח יחד עם האקסל">📎 כל המסמכים ב-PDF אחד</button>':'')+(canShare?'<button class="btn ghost" id="pnSh">שיתוף…</button>':'')+'<button class="btn ghost" id="pnC">סגירה</button></div></div>');
   $('pnX').onclick=$('pnC').onclick=closeLayer;
   $('pnCp').onclick=function(){ var v=$('pnTxt').value;
     (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){ toast('הועתק — אפשר להדביק בוואטסאפ או במייל'); },function(){ $('pnTxt').select(); toast('ההעתקה לא הצליחה — הטקסט מסומן, להעתיק ידנית'); }); };
   if(pfOfList.length) $('pnFl').onclick=function(){ pfOfList.reduce(function(p,f){ return p.then(function(){ return pfGet(f.id); }).then(function(x){
       snSave(new Blob([x.bytes],{type:x.mime}),x.name); return new Promise(function(r){ setTimeout(r,600); }); }); },Promise.resolve()).catch(function(e){ toast(e.message); }); };
+  /* 01.12.2026 (איילת: «אין קובץ מצורף»): כל המסמכים של השורות — PDF אחד, לפי סדר השורות (תמונות → עמוד, PDF → כל העמודים) */
+  if(pfOfList.length) $('pnFlPdf').onclick=function(){
+    toast('מאחדת '+pfOfList.length+' מסמכים לקובץ אחד…');
+    var L, out, skipped=[];
+    loadLib('https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js','PDFLib').then(function(lib){ L=lib; return L.PDFDocument.create(); }).then(function(doc){ out=doc;
+      var ord=pfOfList.slice().sort(function(a,b){ return ids.indexOf(a.note_id)-ids.indexOf(b.note_id)||a.id-b.id; });
+      return ord.reduce(function(p,f){ return p.then(function(){ return pfGet(f.id); }).then(function(x){
+        if(/pdf/.test(x.mime)||/\.pdf$/i.test(x.name)) return _pdfCopySafe(L,out,x.bytes);
+        if(/image\/(jpe?g|png)/.test(x.mime)||/\.(jpe?g|png)$/i.test(x.name)) return ((/png/.test(x.mime)||/\.png$/i.test(x.name))?out.embedPng(x.bytes):out.embedJpg(x.bytes)).then(function(img){
+          var w=595,h=842,sc=Math.min((w-40)/img.width,(h-40)/img.height,1),pg=out.addPage([w,h]);
+          pg.drawImage(img,{x:(w-img.width*sc)/2,y:(h-img.height*sc)/2,width:img.width*sc,height:img.height*sc}); });
+        skipped.push(x.name);
+      }).catch(function(){ skipped.push(f.name); }); },Promise.resolve());
+    }).then(function(){ if(!out.getPageCount()) throw new Error('לא היה מה לאחד');
+      return out.save(); }).then(function(b){ snSave(new Blob([b],{type:'application/pdf'}),title.replace(/[\\\/:*?"<>|]/g,'-')+' - מסמכים.pdf');
+      toast(skipped.length?'הורד. לא נכנסו: '+skipped.join(', '):'הורד — כל המסמכים בקובץ אחד'); }).catch(function(e){ toast('לא הורד: '+e.message); });
+  };
   if(canShare) $('pnSh').onclick=function(){ navigator.share({text:$('pnTxt').value}).catch(function(){}); };
   var title=roy?'לבדוק עם רועי — '+pnRest+' '+pnMonName(pnMon):'הערות שכר '+pnRest+' — '+pnMonName(pnMon)+(mine?' (רק לי)':'');
   $('pnXl').onclick=function(){
@@ -1686,8 +1709,8 @@ function pnXlsBook(X,list,title,roy){
   var lastSec=null;
   srt.forEach(function(n){
     if(n.sec!==lastSec){ lastSec=n.sec; push([n.sec].concat(cols>2?['','']:['']),[st({font:{bold:true,sz:12,color:{rgb:'3B2F7A'}},fill:{fgColor:{rgb:'F4F1FF'}}})],22,true); }
-    var sp=pnSplitName(n.text), has=PF.some(function(f){ return f.note_id===n.id; });
-    var det=sp[1].replace(/^בנק:\s*(.+?)\s*·\s*סניף\s*(.+?)\s*·\s*חשבון\s*(.+)$/m,'בנק: $1\nסניף: $2\nחשבון: $3')+(has?'\n📎 יש קובץ מצורף':''), q=roy?(n.roy_q||''):'';
+    var sp=pnSplitName(n.text), fn=PF.filter(function(f){ return f.note_id===n.id; }).map(function(f){ return f.name; }), has=fn.length>0;
+    var det=sp[1].replace(/^בנק:\s*(.+?)\s*·\s*סניף\s*(.+?)\s*·\s*חשבון\s*(.+)$/m,'בנק: $1\nסניף: $2\nחשבון: $3')+(has?'\n📎 מצורף (בקובץ המסמכים): '+fn.join(', '):''), q=roy?(n.roy_q||''):'';
     var lines=0; det.split('\n').forEach(function(l){ lines+=Math.max(1,Math.ceil(l.length/75)); });
     if(roy) lines=Math.max(lines,Math.ceil(q.length/35));
     push(roy?[sp[0],det,q]:[sp[0],det],[st({font:{bold:true}}),st({})].concat(roy?[st({font:{color:{rgb:'A35D00'}}})]:[]),Math.max(20,lines*15+5),false);
@@ -2381,7 +2404,7 @@ function start(){
   loadSN().catch(function(e){ $('snList').innerHTML='<div class="sn-empty">הערות השכר לא נטענו: '+esc(e.message)+'</div>'; });
   clearInterval(pollT); pollT=setInterval(refreshAll,30000);
   setInterval(tick,20000);
-  window.addEventListener('focus',refreshAll);
+  var lastFocusRef=0; window.addEventListener('focus',function(){ if(EMB&&Date.now()-lastFocusRef<60000) return; lastFocusRef=Date.now(); refreshAll(); });
   document.addEventListener('visibilitychange',function(){ if(!document.hidden) refreshAll(); });
 }
 if(S&&S.refresh_token) enter(); else showLogin();
