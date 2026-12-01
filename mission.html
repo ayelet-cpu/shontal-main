@@ -1423,7 +1423,7 @@ function snCopy(){
 }
 /* ---------- הערות שכר לחשבת (mc_pay_notes) — רשימה חודשית, במקום קובץ ה-RTF ---------- */
 var PF=[], PN=[], pnRest='פאסטל', pnMon='', pnSig='', pnNewId=null, pnTab='';
-var PN_TABS=[['','לבדיקה'],['roy','❓ עם רועי'],['ok','✓ מוכן'],['all','הכל']];
+var PN_TABS=[['','לבדיקה'],['roy','❓ עם רועי'],['ok','✓ מוכן'],['mine','🔒 רק לי'],['all','הכל']];
 try{ var _pt=localStorage.getItem('mc-pn-tab'); if(_pt!=null&&PN_TABS.some(function(t){ return t[0]===_pt; })) pnTab=_pt; }catch(e){}
 var PN_RESTS=['פאסטל','אריאלה וטופול'];
 var PN_SECS=['הערות שוטפות','עדכוני שכר','בונוסים חד פעמיים','גמר חשבון','עובדים חדשים פלור ואירוח','עובדים חדשים מטבח','עובד חדש שטיפת כלים','מילואים'];
@@ -1483,13 +1483,13 @@ function renderPN(){
   $('pnClose').classList.toggle('hid',pnMon!==cur); $('pnClosed').classList.toggle('hid',pnMon===cur);
   $('pnClose').textContent='✅ השכר של '+HEB_M[+cur.split('-')[1]]+' סגור';
   $('pnPrev').disabled=!ms.filter(function(m){ return m<pnMon; }).length;
-  var all=pnOf(pnMon), cnt={'':0,roy:0,ok:0,all:all.length};
+  var all=pnOf(pnMon), cnt={'':0,roy:0,ok:0,all:all.length,mine:all.filter(function(n){ return !n.for_acc; }).length};
   all.forEach(function(n){ cnt[n.state||'']++; });
   $('pnTabs').innerHTML=PN_TABS.map(function(t){ return '<button class="tab'+(pnTab===t[0]?' on':'')+'" data-pnt="'+t[0]+'">'+t[1]+' ('+cnt[t[0]]+')</button>'; }).join('');
   var okN=all.filter(function(n){ return n.state==='ok'; }), okAcc=okN.filter(function(n){ return n.for_acc; }).length;
   $('pnSum').textContent=all.length?('מוכן: '+okAcc+' לחשבת · '+(okN.length-okAcc)+' רק לי · '+all.filter(function(n){ return n.keep; }).length+' קבועות'):'';
   $('pnRoy').classList.toggle('hid',!cnt.roy);
-  var list=pnTab==='all'?all:all.filter(function(n){ return (n.state||'')===pnTab; });
+  var list=pnTab==='all'?all:pnTab==='mine'?all.filter(function(n){ return !n.for_acc; }):all.filter(function(n){ return (n.state||'')===pnTab; });
   var canAdd=pnTab===''||pnTab==='all';
   function rowH(n){
     var st=n.state||'';
@@ -1746,7 +1746,7 @@ $('pnMonth').addEventListener('change',function(){ pnMon=this.value; renderPN();
 $('pnClose').addEventListener('click',pnCloseMonth);
 $('pnPrev').addEventListener('click',pnPrevShow);
 $('pnSend').addEventListener('click',function(){ pnShow(false); });
-$('pnMine').addEventListener('click',function(){ pnShow(true); });
+$('pnMine').addEventListener('click',function(){ pnTab='mine'; try{ localStorage.setItem('mc-pn-tab',pnTab); }catch(_){} renderPN(); var t=$('pnTabs'); if(t&&t.scrollIntoView) t.scrollIntoView({block:'start',behavior:'smooth'}); });
 $('pnRoy').addEventListener('click',function(){ pnShow('roy'); });
 /* ייצוא ישר מהשורה העליונה — אותו דבר כמו בחלון «לשליחה לחשבת השכר» */
 ['pnXl','pnPr'].forEach(function(id){ $(id+'Top').addEventListener('click',function(){ pnShow(false); if($(id)){ $(id).click(); closeLayer(); } }); });
