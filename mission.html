@@ -234,6 +234,13 @@ kbd{font-family:inherit;font-size:11.5px;padding:2px 7px;border-radius:6px;borde
 /* 01.12.2026 (איילת: «להעביר את החלון הזה כמו שהוא לפנקס»): ?embed=pn&rest=פאסטל — רק החלון של הערות השכר, בתוך הפנקס */
 body.emb #vApp>*:not(#pn){display:none!important}
 body.emb #pnRest{display:none}
+body.emb .sky,body.emb #stkLayer,body.emb #stkStrip{display:none!important}
+body.emb{background:transparent!important;overflow:hidden}
+body.emb #pn{border:0;box-shadow:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+body.emb .pn-row{box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* החלון בגובה התוכן — חלונות קופצים והודעות במקום שרואים במסך של הפנקס */
+body.emb .mask{padding-top:calc(var(--embTop,0px) + 40px)}
+body.emb .toast{bottom:auto;top:calc(var(--embBot,600px) - 70px)}
 body.emb .wrap{padding-top:6px}
 .pn-who{margin-top:5px;font-size:12.5px;height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--line,rgba(120,100,180,.25));background:transparent;color:var(--ink2,inherit);cursor:pointer}
 .pn-who:hover{background:rgba(120,100,180,.10)}
@@ -1431,7 +1438,23 @@ function pnWho(n){
   if(!best){ var w=t.replace(/[-–—(:].*$/,'').trim(); if(w.length>1){ var c=EMB_NAMES.filter(function(nm){ return nm===w||nm.indexOf(w+' ')===0; }); if(c.length===1) best=c[0]; } }
   return best?'<button class="pn-who" data-who="'+esc(best)+'" title="פתיחת הכרטיס של העובד בפנקס">👤 '+esc(best)+'</button>':'';
 }
+/* בתוך הפנקס: הצבעים והגופן של הפנקס (אותו מקור — קוראים ישר מהדף שמסביב), וגובה החלון לפי התוכן (בלי גלילה בתוך גלילה) */
+function embTheme(){ try{
+  var pd=parent.document, cs=getComputedStyle(pd.documentElement), g=function(v){ return cs.getPropertyValue(v).trim(); }, r=document.documentElement.style;
+  var map={'--bg':'transparent','--bg2':'transparent','--glass':g('--surface'),'--glass2':g('--surface-2'),'--glass-hi':g('--surface'),
+    '--line':g('--line'),'--line2':g('--line'),'--ink':g('--ink'),'--ink2':g('--ink-2'),'--ink3':g('--muted'),
+    '--acc':g('--accent'),'--acc2':g('--accent'),'--acc-ink':'#fff','--acc-soft':g('--accent-soft'),'--shadow':'none','--blur':'none'};
+  for(var k in map) if(map[k]) r.setProperty(k,map[k]);
+  document.body.style.fontFamily=getComputedStyle(pd.body).fontFamily;
+}catch(_){} }
+var embH=0;
+function embView(){ try{ var fr=frameElement.getBoundingClientRect(), vh=parent.innerHeight, top=Math.max(0,-fr.top), bot=Math.min(fr.height,vh-fr.top);
+  document.documentElement.style.setProperty('--embTop',top+'px'); document.documentElement.style.setProperty('--embBot',Math.max(top+120,bot)+'px'); }catch(_){} }
+if(EMB){ try{ parent.addEventListener('scroll',embView,{passive:true}); parent.addEventListener('resize',embView); }catch(_){} setTimeout(embView,300); }
+function embSize(){ try{ var h=Math.ceil(document.getElementById('vApp').getBoundingClientRect().height)+24; if(Math.abs(h-embH)>4){ embH=h; parent.postMessage({t:'pn-h',h:h},location.origin); } }catch(_){} }
+if(EMB){ document.body.classList.add('emb'); embTheme(); try{ new ResizeObserver(embSize).observe(document.body); }catch(_){ setInterval(embSize,800); } }
 if(EMB){ window.addEventListener('message',function(e){ if(e.origin!==location.origin||!e.data) return;
+  if(e.data.t==='pn-theme'){ embTheme(); return; }
   if(e.data.t==='pn-emps'){ EMB_NAMES=(e.data.names||[]).filter(function(x){ return typeof x==='string'&&x.trim(); }).map(function(x){ return x.trim(); }); if(PN.length&&!pnEditing()) renderPN(); } }); }
 function pnMonName(m){ var a=String(m).split('-'); return HEB_M[+a[1]]+' '+a[0]; }
 function pnNext(m){ var a=m.split('-'), y=+a[0], n=+a[1]+1; if(n>12){ n=1; y++; } return y+'-'+(n<10?'0':'')+n; }
@@ -2339,7 +2362,7 @@ function refreshAll(){
     if(sig!==lastSig&&!$('mask')){ lastSig=sig; renderLinks(); renderRests(); } stkRefresh(); tick(); },function(){});
 }
 function start(){
-  if(EMB){ document.body.classList.add('emb'); try{ parent.postMessage({t:'pn-ready'},location.origin); }catch(_){} }
+  if(EMB){ document.body.classList.add('emb'); embTheme(); try{ parent.postMessage({t:'pn-ready'},location.origin); }catch(_){} }
   $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid'); tick();
   Promise.all([loadKV(),loadFiles(),pingPc()]).then(function(){ renderLinks(); renderRests(); stkInit(); renderStk(); tick(); if(PN.length&&!pnEditing()){ pnMon=''; renderPN(); } })
     .catch(function(e){ toast('בעיה בטעינה: '+e.message); });
