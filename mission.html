@@ -231,6 +231,7 @@ kbd{font-family:inherit;font-size:11.5px;padding:2px 7px;border-radius:6px;borde
 .pn-close{background:var(--ok);color:#fff}
 .pn-closed{font-size:13px;color:var(--ink3);font-weight:600}
 .pn-src{font-size:12.5px;color:var(--ink3);margin-top:4px}
+.pn-find{display:flex;align-items:center;gap:10px;margin:6px 0 8px}.pn-find input{flex:1;max-width:420px;height:34px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--glass2);color:var(--ink);font:inherit}.pn-find span{font-size:12.5px;color:var(--ink3)}
 /* 01.12.2026 (איילת: «להעביר את החלון הזה כמו שהוא לפנקס»): ?embed=pn&rest=פאסטל — רק החלון של הערות השכר, בתוך הפנקס */
 body.emb #vApp>*:not(#pn){display:none!important}
 body.emb #pnRest{display:none}
@@ -549,6 +550,7 @@ body.emb .wrap{padding-top:6px}
       <button class="btn ghost" id="pnPrTop" title="מה שנשלח לחשבת — הדפסה או PDF">🖨 הדפסה</button>
       <span class="pn-sum" id="pnSum"></span>
     </div>
+    <div class="pn-find"><input type="search" id="pnQ" placeholder="🔍 חיפוש עובד או מילה בהערה" aria-label="חיפוש עובד או מילה בהערה"><span id="pnQn"></span></div>
     <div class="tabs pn-tabs" id="pnTabs"></div>
     <div class="pn-legend">ליד כל שורה: <b>לחשבת | 🔒 רק לי</b> — ללחוץ על מה שמתאים · <b>📌 קבועה</b> / <b>חד פעמית</b> — האם עוברת לחודש הבא · <b>✓ נבדק</b> — עוברת ל«מוכן» · <b>❓ עם רועי</b> — לבדוק איתו · <b>📎</b> — לצרף קובץ (או להדביק צילום מסך בתוך השורה).</div>
     <div id="pnBody"><div class="sn-empty">טוענת…</div></div>
@@ -1490,7 +1492,9 @@ function renderPN(){
   $('pnSum').textContent=all.length?('מוכן: '+okAcc+' לחשבת · '+(okN.length-okAcc)+' רק לי · '+all.filter(function(n){ return n.keep; }).length+' קבועות'):'';
   $('pnRoy').classList.toggle('hid',!cnt.roy);
   var list=pnTab==='all'?all:pnTab==='mine'?all.filter(function(n){ return !n.for_acc; }):all.filter(function(n){ return (n.state||'')===pnTab; });
-  var canAdd=pnTab===''||pnTab==='all';
+  var pq=(($('pnQ')&&$('pnQ').value)||'').trim().toLowerCase();
+  if(pq){ list=list.filter(function(n){ return String(n.text||'').toLowerCase().indexOf(pq)>=0||String(n.roy_q||'').toLowerCase().indexOf(pq)>=0; }); $('pnQn').textContent=list.length+' שורות'; } else if($('pnQn')) $('pnQn').textContent='';
+  var canAdd=(pnTab===''||pnTab==='all')&&!pq;
   function rowH(n){
     var st=n.state||'';
     var fs=PF.filter(function(f){ return f.note_id===n.id; });
@@ -1746,6 +1750,7 @@ $('pnMonth').addEventListener('change',function(){ pnMon=this.value; renderPN();
 $('pnClose').addEventListener('click',pnCloseMonth);
 $('pnPrev').addEventListener('click',pnPrevShow);
 $('pnSend').addEventListener('click',function(){ pnShow(false); });
+$('pnQ').addEventListener('input',function(){ renderPN(); });
 $('pnMine').addEventListener('click',function(){ pnTab='mine'; try{ localStorage.setItem('mc-pn-tab',pnTab); }catch(_){} renderPN(); var t=$('pnTabs'); if(t&&t.scrollIntoView) t.scrollIntoView({block:'start',behavior:'smooth'}); });
 $('pnRoy').addEventListener('click',function(){ pnShow('roy'); });
 /* ייצוא ישר מהשורה העליונה — אותו דבר כמו בחלון «לשליחה לחשבת השכר» */
