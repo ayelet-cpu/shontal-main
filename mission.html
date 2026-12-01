@@ -2158,7 +2158,13 @@ function tkEdit(t,opt){
     var keepN=opt.keepNote?$('tkKeepN').checked:true;
     closeLayer();
     if(isNew) tkAdd(v).then(function(nt){ if(opt.saved) opt.saved(nt,keepN); else toast('המשימה נוספה'); },function(e){ toast('לא נשמר: '+e.message); });
-    else tkPatch(t,v).then(function(){ toast('נשמר'); });
+    else tkPatch(t,v).then(function(){
+      /* 01.12.2026 (איילת: «לקשר»): משימה שנוצרה מהערת שכר — שמירת המשימה מעדכנת גם את הטקסט של ההערה */
+      var nt=v.title+(v.detail?'\n'+v.detail:''), ln=PN.filter(function(x){ return x.task_id===t.id && !x.deleted; });
+      ln.forEach(function(n){ if(n.text!==nt) pnPatch(n,{text:nt}); });
+      if(ln.length&&!pnEditing()) renderPN();
+      toast(ln.length?'נשמר — גם בהערת השכר':'נשמר');
+    });
   };
   if(!isNew) $('tkDel').onclick=function(){ closeLayer(); tkPatch(t,{deleted:true},'המשימה נמחקה'); };
   setTimeout(function(){ $('tkT').focus(); },30);
