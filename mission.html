@@ -1528,6 +1528,7 @@ function renderPN(){
   }
   $('pnBody').innerHTML=h;
   if(pnNewId){ var el=document.querySelector('[data-pn="'+pnNewId+'"] .pn-t'); pnNewId=null; if(el) el.focus(); }
+  if(EMB){ try{ var _cur=pnCur(pnRest); parent.postMessage({t:'pn-cnt',cur:pnMon===_cur,n:pnOf(_cur).filter(function(x){ return !(x.state||''); }).length},location.origin); }catch(_){} }
 }
 function pnOrig(n){
   if(!n.sn_id) return '';
