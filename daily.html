@@ -174,7 +174,7 @@ function render(R){
   var h='<div class="top"><div><h1>דוח יומי — שכר · צ\'אקולי</h1><div class="asof">'+
     'שעות משיפט נכון ל-'+(R&&R.shift_asof?new Date(R.shift_asof).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'—')+
     ' · עלות לשעה לפי בקרת השכר של '+(rm?monLabel(rm):'—')+'</div></div>'+
-    '<div class="r">'+(SHARE?'':'<button class="ghost" id="bBud">ארנק שעות</button>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
+    '<div class="r">'+(SHARE?'':'<button class="ghost" id="bBud">ארנק ידני</button>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
 
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ (עד אתמול)</div><div class="v">'+n0(sales)+'</div><div class="s">מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk)+'</div></div>'+
@@ -214,17 +214,20 @@ function render(R){
       /* כמו האקסל: ארנק שעות / בפועל / פער / עלות כוח אדם — לפי תפקיד */
       var rOf=function(d){ return (ROLES.days.filter(function(z){return z.d===d.d;})[0])||{}; };
       var BUD=ROLES.budget||{};
-      var bud=function(rw,d){ var b=BUD[rw]; if(!b) return null; var wd=new Date(d.d+'T12:00:00').getDay(); var x=b.filter(function(z){return z[0]===wd;})[0]; return x?+x[1]:null; };
-      var present={}; inWeek.forEach(function(d){ var r=rOf(d).rows||{}; for(var k in r) present[k]=1; }); for(var k in BUD) present[k]=1;
+      /* ארנק = הסידור בשיפט (משבצות משובצות; בלי שעות מתוכננות — אורך משמרת ממוצע בתפקיד). ארנק ידני של איילת גובר. */
+      var bud=function(rw,d){ var b=BUD[rw]; if(b){ var wd=new Date(d.d+'T12:00:00').getDay(); var x=b.filter(function(z){return z[0]===wd;})[0]; if(x) return +x[1]; }
+        var p=(rOf(d).plan||{})[rw]; return p?+p[0]:null; };
+      var hasPlan=function(rw){ if(BUD[rw]) return true; return inWeek.some(function(d){ return !!((rOf(d).plan||{})[rw]); }); };
+      var present={}; inWeek.forEach(function(d){ var r=rOf(d).rows||{}; for(var k in r) present[k]=1; var pp=rOf(d).plan||{}; for(var k2 in pp) present[k2]=1; }); for(var k in BUD) present[k]=1;
       var RW=ROWS.filter(function(r){return present[r];}).concat(Object.keys(present).filter(function(r){return ROWS.indexOf(r)<0;}));
       var act=function(rw){ return function(d){ var x=(rOf(d).rows||{})[rw]; return x?+x[0]:0; }; };
       var cst=function(rw){ return function(d){ var x=(rOf(d).rows||{})[rw]; return x?+x[1]:0; }; };
-      var hasBud=RW.some(function(rw){ return !!BUD[rw]; });
+      var hasBud=RW.some(hasPlan);
       var totB=function(d){ var s=0; RW.forEach(function(rw){ s+=bud(rw,d)||0; }); return s; };
       var totA=function(d){ var s=0; RW.forEach(function(rw){ s+=act(rw)(d); }); return s; };
       if(hasBud){
-        t+='<tr class="sec"><td colspan="9">ארנק שעות</td></tr>';
-        RW.forEach(function(rw){ if(!BUD[rw]) return; t+=row(rw,function(d){ var b=bud(rw,d); return b==null?'':n0(b); },'',function(){ return n0(sum(function(d){return bud(rw,d)||0;})()); }); });
+        t+='<tr class="sec"><td colspan="9">ארנק שעות (לפי הסידור בשיפט)</td></tr>';
+        RW.forEach(function(rw){ if(!hasPlan(rw)) return; t+=row(rw,function(d){ var b=bud(rw,d); return b==null?'':n0(b); },'',function(){ return n0(sum(function(d){return bud(rw,d)||0;})()); }); });
         t+=row('סה"כ ארנק',function(d){return n0(totB(d));},'sum',function(){return n0(sum(totB)());});
       }
       t+='<tr class="sec"><td colspan="9">בפועל (שעות)</td></tr>';
@@ -234,7 +237,7 @@ function render(R){
         var gap=function(rw){ return function(d){ var b=bud(rw,d); return b==null?null:act(rw)(d)-b; }; };
         var gtxt=function(v){ if(v==null) return ''; var r=Math.round(v); return r===0?'0':'<span class="'+(r>0?'hi':'lo')+'">'+(r>0?'+':'')+r+'</span>'; };
         t+='<tr class="sec"><td colspan="9">פער בין ארנק לבפועל (+ = יותר מהארנק)</td></tr>';
-        RW.forEach(function(rw){ if(!BUD[rw]) return; t+=row(rw,function(d){ return gtxt(gap(rw)(d)); },'',function(){ var s=0,any=false; inWeek.forEach(function(d){ var g=gap(rw)(d); if(g!=null){ s+=g; any=true; } }); return any?gtxt(s):''; }); });
+        RW.forEach(function(rw){ if(!hasPlan(rw)) return; t+=row(rw,function(d){ return gtxt(gap(rw)(d)); },'',function(){ var s=0,any=false; inWeek.forEach(function(d){ var g=gap(rw)(d); if(g!=null){ s+=g; any=true; } }); return any?gtxt(s):''; }); });
         t+=row('סה"כ פער',function(d){ var s=0,any=false; RW.forEach(function(rw){ var g=gap(rw)(d); if(g!=null){ s+=g; any=true; } }); return any?gtxt(s):''; },'sum',function(){ var s=0; inWeek.forEach(function(d){ RW.forEach(function(rw){ var g=gap(rw)(d); if(g!=null) s+=g; }); }); return gtxt(s); });
       }
       t+='<tr class="sec"><td colspan="9">עלות כוח אדם (הערכה)</td></tr>';
@@ -286,8 +289,8 @@ function render(R){
 function budgetEditor(){
   var BUD=(ROLES&&ROLES.budget)||{};
   var val=function(rw,wd){ var b=BUD[rw]; if(!b) return ''; var x=b.filter(function(z){return z[0]===wd;})[0]; return x?x[1]:''; };
-  var h='<div class="ksec" id="budBox"><h2>ארנק שעות — כמה שעות מתוכננות לכל תפקיד בכל יום בשבוע</h2>'+
-    '<div class="sub">משבצת ריקה = אין ארנק לתפקיד הזה ביום הזה. «מלא לפי בפועל» ממלא את הממוצע של החודש שנבחר — רק הצעה, אפשר לשנות לפני השמירה.</div>'+
+  var h='<div class="ksec" id="budBox"><h2>ארנק ידני — במקום הסידור בשיפט (לא חובה)</h2>'+
+    '<div class="sub">בלי מילוי — הארנק נלקח מהסידור בשיפט. מספר כאן גובר על הסידור לאותו תפקיד ויום. משבצת ריקה = לפי הסידור. «מלא לפי בפועל» ממלא את הממוצע של החודש שנבחר — רק הצעה, אפשר לשנות לפני השמירה.</div>'+
     '<table><thead><tr><th>תפקיד</th>'+WD.map(function(w){return '<th>'+w+'</th>';}).join('')+'</tr></thead><tbody>';
   ROWS.forEach(function(rw){ h+='<tr><td>'+esc(rw)+'</td>'; for(var wd=0;wd<7;wd++) h+='<td><input data-r="'+esc(rw)+'" data-w="'+wd+'" value="'+val(rw,wd)+'" inputmode="decimal" style="width:64px;text-align:center"></td>'; h+='</tr>'; });
   h+='</tbody></table><div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap"><button id="bBudSave">שמירה</button><button class="ghost" id="bBudFill">מלא לפי בפועל</button><button class="ghost" id="bBudX">סגירה</button><span class="err" id="budMsg"></span></div></div>';
