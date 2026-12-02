@@ -63,7 +63,20 @@ table.xl tr.pc td{background:#fff;font-weight:700}
 table.xl tr.sep td{border-bottom:4px solid #000}
 table.xlm tbody td{background:#fff} table.xlm tbody td.nm{background:#fff}
 [data-theme="dark"] .xlwrap{background:#fff}
-.week h2{background:#8eaadb;color:#fff} .week tr.sec td{background:#8eaadb!important;color:#fff!important}
+.week{background:#fff;color:#1f1f1f}
+.week h2{background:#fff;color:#1f1f1f;font-size:18px;text-decoration:underline;border:0}
+.week h2 span{color:#555}
+.week table{border-collapse:collapse;width:auto;min-width:0;font-size:15px;margin:0 14px 12px}
+.week th,.week td{border:1px solid #9a9a9a;padding:3px 10px;color:#1f1f1f;background:#fff;position:static}
+.week thead th{background:#f2f2f2;font-weight:700}
+.week thead th:first-child{background:#ffff00}
+.week td:first-child{min-width:230px;text-align:right}
+.week td.tot,.week th.tot{background:#fff;font-weight:700;border-right:2px solid #000}
+.week tr.sec td{background:#8eaadb!important;color:#1f1f1f!important;font-weight:700;font-size:16px;border-top:10px solid #fff;border-left:0;border-right:0}
+.week tr.sum td{font-weight:700;border-top:2px solid #000;border-bottom:2px solid #000}
+.week tr.act td:not(:first-child){background:#fce4d6}
+.week tr.pct td{background:#e2efda!important;font-weight:700;border-top:2px solid #000}
+.week .hi{color:#c00000} .week .lo{color:#1f1f1f}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.tabs button{font-size:15px}.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.subtabs.sec2 button{font-size:14px;padding:5px 12px}
 .ksec{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:16px;overflow:auto}
 .ksec h2{font-size:18px;margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -218,13 +231,14 @@ function render(R){
       t+='<td class="tot">'+(totFn?totFn():'')+'</td></tr>'; return t; };
     var sum=function(fn){ return function(){ var s=0; inWeek.forEach(function(d){ s+=fn(d)||0; }); return s; }; };
     var ws=sum(function(d){return d.sr+d.sk;})(), wc=sum(dayCost)();
-    var t='<div class="week"><h2>שבוע '+(wi+1)+' <span>'+(+cols.filter(Boolean)[0].d.slice(8))+'.'+(+cur.slice(5))+' עד '+(+cols.filter(Boolean).slice(-1)[0].d.slice(8))+'.'+(+cur.slice(5))+' · שכר '+p1(ws?wc/ws:null)+'</span></h2><table><thead><tr><th></th>';
+    var t='<div class="week"><h2>שבוע'+(wi+1)+' <span>'+(+cols.filter(Boolean)[0].d.slice(8))+'.'+(+cur.slice(5))+' עד '+(+cols.filter(Boolean).slice(-1)[0].d.slice(8))+'.'+(+cur.slice(5))+' · שכר '+p1(ws?wc/ws:null)+'</span></h2><table><thead><tr><th>צ\'אקולי</th>';
     cols.forEach(function(d,i){ t+='<th>'+WD[i]+(d?' '+(+d.d.slice(8))+'.'+(+d.d.slice(5,7)):'')+'</th>'; });
     t+='<th class="tot">סה"כ</th></tr></thead><tbody>';
     t+='<tr class="sec"><td colspan="9">מכירות בלי מע"מ</td></tr>';
     t+=row('מסעדה',function(d){return n0(d.sr);},'',function(){return n0(sum(function(d){return d.sr;})());});
     t+=row('קיוסק',function(d){return n0(d.sk);},'',function(){return n0(sum(function(d){return d.sk;})());});
     t+=row('סה"כ מכירות',function(d){return n0(d.sr+d.sk);},'sum',function(){return n0(ws);});
+    t+=row('מכירות כולל מע"מ',function(d){return n0((d.sr+d.sk)*1.18);},'',function(){return n0(ws*1.18);});
     if(LY&&LY.days){
       var lyOf=function(d){ var x=LY.days.filter(function(z){return z.d===d.d;})[0]; return x&&x.has?x:null; };
       var lyw=sum(function(d){ var x=lyOf(d); return x?x.sr+x.sk:0; })();
@@ -328,6 +342,7 @@ function render(R){
     var any=false; document.querySelectorAll('#app .week table tbody tr').forEach(function(tr){ if(tr.style.display!=='none') any=true; });
     if(!any) document.querySelectorAll('#app .week table').forEach(function(t){ t.insertAdjacentHTML('afterend','<div class="msg" style="margin:12px">אין ארנק שעות לחודש הזה.</div>'); t.style.display='none'; });
   }
+  document.querySelectorAll('#app .week table tbody').forEach(function(tb){ var k=''; Array.prototype.forEach.call(tb.rows,function(tr){ if(tr.classList.contains('sec')){ k=/בפועל/.test(tr.textContent)?'act':''; return; } if(k==='act'&&!tr.classList.contains('sum')) tr.classList.add('act'); }); });
   if(TAB==='kit') document.querySelectorAll('[data-ks]').forEach(function(x){ x.style.display=(x.dataset.ks===KSUB)?'':'none'; });
   if(TAB==='kit' && !document.querySelector('[data-ks="'+KSUB+'"]') && document.querySelector('.ksec')) document.querySelector('.ksec').insertAdjacentHTML('beforeend','<div class="msg" style="margin:12px">אין מה להציג כאן לחודש הזה.</div>');
   document.querySelectorAll('[data-sec]').forEach(function(b){ b.onclick=function(){ SEC=this.dataset.sec; var y=window.scrollY; render(REP); window.scrollTo(0,y); }; });
@@ -431,10 +446,11 @@ function monthSumHtml(R){
   var cnt=byWd(function(){return 1;});
   var line=function(label,arr,cl,fmt){ fmt=fmt||n0; var t=arr.reduce(function(a,b){return a+b;},0); return '<tr'+(cl?' class="'+cl+'"':'')+'><td>'+label+'</td>'+arr.map(function(v,i){ return '<td>'+(cnt[i]?fmt(v):'')+'</td>'; }).join('')+'<td class="tot">'+fmt(t)+'</td></tr>'; };
   var gtx=function(v){ var r=Math.round(v); return r===0?'0':'<span class="'+(r>0?'hi':'lo')+'">'+(r>0?'+':'')+n0(r)+'</span>'; };
-  var h='<div class="week"><h2>סיכום '+monLabel(cur)+' לפי ימי השבוע <span>'+live.length+' ימים עד אתמול · כל עמודה = סכום כל הימים מאותו סוג בחודש</span></h2><table><thead><tr><th></th>'+
+  var h='<div class="week"><h2>סהכ חודשי — '+monLabel(cur)+' <span>'+live.length+' ימים עד אתמול · כל עמודה = סכום כל הימים מאותו סוג בחודש</span></h2><table><thead><tr><th></th>'+
     WD.map(function(w,i){ return '<th>'+w+(cnt[i]?' <span class="mute">('+cnt[i]+')</span>':'')+'</th>'; }).join('')+'<th class="tot">סה"כ</th></tr></thead><tbody>';
+  h=h.replace('<tr><th></th>','<tr><th>צ\'אקולי</th>');
   var sr=byWd(function(d){return d.sr;}), sk=byWd(function(d){return d.sk;}), st=sr.map(function(v,i){return v+sk[i];});
-  h+='<tr class="sec"><td colspan="9">מכירות בלי מע"מ</td></tr>'+line('מסעדה',sr)+line('קיוסק',sk)+line('סה"כ מכירות',st,'sum');
+  h+='<tr class="sec"><td colspan="9">מכירות בלי מע"מ</td></tr>'+line('מסעדה',sr)+line('קיוסק',sk)+line('סה"כ מכירות',st,'sum')+line('מכירות כולל מע"מ',st.map(function(v){return v*1.18;}));
   h+='<tr><td>ממוצע ליום</td>'+st.map(function(v,i){ return '<td>'+(cnt[i]?n0(v/cnt[i]):'')+'</td>'; }).join('')+'<td class="tot">'+n0(st.reduce(function(a,b){return a+b;},0)/live.length)+'</td></tr>';
   var anyPlan=RW.some(function(rw){ return live.some(function(d){ return bud(rw,d); }); });
   if(anyPlan){
