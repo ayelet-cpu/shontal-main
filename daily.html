@@ -48,6 +48,14 @@ td.na{color:var(--mute)}
 .msg input{width:100%;margin:8px 0}
 .err{color:var(--bad);min-height:1.4em}
 .hid{display:none}
+.ksec{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:16px;overflow:auto}
+.ksec h2{font-size:18px;margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
+.ksec .sub{color:var(--mute);font-size:14px;padding:8px 14px 0}
+.ksec table{min-width:900px}
+.ksec td.nm{text-align:right;white-space:normal;min-width:150px}
+.ksec td.rl{color:var(--mute);font-size:14px;white-space:normal;text-align:right;max-width:170px}
+.tag{display:inline-block;font-size:13px;padding:1px 7px;border-radius:10px;background:var(--acc2);color:var(--acc);margin-inline-start:4px}
+.flags{padding:10px 14px;font-size:15px} .flags li{margin:3px 0}
 .mute{color:var(--mute)}
 </style>
 </head>
@@ -117,13 +125,13 @@ function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0
 function monLabel(m){ var p=m.split('-'); return MN[+p[1]-1]+' '+p[0]; }
 
 var cur=(function(){ var q=new URLSearchParams(location.search).get('m'); if(q&&/^\d{4}-\d{2}$/.test(q)) return q; var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); })();
-var HIST=null;
+var HIST=null, KIT=null;
 
 function start(){
   $('app').innerHTML='<div class="msg">טוענת…</div>';
   var p=cur.split('-'), from=new Date(+p[0],+p[1]-1,1), to=new Date(+p[0],+p[1],0);
-  Promise.all([rpc('dl_report',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}), HIST?Promise.resolve(HIST):rpc('dl_hist',{p_rest:'chakoli'})])
-    .then(function(r){ HIST=(r[1]||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); render(r[0]); }, fail);
+  Promise.all([rpc('dl_report',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}), HIST?Promise.resolve(HIST):rpc('dl_hist',{p_rest:'chakoli'}), rpc('dl_kitchen',{p_rest:'chakoli',p_month:cur}).catch(function(){ return null; })])
+    .then(function(r){ HIST=(r[1]||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); KIT=r[2]; render(r[0]); }, fail);
 }
 
 function dayCost(d){ var c=0; for(var k in (d.dep||{})){ c+=(d.dep[k][0]||0)+(d.dep[k][1]||0); } return c; }
@@ -198,6 +206,7 @@ function render(R){
     h+=t;
   });
 
+  h+=kitchenHtml(KIT);
   h+='<div class="notes"><h3>איך זה מחושב</h3><ul>'+
     '<li>שעות מכל יום בשיפט (מטבח, פלור, קפה), כולל שעות נוספות ושבת לפי האחוז שלהן.</li>'+
     '<li>עלות לשעה של כל עובד = מה שהוא עלה לעסק בבקרת השכר של '+(rm?monLabel(rm):'החודש הקודם')+', בלי טיפים. מלצרים ובר — לפי ממוצע המחלקה.</li>'+
@@ -209,6 +218,47 @@ function render(R){
   h+='</div>';
   $('app').innerHTML=h;
   $('mSel').onchange=function(){ cur=this.value; history.replaceState(null,'','?m='+cur); start(); };
+}
+
+/* מטבח + שטיפה לפי עובד (איילת 2.12) */
+function kitchenHtml(K){
+  if(!K||!K.rows||!K.rows.length) return '';
+  var h='<div class="ksec"><h2>מטבח ושטיפה — לפי עובד · '+monLabel(cur)+'</h2>';
+  var ms=K.months||[];
+  if(ms.length){
+    h+='<div class="sub">השוואה לחודשים הקודמים · שעות משיפט · עלות = בקרת השכר, מחלקת מטבח (בלי כוח האדם של קובי)</div>'+
+      '<table><thead><tr><th>חודש</th><th>עובדי שכר</th><th>קובי: אנשים · שעות</th><th>סה"כ שעות</th><th>שעות נוספות</th><th>שבת וחג</th><th>ימים של 11+ שעות</th><th>מכירות מסעדה לשעת מטבח</th><th>עלות מטבח (בקרה)</th><th>מהמכירות</th></tr></thead><tbody>';
+    ms.forEach(function(m){
+      h+='<tr><td>'+monLabel(m.m)+'</td><td>'+n0(m.emps)+'</td><td>'+n0(m.ext_n)+' · '+n0(m.ext_h)+'</td><td>'+n0(m.h)+'</td><td>'+n0(m.ot)+'</td><td>'+n0(m.hol)+'</td><td>'+n0(m.d11)+'</td>'+
+        '<td>'+(m.h&&m.sales?n0(m.sales/m.h)+' ₪':'—')+'</td><td>'+(m.pay?n0(m.pay):'<span class="mute">עוד לא סגור</span>')+'</td><td>'+(m.pay&&m.sales?p1(m.pay/m.sales):'—')+'</td></tr>';
+    });
+    h+='</tbody></table>';
+  }
+  var rows=K.rows, kavg=K.kavg||0, flags=[];
+  rows.forEach(function(r){
+    if(r.dmax>=14) flags.push('<b>'+esc(r.name)+'</b> — ב-'+(+r.dmax_day.slice(8))+'.'+(+r.dmax_day.slice(5,7))+' רשום יום של '+(+r.dmax).toFixed(1)+' שעות. לבדוק בשיפט את הכניסה והיציאה.');
+    if(r.est_kind==='own' && kavg && r.rate>kavg*1.5) flags.push('<b>'+esc(r.name)+'</b> — עלה '+n0(r.rate)+' ₪ לשעה ב'+monLabel(r.rm)+' (ממוצע המטבח '+n0(kavg)+'). כנראה תשלום חד-פעמי באותו חודש.');
+  });
+  var ext=rows.filter(function(r){return r.how==='ext';}), sl=rows.filter(function(r){return r.grp==='שטיפה'&&r.how!=='ext';});
+  if(ext.length && sl.length) flags.push('בשטיפה עבדו גם '+sl.length+' עובדי שכר ('+n0(sl.reduce(function(a,r){return a+(+r.h);},0))+' שעות) וגם '+ext.length+' שוטפים של קובי ('+n0(ext.reduce(function(a,r){return a+(+r.h);},0))+' שעות).');
+  if(flags.length) h+='<div class="flags"><b>לבדוק</b><ul><li>'+flags.join('</li><li>')+'</li></ul></div>';
+  var rm=(rows[0]&&rows[0].rm)||'';
+  h+='<div class="sub">עלות משוערת = השעות (נוספות ושבת לפי האחוז) × מה שהעובד עלה לעסק לשעה ב'+(rm?monLabel(rm):'חודש הקודם')+'. גלובלי — העלות החודשית שלו.</div>';
+  h+='<table><thead><tr><th>עובד</th><th>תפקידים</th><th>ימים</th><th>שעות</th><th>125%</th><th>150%</th><th>שבת</th><th>ימים 11+</th><th>היום הארוך</th><th>₪ לשעה</th><th>עלות משוערת</th></tr></thead><tbody>';
+  ['טבחים','בלת"מ','שטיפה'].forEach(function(g){
+    var gr=rows.filter(function(r){return r.grp===g;}); if(!gr.length) return;
+    var gh=0,ge=0; gr.forEach(function(r){ gh+=+r.h; ge+=+(r.est||0); });
+    h+='<tr class="sec"><td colspan="11">'+g+' — '+gr.length+' אנשים · '+n0(gh)+' שעות · עלות משוערת '+n0(ge)+'</td></tr>';
+    gr.forEach(function(r){
+      var tag=''; if(r.est_kind==='global') tag='<span class="tag">גלובלי</span>'; else if(r.est_kind==='avg') tag='<span class="tag">חדש — לפי ממוצע</span>'; else if(r.how==='ext') tag='<span class="tag">קובי — בחשבונית</span>'; else if(r.how==='group') tag='<span class="tag">מסעדה אחרת</span>';
+      var dm=r.dmax?(+r.dmax).toFixed(1)+' ('+(+r.dmax_day.slice(8))+'.'+(+r.dmax_day.slice(5,7))+')':'';
+      var hiR=r.est_kind==='own'&&kavg&&r.rate>kavg*1.5;
+      h+='<tr><td class="nm">'+esc(r.name)+tag+'</td><td class="rl">'+esc((r.roles||'').replace(/\+/g,' · '))+'</td><td>'+n0(r.days)+'</td><td>'+n0(r.h)+'</td><td>'+n0(r.h125)+'</td><td>'+n0(r.h150)+'</td><td>'+n0(r.hol)+'</td><td>'+(r.d11?'<b>'+r.d11+'</b>':'0')+'</td>'+
+        '<td'+(r.dmax>=14?' class="hi"':'')+'>'+dm+'</td><td'+(hiR?' class="hi"':'')+'>'+(r.rate?n0(r.rate):(r.est_kind==='global'?'גלובלי':'—'))+'</td><td>'+(r.est!=null?n0(r.est):'—')+'</td></tr>';
+    });
+  });
+  h+='</tbody></table></div>';
+  return h;
 }
 
 if(window.__DEMO) start(); else { loadS(); if(!S) loginView(); else start(); }
