@@ -265,7 +265,7 @@ function kitchenHtml(K){
   var ms=K.months||[];
   if(ms.length){
     h+='<div class="sub">השוואה לחודשים הקודמים · שעות משיפט · עלות = בקרת השכר, מחלקת מטבח (בלי כוח האדם של קובי)</div>'+
-      '<table><thead><tr><th>חודש</th><th>עובדי שכר</th><th>קובי: אנשים · שעות</th><th>סה"כ שעות</th><th>שעות נוספות</th><th>שבת וחג</th><th>ימים של 11+ שעות</th><th>מכירות מסעדה לשעת מטבח</th><th>עלות מטבח (בקרה)</th><th>מהמכירות</th></tr></thead><tbody>';
+      '<table><thead><tr><th>חודש</th><th>עובדי שכר</th><th>קובי: אנשים · שעות</th><th>סה"כ שעות</th><th>שעות נוספות בתשלום</th><th>שבת וחג</th><th>ימים של 11+ שעות</th><th>מכירות מסעדה לשעת מטבח</th><th>עלות מטבח (בקרה)</th><th>מהמכירות</th></tr></thead><tbody>';
     ms.forEach(function(m){
       h+='<tr><td>'+monLabel(m.m)+'</td><td>'+n0(m.emps)+'</td><td>'+n0(m.ext_n)+' · '+n0(m.ext_h)+'</td><td>'+n0(m.h)+'</td><td>'+n0(m.ot)+'</td><td>'+n0(m.hol)+'</td><td>'+n0(m.d11)+'</td>'+
         '<td>'+(m.h&&m.sales?n0(m.sales/m.h)+' ₪':'—')+'</td><td>'+(m.pay?n0(m.pay):'<span class="mute">עוד לא סגור</span>')+'</td><td>'+(m.pay&&m.sales?p1(m.pay/m.sales):'—')+'</td></tr>';
@@ -281,17 +281,18 @@ function kitchenHtml(K){
   if(ext.length && sl.length) flags.push('בשטיפה עבדו גם '+sl.length+' עובדי שכר ('+n0(sl.reduce(function(a,r){return a+(+r.h);},0))+' שעות) וגם '+ext.length+' שוטפים של קובי ('+n0(ext.reduce(function(a,r){return a+(+r.h);},0))+' שעות).');
   if(flags.length) h+='<div class="flags"><b>לבדוק</b><ul><li>'+flags.join('</li><li>')+'</li></ul></div>';
   var rm=(rows[0]&&rows[0].rm)||'';
-  h+='<div class="sub">עלות משוערת = השעות (נוספות ושבת לפי האחוז) × מה שהעובד עלה לעסק לשעה ב'+(rm?monLabel(rm):'חודש הקודם')+'. גלובלי — העלות החודשית שלו.</div>';
-  h+='<table><thead><tr><th>עובד</th><th>תפקידים</th><th>ימים</th><th>שעות</th><th>125%</th><th>150%</th><th>שבת</th><th>ימים 11+</th><th>היום הארוך</th><th>₪ לשעה</th><th>עלות משוערת</th></tr></thead><tbody>';
+  h+='<div class="sub">עלות משוערת = השעות (נוספות ושבת לפי האחוז) × מה שהעובד עלה לעסק לשעה ב'+(rm?monLabel(rm):'חודש הקודם')+'. גלובלי ✓ — העלות החודשית הקבועה שלו; השעות הנוספות שלו באפור, כי הן לא מוסיפות לשכר.</div>';
+  h+='<table><thead><tr><th>עובד</th><th>גלובלי</th><th>תפקידים</th><th>ימים</th><th>שעות</th><th>125%</th><th>150%</th><th>שבת</th><th>ימים 11+</th><th>היום הארוך</th><th>₪ לשעה</th><th>עלות משוערת</th></tr></thead><tbody>';
   ['טבחים','בלת"מ','שטיפה'].forEach(function(g){
     var gr=rows.filter(function(r){return r.grp===g;}); if(!gr.length) return;
-    var gh=0,ge=0; gr.forEach(function(r){ gh+=+r.h; ge+=+(r.est||0); });
-    h+='<tr class="sec"><td colspan="11">'+g+' — '+gr.length+' אנשים · '+n0(gh)+' שעות · עלות משוערת '+n0(ge)+'</td></tr>';
+    var gh=0,ge=0,go=0; gr.forEach(function(r){ gh+=+r.h; ge+=+(r.est||0); if(!r.glob) go+=(+r.h125)+(+r.h150); });
+    h+='<tr class="sec"><td colspan="12">'+g+' — '+gr.length+' אנשים · '+n0(gh)+' שעות · '+n0(go)+' שעות נוספות בתשלום · עלות משוערת '+n0(ge)+'</td></tr>';
     gr.forEach(function(r){
-      var tag=''; if(r.est_kind==='global') tag='<span class="tag">גלובלי</span>'; else if(r.est_kind==='avg') tag='<span class="tag">חדש — לפי ממוצע</span>'; else if(r.how==='ext') tag='<span class="tag">קובי — בחשבונית</span>'; else if(r.how==='group') tag='<span class="tag">מסעדה אחרת</span>';
+      var tag=''; if(r.est_kind==='global') tag=''; else if(r.est_kind==='avg') tag='<span class="tag">חדש — לפי ממוצע</span>'; else if(r.how==='ext') tag='<span class="tag">קובי — בחשבונית</span>'; else if(r.how==='group') tag='<span class="tag">מסעדה אחרת</span>';
       var dm=r.dmax?(+r.dmax).toFixed(1)+' ('+(+r.dmax_day.slice(8))+'.'+(+r.dmax_day.slice(5,7))+')':'';
       var hiR=r.est_kind==='own'&&kavg&&r.rate>kavg*1.5;
-      h+='<tr><td class="nm">'+esc(r.name)+tag+'</td><td class="rl">'+esc((r.roles||'').replace(/\+/g,' · '))+'</td><td>'+n0(r.days)+'</td><td>'+n0(r.h)+'</td><td>'+n0(r.h125)+'</td><td>'+n0(r.h150)+'</td><td>'+n0(r.hol)+'</td><td>'+(r.d11?'<b>'+r.d11+'</b>':'0')+'</td>'+
+      var ot=function(v){ return r.glob?'<span class="mute" title="גלובלי — השעות הנוספות לא מוסיפות לשכר">'+n0(v)+'</span>':n0(v); };
+      h+='<tr><td class="nm">'+esc(r.name)+tag+'</td><td>'+(r.glob?'<b>✓</b>':'')+'</td><td class="rl">'+esc((r.roles||'').replace(/\+/g,' · '))+'</td><td>'+n0(r.days)+'</td><td>'+n0(r.h)+'</td><td>'+ot(r.h125)+'</td><td>'+ot(r.h150)+'</td><td>'+n0(r.hol)+'</td><td>'+(r.d11?'<b>'+r.d11+'</b>':'0')+'</td>'+
         '<td'+(r.dmax>=14?' class="hi"':'')+'>'+dm+'</td><td'+(hiR?' class="hi"':'')+'>'+(r.rate?n0(r.rate):(r.est_kind==='global'?'גלובלי':'—'))+'</td><td>'+(r.est!=null?n0(r.est):'—')+'</td></tr>';
     });
   });
