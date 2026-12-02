@@ -129,7 +129,8 @@ function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0
 function monLabel(m){ var p=m.split('-'); return MN[+p[1]-1]+' '+p[0]; }
 
 var cur=(function(){ var q=new URLSearchParams(location.search).get('m'); if(q&&/^\d{4}-\d{2}$/.test(q)) return q; var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); })();
-var HIST=null, KIT=null, LY=null;
+var HIST=null, KIT=null, LY=null, ROLES=null;
+var ROWS=['מנהלי משמרת','מטבח','בלת"מ','שטיפה','מלצרים','מלצרים מתלמדים והדרכות','ברמנים','מארחות','מנהלי קיוסק','צוות קיוסק','שטיפה קיוסק','אחר'];
 var SHARE=new URLSearchParams(location.search).get('k')||'';
 
 function start(){
@@ -137,12 +138,13 @@ function start(){
   var p=cur.split('-'), from=new Date(+p[0],+p[1]-1,1), to=new Date(+p[0],+p[1],0);
   var srt=function(h){ return (h||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); };
   if(SHARE && !window.__DEMO){
-    rpcAnon('dl_shared',{p_key:SHARE,p_month:cur}).then(function(j){ HIST=srt(j.hist); KIT=j.kitchen; LY=j.ly; render(j.report); }, fail);
+    rpcAnon('dl_shared',{p_key:SHARE,p_month:cur}).then(function(j){ HIST=srt(j.hist); KIT=j.kitchen; LY=j.ly; ROLES=j.roles||null; render(j.report); }, fail);
     return;
   }
   Promise.all([rpc('dl_report',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}), HIST?Promise.resolve(HIST):rpc('dl_hist',{p_rest:'chakoli'}),
-      rpc('dl_kitchen',{p_rest:'chakoli',p_month:cur}).catch(function(){ return null; }), rpc('dl_ly',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}).catch(function(){ return null; })])
-    .then(function(r){ HIST=srt(r[1]); KIT=r[2]; LY=r[3]; render(r[0]); }, fail);
+      rpc('dl_kitchen',{p_rest:'chakoli',p_month:cur}).catch(function(){ return null; }), rpc('dl_ly',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}).catch(function(){ return null; }),
+      rpc('dl_roles',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}).catch(function(){ return null; })])
+    .then(function(r){ HIST=srt(r[1]); KIT=r[2]; LY=r[3]; ROLES=r[4]; render(r[0]); }, fail);
 }
 
 function dayCost(d){ var c=0; for(var k in (d.dep||{})){ c+=(d.dep[k][0]||0)+(d.dep[k][1]||0); } return c; }
@@ -172,7 +174,7 @@ function render(R){
   var h='<div class="top"><div><h1>דוח יומי — שכר · צ\'אקולי</h1><div class="asof">'+
     'שעות משיפט נכון ל-'+(R&&R.shift_asof?new Date(R.shift_asof).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'—')+
     ' · עלות לשעה לפי בקרת השכר של '+(rm?monLabel(rm):'—')+'</div></div>'+
-    '<div class="r"><select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
+    '<div class="r">'+(SHARE?'':'<button class="ghost" id="bBud">ארנק שעות</button>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
 
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ (עד אתמול)</div><div class="v">'+n0(sales)+'</div><div class="s">מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk)+'</div></div>'+
@@ -208,6 +210,41 @@ function render(R){
       t+=row('שנה שעברה (אותו יום בשבוע)',function(d){ var x=lyOf(d); return x?n0(x.sr+x.sk):'—'; },'',function(){ return n0(lyw); });
       t+=row('שינוי מול שנה שעברה',function(d){ var x=lyOf(d); return x?chg(d.sr+d.sk,x.sr+x.sk):'—'; },'',function(){ return chg(ws,lyw); });
     }
+    if(ROLES&&ROLES.days){
+      /* כמו האקסל: ארנק שעות / בפועל / פער / עלות כוח אדם — לפי תפקיד */
+      var rOf=function(d){ return (ROLES.days.filter(function(z){return z.d===d.d;})[0])||{}; };
+      var BUD=ROLES.budget||{};
+      var bud=function(rw,d){ var b=BUD[rw]; if(!b) return null; var wd=new Date(d.d+'T12:00:00').getDay(); var x=b.filter(function(z){return z[0]===wd;})[0]; return x?+x[1]:null; };
+      var present={}; inWeek.forEach(function(d){ var r=rOf(d).rows||{}; for(var k in r) present[k]=1; }); for(var k in BUD) present[k]=1;
+      var RW=ROWS.filter(function(r){return present[r];}).concat(Object.keys(present).filter(function(r){return ROWS.indexOf(r)<0;}));
+      var act=function(rw){ return function(d){ var x=(rOf(d).rows||{})[rw]; return x?+x[0]:0; }; };
+      var cst=function(rw){ return function(d){ var x=(rOf(d).rows||{})[rw]; return x?+x[1]:0; }; };
+      var hasBud=RW.some(function(rw){ return !!BUD[rw]; });
+      var totB=function(d){ var s=0; RW.forEach(function(rw){ s+=bud(rw,d)||0; }); return s; };
+      var totA=function(d){ var s=0; RW.forEach(function(rw){ s+=act(rw)(d); }); return s; };
+      if(hasBud){
+        t+='<tr class="sec"><td colspan="9">ארנק שעות</td></tr>';
+        RW.forEach(function(rw){ if(!BUD[rw]) return; t+=row(rw,function(d){ var b=bud(rw,d); return b==null?'':n0(b); },'',function(){ return n0(sum(function(d){return bud(rw,d)||0;})()); }); });
+        t+=row('סה"כ ארנק',function(d){return n0(totB(d));},'sum',function(){return n0(sum(totB)());});
+      }
+      t+='<tr class="sec"><td colspan="9">בפועל (שעות)</td></tr>';
+      RW.forEach(function(rw){ if(!sum(act(rw))()) return; t+=row(rw,function(d){ var v=act(rw)(d); return v?n0(v):''; },'',function(){ return n0(sum(act(rw))()); }); });
+      t+=row('סה"כ בפועל',function(d){return n0(totA(d));},'sum',function(){return n0(sum(totA)());});
+      if(hasBud){
+        var gap=function(rw){ return function(d){ var b=bud(rw,d); return b==null?null:act(rw)(d)-b; }; };
+        var gtxt=function(v){ if(v==null) return ''; var r=Math.round(v); return r===0?'0':'<span class="'+(r>0?'hi':'lo')+'">'+(r>0?'+':'')+r+'</span>'; };
+        t+='<tr class="sec"><td colspan="9">פער בין ארנק לבפועל (+ = יותר מהארנק)</td></tr>';
+        RW.forEach(function(rw){ if(!BUD[rw]) return; t+=row(rw,function(d){ return gtxt(gap(rw)(d)); },'',function(){ var s=0,any=false; inWeek.forEach(function(d){ var g=gap(rw)(d); if(g!=null){ s+=g; any=true; } }); return any?gtxt(s):''; }); });
+        t+=row('סה"כ פער',function(d){ var s=0,any=false; RW.forEach(function(rw){ var g=gap(rw)(d); if(g!=null){ s+=g; any=true; } }); return any?gtxt(s):''; },'sum',function(){ var s=0; inWeek.forEach(function(d){ RW.forEach(function(rw){ var g=gap(rw)(d); if(g!=null) s+=g; }); }); return gtxt(s); });
+      }
+      t+='<tr class="sec"><td colspan="9">עלות כוח אדם (הערכה)</td></tr>';
+      RW.forEach(function(rw){ if(!sum(cst(rw))()) return; t+=row(rw,function(d){ var v=cst(rw)(d); return v?n0(v):''; },'',function(){ return n0(sum(cst(rw))()); }); });
+      var fx=function(d){ return +(rOf(d).fixed||0); };
+      t+=row('גלובליים וקבועים',function(d){return n0(fx(d));},'',function(){return n0(sum(fx)());});
+      t+=row('סה"כ עלות',function(d){return n0(dayCost(d));},'sum',function(){return n0(wc);});
+      t+=row('שיעור עלות עבודה',function(d){ var s=d.sr+d.sk; return s?'<span class="'+cls(dayCost(d)/s,avg)+'">'+p1(dayCost(d)/s)+'</span>':'—'; },'pct',function(){ return '<span class="'+cls(ws?wc/ws:null,avg)+'">'+p1(ws?wc/ws:null)+'</span>'; });
+      if(sum(function(d){return d.ext_h;})()) t+=row('מתוך בפועל: כוח אדם חיצוני (עלות בחשבונית)',function(d){return d.ext_h?n0(d.ext_h):'';},'',function(){return n0(sum(function(d){return d.ext_h;})());});
+    } else {
     t+='<tr class="sec"><td colspan="9">עלות שכר (הערכה) לפי מחלקה</td></tr>';
     DEPTS.forEach(function(dp){
       var f=function(d){ var x=d.dep&&d.dep[dp]; return x?(x[0]+x[1]):0; };
@@ -224,6 +261,7 @@ function render(R){
     if(sum(function(d){return d.ext_h;})()) t+=row('כוח אדם חיצוני (בלי עלות)',function(d){return d.ext_h?n0(d.ext_h):'';},'',function(){return n0(sum(function(d){return d.ext_h;})());});
     if(sum(function(d){return d.grp_h;})()) t+=row('עובדים ממסעדות אחרות',function(d){return d.grp_h?n0(d.grp_h):'';},'',function(){return n0(sum(function(d){return d.grp_h;})());});
     if(sum(function(d){return d.new_h;})()) t+=row('מתוכן עובדים חדשים (לפי ממוצע)',function(d){return d.new_h?n0(d.new_h):'';},'',function(){return n0(sum(function(d){return d.new_h;})());});
+    }
     t+='</tbody></table></div>';
     h+=t;
   });
@@ -240,7 +278,33 @@ function render(R){
   if(R&&R.ext_emps&&R.ext_emps.length) h+='<details><summary>בלי עלות ('+R.ext_emps.length+')</summary><div class="mute">'+R.ext_emps.map(esc).join(' · ')+'</div></details>';
   h+='</div>';
   $('app').innerHTML=h;
+  if($('bBud')) $('bBud').onclick=budgetEditor;
   $('mSel').onchange=function(){ cur=this.value; history.replaceState(null,'','?m='+cur+(SHARE?'&k='+encodeURIComponent(SHARE):'')); start(); };
+}
+
+/* עריכת ארנק שעות (איילת קובעת; נשמר בענן) */
+function budgetEditor(){
+  var BUD=(ROLES&&ROLES.budget)||{};
+  var val=function(rw,wd){ var b=BUD[rw]; if(!b) return ''; var x=b.filter(function(z){return z[0]===wd;})[0]; return x?x[1]:''; };
+  var h='<div class="ksec" id="budBox"><h2>ארנק שעות — כמה שעות מתוכננות לכל תפקיד בכל יום בשבוע</h2>'+
+    '<div class="sub">משבצת ריקה = אין ארנק לתפקיד הזה ביום הזה. «מלא לפי בפועל» ממלא את הממוצע של החודש שנבחר — רק הצעה, אפשר לשנות לפני השמירה.</div>'+
+    '<table><thead><tr><th>תפקיד</th>'+WD.map(function(w){return '<th>'+w+'</th>';}).join('')+'</tr></thead><tbody>';
+  ROWS.forEach(function(rw){ h+='<tr><td>'+esc(rw)+'</td>'; for(var wd=0;wd<7;wd++) h+='<td><input data-r="'+esc(rw)+'" data-w="'+wd+'" value="'+val(rw,wd)+'" inputmode="decimal" style="width:64px;text-align:center"></td>'; h+='</tr>'; });
+  h+='</tbody></table><div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap"><button id="bBudSave">שמירה</button><button class="ghost" id="bBudFill">מלא לפי בפועל</button><button class="ghost" id="bBudX">סגירה</button><span class="err" id="budMsg"></span></div></div>';
+  var old=$('budBox'); if(old) old.remove();
+  var cardsEl=document.querySelector('.cards'); cardsEl.insertAdjacentHTML('afterend',h);
+  $('bBudX').onclick=function(){ $('budBox').remove(); };
+  $('bBudFill').onclick=function(){
+    var acc={}, cnt={}; var today=ymd(new Date());
+    ((ROLES&&ROLES.days)||[]).forEach(function(d){ if(d.d>=today||!d.rows) return; var wd=new Date(d.d+'T12:00:00').getDay(); cnt[wd]=(cnt[wd]||0)+1; for(var k in d.rows){ acc[k+'|'+wd]=(acc[k+'|'+wd]||0)+(+d.rows[k][0]); } });
+    document.querySelectorAll('#budBox input').forEach(function(i){ var k=i.dataset.r+'|'+i.dataset.w; if(acc[k]&&cnt[i.dataset.w]) i.value=Math.round(acc[k]/cnt[i.dataset.w]); });
+    $('budMsg').textContent='מולא לפי הממוצע של '+monLabel(cur)+'. לבדוק ולשמור.';
+  };
+  $('bBudSave').onclick=function(){
+    var rows=[]; document.querySelectorAll('#budBox input').forEach(function(i){ var v=i.value.trim(); if(v!==''&&isNaN(+v)) return; rows.push([i.dataset.r,+i.dataset.w,v===''?'':String(+v)]); });
+    $('budMsg').textContent='שומרת…';
+    rpc('dl_budget_set',{p_rest:'chakoli',p_rows:rows}).then(function(){ $('budMsg').textContent='נשמר'; start(); },function(e){ $('budMsg').textContent='לא נשמר: '+e.message; });
+  };
 }
 
 /* הכנסות — השנה מול שנה שעברה (איילת 2.12) */
