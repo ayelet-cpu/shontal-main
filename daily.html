@@ -91,6 +91,10 @@ function fresh(){
     .then(function(j){ keep(j); _ref=null; return S; },function(e){ _ref=null; if(e.status===400||e.status===401){ clearS(); e.login=1; } throw e; });
   return _ref;
 }
+function rpcAnon(fn,body){
+  return fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})})
+    .then(function(r){ return r.text().then(function(t){ if(!r.ok){ var m=t; try{ m=JSON.parse(t).message||t; }catch(_){} throw new Error(m==='bad link'?'הקישור לא תקף. בקשי מאיילת קישור חדש.':(m||('שגיאה '+r.status))); } return JSON.parse(t); }); });
+}
 function rpc(fn,body){
   if(window.__DEMO) return Promise.resolve(window.__DEMO[fn]);
   return fresh().then(function(){ return fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+S.access_token,'Content-Type':'application/json'},body:JSON.stringify(body||{})}); })
@@ -125,13 +129,20 @@ function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0
 function monLabel(m){ var p=m.split('-'); return MN[+p[1]-1]+' '+p[0]; }
 
 var cur=(function(){ var q=new URLSearchParams(location.search).get('m'); if(q&&/^\d{4}-\d{2}$/.test(q)) return q; var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); })();
-var HIST=null, KIT=null;
+var HIST=null, KIT=null, LY=null;
+var SHARE=new URLSearchParams(location.search).get('k')||'';
 
 function start(){
   $('app').innerHTML='<div class="msg">טוענת…</div>';
   var p=cur.split('-'), from=new Date(+p[0],+p[1]-1,1), to=new Date(+p[0],+p[1],0);
-  Promise.all([rpc('dl_report',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}), HIST?Promise.resolve(HIST):rpc('dl_hist',{p_rest:'chakoli'}), rpc('dl_kitchen',{p_rest:'chakoli',p_month:cur}).catch(function(){ return null; })])
-    .then(function(r){ HIST=(r[1]||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); KIT=r[2]; render(r[0]); }, fail);
+  var srt=function(h){ return (h||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); };
+  if(SHARE && !window.__DEMO){
+    rpcAnon('dl_shared',{p_key:SHARE,p_month:cur}).then(function(j){ HIST=srt(j.hist); KIT=j.kitchen; LY=j.ly; render(j.report); }, fail);
+    return;
+  }
+  Promise.all([rpc('dl_report',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}), HIST?Promise.resolve(HIST):rpc('dl_hist',{p_rest:'chakoli'}),
+      rpc('dl_kitchen',{p_rest:'chakoli',p_month:cur}).catch(function(){ return null; }), rpc('dl_ly',{p_rest:'chakoli',p_from:ymd(from),p_to:ymd(to)}).catch(function(){ return null; })])
+    .then(function(r){ HIST=srt(r[1]); KIT=r[2]; LY=r[3]; render(r[0]); }, fail);
 }
 
 function dayCost(d){ var c=0; for(var k in (d.dep||{})){ c+=(d.dep[k][0]||0)+(d.dep[k][1]||0); } return c; }
@@ -149,6 +160,10 @@ function render(R){
   var hs=(HIST||[]).filter(function(h){ return h.m<cur; }).slice(-3), avg=null, avgR=null, avgK=null;
   if(hs.length){ var a=0,b=0,ar=0,br=0,ak=0,bk=0; hs.forEach(function(h){ a+=h.cost; b+=h.sales; ar+=h.cost_r; br+=h.sr; ak+=h.cost_k; bk+=h.sk; }); avg=a/b; avgR=ar/br; avgK=ak/bk; }
   var pct=sales?S1.c/sales:null;
+  /* שנה שעברה — אותם תאריכים, עד אתמול */
+  var LYS={sr:0,sk:0,n:0}; ((LY&&LY.same)||[]).forEach(function(x){ if(x.d<today && live.some(function(d){return d.d===x.d;})){ LYS.sr+=x.sr; LYS.sk+=x.sk; if(x.has) LYS.n++; } });
+  var lys=LYS.sr+LYS.sk;
+  function chg(a,b){ if(!b) return ''; var v=a/b-1; return '<span class="'+(v>=0?'lo':'hi')+'">'+(v>=0?'+':'')+(v*100).toFixed(1)+'%</span>'; }
   function cls(v,ref){ if(v==null||ref==null) return ''; return v>ref*1.05?'hi':(v<ref*0.95?'lo':''); }
 
   var months=[]; (function(){ var d=new Date(); for(var i=0;i<4;i++){ var x=new Date(d.getFullYear(),d.getMonth()-i,1); months.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); } })();
@@ -161,6 +176,7 @@ function render(R){
 
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ (עד אתמול)</div><div class="v">'+n0(sales)+'</div><div class="s">מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk)+'</div></div>'+
+    (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם תאריכים)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk)+'</div></div>':'')+
     '<div class="card"><div class="k">עלות שכר (הערכה, בלי טיפים)</div><div class="v">'+n0(S1.c)+'</div><div class="s">'+n0(S1.h)+' שעות</div></div>'+
     '<div class="card"><div class="k">שכר מהמכירות</div><div class="v '+cls(pct,avg)+'">'+p1(pct)+'</div><div class="s">ממוצע 3 חודשים: '+p1(avg)+'</div></div>'+
     '<div class="card"><div class="k">מסעדה / קיוסק</div><div class="v" style="font-size:20px"><span class="'+cls(S1.sr?S1.cr/S1.sr:null,avgR)+'">'+p1(S1.sr?S1.cr/S1.sr:null)+'</span> · <span class="'+cls(S1.sk?S1.ck/S1.sk:null,avgK)+'">'+p1(S1.sk?S1.ck/S1.sk:null)+'</span></div><div class="s">ממוצע: '+p1(avgR)+' · '+p1(avgK)+'</div></div>'+
@@ -186,6 +202,12 @@ function render(R){
     t+=row('מסעדה',function(d){return n0(d.sr);},'',function(){return n0(sum(function(d){return d.sr;})());});
     t+=row('קיוסק',function(d){return n0(d.sk);},'',function(){return n0(sum(function(d){return d.sk;})());});
     t+=row('סה"כ מכירות',function(d){return n0(d.sr+d.sk);},'sum',function(){return n0(ws);});
+    if(LY&&LY.days){
+      var lyOf=function(d){ var x=LY.days.filter(function(z){return z.d===d.d;})[0]; return x&&x.has?x:null; };
+      var lyw=sum(function(d){ var x=lyOf(d); return x?x.sr+x.sk:0; })();
+      t+=row('שנה שעברה (אותו יום בשבוע)',function(d){ var x=lyOf(d); return x?n0(x.sr+x.sk):'—'; },'',function(){ return n0(lyw); });
+      t+=row('שינוי מול שנה שעברה',function(d){ var x=lyOf(d); return x?chg(d.sr+d.sk,x.sr+x.sk):'—'; },'',function(){ return chg(ws,lyw); });
+    }
     t+='<tr class="sec"><td colspan="9">עלות שכר (הערכה) לפי מחלקה</td></tr>';
     DEPTS.forEach(function(dp){
       var f=function(d){ var x=d.dep&&d.dep[dp]; return x?(x[0]+x[1]):0; };
@@ -206,6 +228,7 @@ function render(R){
     h+=t;
   });
 
+  h+=incomeHtml(LY);
   h+=kitchenHtml(KIT);
   h+='<div class="notes"><h3>איך זה מחושב</h3><ul>'+
     '<li>שעות מכל יום בשיפט (מטבח, פלור, קפה), כולל שעות נוספות ושבת לפי האחוז שלהן.</li>'+
@@ -217,7 +240,22 @@ function render(R){
   if(R&&R.ext_emps&&R.ext_emps.length) h+='<details><summary>בלי עלות ('+R.ext_emps.length+')</summary><div class="mute">'+R.ext_emps.map(esc).join(' · ')+'</div></details>';
   h+='</div>';
   $('app').innerHTML=h;
-  $('mSel').onchange=function(){ cur=this.value; history.replaceState(null,'','?m='+cur); start(); };
+  $('mSel').onchange=function(){ cur=this.value; history.replaceState(null,'','?m='+cur+(SHARE?'&k='+encodeURIComponent(SHARE):'')); start(); };
+}
+
+/* הכנסות — השנה מול שנה שעברה (איילת 2.12) */
+function incomeHtml(L){
+  var ms=(L&&L.months)||[]; if(!ms.length) return '';
+  function c(a,b){ if(!b) return '—'; var v=a/b-1; return '<span class="'+(v>=0?'lo':'hi')+'">'+(v>=0?'+':'')+(v*100).toFixed(1)+'%</span>'; }
+  var h='<div class="ksec"><h2>הכנסות — השנה מול שנה שעברה</h2><div class="sub">בלי מע"מ · מהמיילים היומיים של ביקום · החודש הנוכחי עד אתמול, מול כל אותו חודש בשנה שעברה</div>'+
+    '<table><thead><tr><th>חודש</th><th>מסעדה</th><th>שנה שעברה</th><th>שינוי</th><th>קיוסק</th><th>שנה שעברה</th><th>שינוי</th><th>סה"כ</th><th>שנה שעברה</th><th>שינוי</th></tr></thead><tbody>';
+  ms.slice().reverse().forEach(function(m){
+    var t=(m.sr||0)+(m.sk||0), lt=(m.lsr||0)+(m.lsk||0);
+    var note=(m.ln&&m.n!==m.ln)?' <span class="mute" title="ימים עם נתונים">('+m.n+' מול '+m.ln+' ימים)</span>':'';
+    h+='<tr><td>'+monLabel(m.m)+note+'</td><td>'+n0(m.sr)+'</td><td>'+(m.lsr?n0(m.lsr):'—')+'</td><td>'+c(m.sr,m.lsr)+'</td><td>'+n0(m.sk)+'</td><td>'+(m.lsk?n0(m.lsk):'—')+'</td><td>'+c(m.sk,m.lsk)+'</td>'+
+      '<td><b>'+n0(t)+'</b></td><td>'+(lt?n0(lt):'—')+'</td><td>'+c(t,lt)+'</td></tr>';
+  });
+  return h+'</tbody></table></div>';
 }
 
 /* מטבח + שטיפה לפי עובד (איילת 2.12) */
@@ -261,7 +299,7 @@ function kitchenHtml(K){
   return h;
 }
 
-if(window.__DEMO) start(); else { loadS(); if(!S) loginView(); else start(); }
+if(window.__DEMO||SHARE) start(); else { loadS(); if(!S) loginView(); else start(); }
 })();
 </script>
 </body>
