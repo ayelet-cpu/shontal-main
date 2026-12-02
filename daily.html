@@ -60,6 +60,12 @@ table.xl tr.gt td{font-weight:700;background:var(--acc2)} table.xl tr.gt td:firs
 table.xl tr.pc td{color:var(--acc);font-weight:600;font-size:14px}
 table.xl tr.sep td{border-bottom:2px solid var(--acc)}
 .week tr.act td{}
+.wrap.wide{max-width:none;padding-left:10px;padding-right:10px}
+.wrap.wide table.xl td:not(.nm):not(.rt):not(.tt),.wrap.wide table.xl th.dd{padding:5px 4px;min-width:44px}
+.wrap.wide table.xl{width:100%}
+.wrap.wide table.xl .nm{min-width:0;width:150px;max-width:150px;white-space:normal;line-height:1.25}
+.wrap.wide table.xl .rt{min-width:0;width:58px;white-space:normal;line-height:1.2}
+.wrap.wide table.xl .tt{min-width:0;width:80px}
 /* טלפון (איילת 2.12: «הצפייה מהטלפון לא נוחה») */
 @media (max-width:700px){
   .wrap{padding:10px 8px 30px}
@@ -339,6 +345,7 @@ function render(R){
   else if(TAB==='inc') h+=incomeHtml(LY)||'<div class="msg">אין נתונים.</div>';
   else h+=NOTES;
   $('app').innerHTML=h;
+  $('app').classList.toggle('wide', TAB==='hrs'||TAB==='cst');
   if($('bBud')) $('bBud').onclick=budgetEditor;
   try{ var at=document.querySelector('.tabs button:not(.ghost)'); if(at&&window.innerWidth<700){ var tb=at.parentNode; tb.scrollLeft=at.offsetLeft-(tb.clientWidth-at.clientWidth)/2; } }catch(_){}
   /* כל סוג טבלה בדף נפרד: מסתירים את החלקים האחרים בטבלה */
@@ -378,12 +385,14 @@ function xlRate(e){ if(e.kind==='ext'||e.kind==='group') return '—'; return n0
 function xlDaily(E,R,isC){
   if(!E||!E.emps||!E.emps.length) return '<div class="msg">אין נתונים.</div>';
   var P=xlPrep(E,R), idx=P.days.map(function(d,i){return i;});
+  var pi=function(v){ return v==null||!isFinite(v)?'':Math.round(v*100)+'%'; };
   var dd=function(d){ return d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4); };
   var h='<div class="xlwrap"><div class="xltitle">'+(isC?'צפי עלות שכר יומי':'סה"כ שעות יומיות')+' — צ\'אקולי · '+monLabel(cur)+'</div><table class="xl"><thead>'+
     '<tr><th class="nm">עובד</th><th class="rt">'+(isC?'עלות לשעה / ליום':'עלות לשעה')+'</th><th class="tt">'+(isC?'סה"כ החודש':'סה"כ שעות')+'</th>'+
-      idx.map(function(i){ var d=P.days[i]; return '<th>'+WD[new Date(d+'T12:00:00').getDay()]+'<br><span class="mute">'+(+d.slice(8))+'.'+(+d.slice(5,7))+'</span></th>'; }).join('')+'</tr></thead><tbody>';
+      idx.map(function(i){ var d=P.days[i], wd=new Date(d+'T12:00:00').getDay(); return '<th class="dd"'+(wd===6?' style="color:var(--acc)"':'')+'>'+['א','ב','ג','ד','ה','ו','ש'][wd]+'<br>'+(+d.slice(8))+'</th>'; }).join('')+'</tr></thead><tbody>';
   var val=function(e,i){ if(!P.live[i]) return null; var v=isC?(e.c&&e.c[i]):(e.h&&e.h[i]); return v==null?null:+v; };
-  var fmt=function(v){ if(v==null||!+v) return ''; return isC?n0(v):(Math.round(v*10)/10).toString(); };
+  var fmt=function(v){ if(v==null||!+v) return ''; return isC?String(Math.round(v)):(Math.round(v*10)/10).toString(); };
+  var kk=function(v){ return (Math.round(v/100)/10).toLocaleString('he-IL'); };
   P.order.forEach(function(dp,gi){
     if(isC&&(dp==='כוח אדם חיצוני'||dp==='ממסעדות אחרות')) return;
     var g=P.groups[dp].slice().sort(function(a,b){ return (b.kind==='global')-(a.kind==='global') || a.n.localeCompare(b.n,'he'); });
@@ -392,18 +401,18 @@ function xlDaily(E,R,isC){
       h+='<tr><td class="nm">'+esc(e.n)+'</td><td class="rt">'+xlRate(e)+'</td><td class="tt">'+(isC?n0(tot):(Math.round(tot*10)/10).toString())+'</td>'+idx.map(function(i){ return '<td>'+fmt(val(e,i))+'</td>'; }).join('')+'</tr>';
     });
     var gd=idx.map(function(i){ var s=0; g.forEach(function(e){ s+=val(e,i)||0; }); return P.live[i]?s:null; }), gt=gd.reduce(function(a,b){return a+(b||0);},0);
-    h+='<tr class="gt"><td class="nm">סה"כ '+(isC?'עלות ':'')+(XL_DN[dp]||dp)+'</td><td class="rt"></td><td class="tt">'+(isC?'₪ '+n0(gt):n0(gt))+'</td>'+gd.map(function(v){ return '<td>'+(v==null?'':(isC?'₪ '+n0(v):n0(v)))+'</td>'; }).join('')+'</tr>';
+    h+='<tr class="gt"><td class="nm">סה"כ '+(isC?'עלות ':'')+(XL_DN[dp]||dp)+(isC?' <span class="mute">(אלפים)</span>':'')+'</td><td class="rt"></td><td class="tt">'+(isC?n0(gt):n0(gt))+'</td>'+gd.map(function(v){ return '<td>'+(v==null?'':(isC?kk(v):n0(v)))+'</td>'; }).join('')+'</tr>';
     if(isC){
       var dayTot=idx.map(function(i){ var s=0; P.live[i]&&P.days&&Object.keys(P.groups).forEach(function(k){ if(k==='כוח אדם חיצוני'||k==='ממסעדות אחרות') return; P.groups[k].forEach(function(e){ s+=(e.c&&e.c[i]!=null)?+e.c[i]:0; }); }); return s; });
-      h+='<tr class="pc"><td class="nm"></td><td class="rt">עלות</td><td class="tt">'+p1(P.totC?gt/P.totC:null)+'</td>'+gd.map(function(v,k){ return '<td>'+(v!=null&&dayTot[k]?p1(v/dayTot[k]):'')+'</td>'; }).join('')+'</tr>';
-      h+='<tr class="pc sep"><td class="nm"></td><td class="rt">עלות מההכנסות</td><td class="tt">'+p1(P.totI?gt/P.totI:null)+'</td>'+gd.map(function(v,k){ var ii=P.inc[P.days[idx[k]]]||0; return '<td>'+(v!=null&&ii?p1(v/ii):'')+'</td>'; }).join('')+'</tr>';
+      h+='<tr class="pc"><td class="nm"></td><td class="rt">עלות</td><td class="tt">'+p1(P.totC?gt/P.totC:null)+'</td>'+gd.map(function(v,k){ return '<td>'+(v!=null&&dayTot[k]?pi(v/dayTot[k]):'')+'</td>'; }).join('')+'</tr>';
+      h+='<tr class="pc sep"><td class="nm"></td><td class="rt">עלות מההכנסות</td><td class="tt">'+p1(P.totI?gt/P.totI:null)+'</td>'+gd.map(function(v,k){ var ii=P.inc[P.days[idx[k]]]||0; return '<td>'+(v!=null&&ii?pi(v/ii):'')+'</td>'; }).join('')+'</tr>';
     } else h+='<tr class="sep"><td colspan="'+(3+idx.length)+'"></td></tr>';
   });
   var all=idx.map(function(i){ if(!P.live[i]) return null; var s=0; E.emps.forEach(function(e){ if(isC&&(e.kind==='ext'||e.kind==='group')) return; s+=val(e,i)||0; }); return s; });
   if(isC){
-    h+='<tr class="gt"><td class="nm">הכנסות ללא מע"מ</td><td class="rt"></td><td class="tt">₪ '+n0(P.totI)+'</td>'+idx.map(function(i){ return '<td>'+(P.live[i]?'₪ '+n0(P.inc[P.days[i]]||0):'')+'</td>'; }).join('')+'</tr>';
-    h+='<tr class="gt"><td class="nm">סה"כ עלות שכר</td><td class="rt"></td><td class="tt">₪ '+n0(P.totC)+'</td>'+all.map(function(v){ return '<td>'+(v==null?'':'₪ '+n0(v))+'</td>'; }).join('')+'</tr>';
-    h+='<tr class="gt"><td class="nm">עלות שכר מההכנסות</td><td class="rt"></td><td class="tt">'+p1(P.totI?P.totC/P.totI:null)+'</td>'+all.map(function(v,k){ var ii=P.inc[P.days[idx[k]]]||0; return '<td>'+(v!=null&&ii?p1(v/ii):'')+'</td>'; }).join('')+'</tr>';
+    h+='<tr class="gt"><td class="nm">הכנסות ללא מע"מ <span class="mute">(אלפי ₪)</span></td><td class="rt"></td><td class="tt">'+n0(P.totI)+'</td>'+idx.map(function(i){ return '<td>'+(P.live[i]?kk(P.inc[P.days[i]]||0):'')+'</td>'; }).join('')+'</tr>';
+    h+='<tr class="gt"><td class="nm">סה"כ עלות שכר <span class="mute">(אלפי ₪)</span></td><td class="rt"></td><td class="tt">'+n0(P.totC)+'</td>'+all.map(function(v){ return '<td>'+(v==null?'':kk(v))+'</td>'; }).join('')+'</tr>';
+    h+='<tr class="gt"><td class="nm">עלות שכר מההכנסות</td><td class="rt"></td><td class="tt">'+p1(P.totI?P.totC/P.totI:null)+'</td>'+all.map(function(v,k){ var ii=P.inc[P.days[idx[k]]]||0; return '<td>'+(v!=null&&ii?pi(v/ii):'')+'</td>'; }).join('')+'</tr>';
   } else h+='<tr class="gt"><td class="nm">סה"כ שעות</td><td class="rt"></td><td class="tt">'+n0(all.reduce(function(a,b){return a+(b||0);},0))+'</td>'+all.map(function(v){ return '<td>'+(v==null?'':n0(v))+'</td>'; }).join('')+'</tr>';
   return h+'</tbody></table></div>';
 }
