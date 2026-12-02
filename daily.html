@@ -60,6 +60,27 @@ table.xl tr.gt td{font-weight:700;background:var(--acc2)} table.xl tr.gt td:firs
 table.xl tr.pc td{color:var(--acc);font-weight:600;font-size:14px}
 table.xl tr.sep td{border-bottom:2px solid var(--acc)}
 .week tr.act td{}
+/* טלפון (איילת 2.12: «הצפייה מהטלפון לא נוחה») */
+@media (max-width:700px){
+  .wrap{padding:10px 8px 30px}
+  h1{font-size:20px}
+  .cards{grid-template-columns:1fr 1fr;gap:8px}
+  .card{padding:10px}
+  .card .v{font-size:20px}
+  .tabs{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:0 0 auto;padding:6px 10px}
+  .subtabs{flex-wrap:nowrap!important;overflow-x:auto}
+  .subtabs button{flex:0 0 auto}
+  table.xl .nm,table.xl td:first-child,table.xl th:first-child{min-width:0;width:96px;max-width:96px;white-space:normal;line-height:1.25;font-size:14px;padding:5px 6px}
+  table.xl .rt{min-width:0;font-size:13px;padding:5px 4px;white-space:normal;max-width:58px}
+  table.xl .tt{min-width:0;padding:5px 6px}
+  table.xl th,table.xl td{padding:5px 6px}
+  .week td:first-child,.week th:first-child{min-width:0!important;width:104px;max-width:104px;white-space:normal;line-height:1.25;font-size:14px}
+  .week h2{font-size:16px}
+  .week table{min-width:0}
+  .ksec td.nm{min-width:0;width:110px;white-space:normal}
+  .xltitle{font-size:16px}
+}
 
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.tabs button{font-size:15px}.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.subtabs.sec2 button{font-size:14px;padding:5px 12px}
 .ksec{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:16px;overflow:auto}
@@ -319,6 +340,7 @@ function render(R){
   else h+=NOTES;
   $('app').innerHTML=h;
   if($('bBud')) $('bBud').onclick=budgetEditor;
+  try{ var at=document.querySelector('.tabs button:not(.ghost)'); if(at&&window.innerWidth<700){ var tb=at.parentNode; tb.scrollLeft=at.offsetLeft-(tb.clientWidth-at.clientWidth)/2; } }catch(_){}
   /* כל סוג טבלה בדף נפרד: מסתירים את החלקים האחרים בטבלה */
   if(false){
     var keyOf=function(txt){ return /מכירות/.test(txt)?'sales':/ארנק/.test(txt)?'plan':/פער/.test(txt)?'gap':/עלות/.test(txt)?'cost':/בפועל|שעות/.test(txt)?'act':''; };
