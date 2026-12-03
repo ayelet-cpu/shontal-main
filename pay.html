@@ -160,9 +160,10 @@ window.__payWa={
   set:function(id,st,o){ return rpc('pay_wa_set',{p_id:+id,p_state:st,p_sys:(o&&o.sys)||null,p_month:(o&&o.month)||null,p_rest:(o&&o.rest!=null)?o.rest:null}); },
   badge:waBadge };
 function waBadge(){ var b=$('wa'); if(!b||!SYS||SYS==='hz'){ if(b) b.classList.add('hid'); return; }
-  rpc('pay_wa_list',{p_sys:SYS,p_month:MON}).then(function(a){ var L=(a||[]).filter(function(w){ return !w.state; }), q=L.filter(function(w){ return w.kind==='ask'&&w.sys; }).length;
-    b.textContent='💬 '+L.length+' מהוואטסאפ'+(q?' · ❓'+q:''); b.classList.toggle('hid',!L.length); },function(){}); }
-function waOpenNotes(){ try{ var w=$('fr')&&$('fr').contentWindow; if(w&&w.__bsWa){ w.__bsWa(); return; } if(w&&w.__nxOpen){ w.__nxOpen(); return; } if(w&&w.openNotes) w.openNotes(); }catch(_){} }
+  rpc('pay_wa_list',{p_sys:SYS,p_month:MON}).then(function(a){ var one=(SYS==='pastel'||SYS==='cafe'); /* 3.12.2026 איילת: בפאסטל/אריאלה — רק הערות שכר ומסמכים, לא ההתכתבות */
+    var L=(a||[]).filter(function(w){ return !w.state&&(!one||(w.sys&&(w.kind==='note'||String(w.file_name||'').trim())&&!/קונפורטי/.test(String(w.chat||'')))); }), q=one?0:L.filter(function(w){ return w.kind==='ask'&&w.sys; }).length;
+    b.textContent=one?('💬 '+L.length+' הערות מרועי'):('💬 '+L.length+' מהוואטסאפ'+(q?' · ❓'+q:'')); b.classList.toggle('hid',!L.length); },function(){}); }
+function waOpenNotes(){ try{ var w=$('fr')&&$('fr').contentWindow; if(w&&w.__bsRoy){ w.__bsRoy(); return; } if(w&&w.__bsWa){ w.__bsWa(); return; } if(w&&w.__nxOpen){ w.__nxOpen(); return; } if(w&&w.openNotes) w.openNotes(); }catch(_){} }
 
 /* pay-notes.* = מסך «הערות שכר» החדש (3.11.2026) — נטען אחרי pay-rows6, כדי שהכללים שלו (בלי «טופל» לבד) יחולו גם שם */
 /* pay-brain.js = 🧠 תיק עובד (5.11.2026) — קריאה בלבד, מוצג בכרטיס העובד באסא ובצ'אקולי */
