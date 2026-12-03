@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>בקרת שכר</title>
+<title>בדיקת שכר</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f9d95'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='Arial'%3E%E2%82%AA%3C/text%3E%3C/svg%3E">
 <style>
 /* בקרת שכר בענן — 29.10.2026. העמוד רק טוען: את החודש שנבחר בדיוק כמו שהוא (pay_file), ומריץ אותו בתוך מסגרת.
@@ -35,7 +35,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 </style>
 </head>
 <body>
-<div class="bar hid" id="bar"><b id="btitle">בקרת שכר</b><select id="ssel" aria-label="מסעדה"></select><select id="msel" aria-label="חודש"></select><span class="st" id="st">טוען…</span><button id="wa" class="look hid" title="הודעות שכר מהוואטסאפ שמחכות שתבחרי מה לעשות">💬</button><button id="look" class="look" title="מעבר בין המראה החדש למראה הקודם">↺ מראה קודם</button><a href="mission.html">מרכז הבקרה ←</a></div>
+<div class="bar hid" id="bar"><b id="btitle">בדיקת שכר</b><select id="ssel" aria-label="מסעדה"></select><select id="msel" aria-label="חודש"></select><span class="st" id="st">טוען…</span><button id="wa" class="look hid" title="הודעות שכר מהוואטסאפ שמחכות שתבחרי מה לעשות">💬</button><button id="look" class="look" title="מעבר בין המראה החדש למראה הקודם">↺ מראה קודם</button><a href="mission.html">מרכז הבקרה ←</a></div>
 <div id="view"></div>
 <script>
 (function(){
@@ -79,7 +79,7 @@ function rpc(fn,body,opt){
 }
 function loginView(){
   $('bar').classList.add('hid');
-  $('view').innerHTML='<div class="msg"><h1>בקרת שכר</h1><p>כניסה עם קוד שנשלח למייל</p><div id="s1"><input id="em" type="email" placeholder="bills.ayelet@gmail.com"><button id="b1">שלחי לי קוד</button></div>'+
+  $('view').innerHTML='<div class="msg"><h1>בדיקת שכר</h1><p>כניסה עם קוד שנשלח למייל</p><div id="s1"><input id="em" type="email" placeholder="bills.ayelet@gmail.com"><button id="b1">שלחי לי קוד</button></div>'+
     '<div id="s2" style="display:none"><input id="cd" inputmode="numeric" placeholder="הקוד מהמייל"><button id="b2">כניסה</button></div><div class="err" id="er"></div></div>';
   try{ $('em').value=localStorage.getItem('mc-email')||''; }catch(_){}
   $('b1').onclick=function(){ var em=$('em').value.trim().toLowerCase(); if(!em) return; $('er').textContent='שולחת…';
@@ -162,7 +162,7 @@ window.__payWa={
 function waBadge(){ var b=$('wa'); if(!b||!SYS||SYS==='hz'){ if(b) b.classList.add('hid'); return; }
   rpc('pay_wa_list',{p_sys:SYS,p_month:MON}).then(function(a){ var L=(a||[]).filter(function(w){ return !w.state; }), q=L.filter(function(w){ return w.kind==='ask'&&w.sys; }).length;
     b.textContent='💬 '+L.length+' מהוואטסאפ'+(q?' · ❓'+q:''); b.classList.toggle('hid',!L.length); },function(){}); }
-function waOpenNotes(){ try{ var w=$('fr')&&$('fr').contentWindow; if(w&&w.__nxOpen){ w.__nxOpen(); return; } if(w&&w.openNotes) w.openNotes(); }catch(_){} }
+function waOpenNotes(){ try{ var w=$('fr')&&$('fr').contentWindow; if(w&&w.__bsWa){ w.__bsWa(); return; } if(w&&w.__nxOpen){ w.__nxOpen(); return; } if(w&&w.openNotes) w.openNotes(); }catch(_){} }
 
 /* pay-notes.* = מסך «הערות שכר» החדש (3.11.2026) — נטען אחרי pay-rows6, כדי שהכללים שלו (בלי «טופל» לבד) יחולו גם שם */
 /* pay-brain.js = 🧠 תיק עובד (5.11.2026) — קריאה בלבד, מוצג בכרטיס העובד באסא ובצ'אקולי */
@@ -177,7 +177,7 @@ function list(){
   var by={}; FILES.forEach(function(f){ (by[f.sys]=by[f.sys]||[]).push(f); });
   var ks=Object.keys(by);
   if(!ks.length){ $('view').innerHTML='<div class="msg"><h1>אין גישה</h1><p>למשתמש הזה אין הרשאה לבקרת שכר.</p></div>'; return; }
-  $('view').innerHTML='<div class="msg list"><h1>בקרת שכר</h1>'+ks.map(function(s){ return '<a href="?s='+esc(s)+'">'+esc(NAMES[s]||s)+'<small>'+esc(monLbl(by[s][0].month))+'</small></a>'; }).join('')+'</div>';
+  $('view').innerHTML='<div class="msg list"><h1>בדיקת שכר</h1>'+ks.map(function(s){ return '<a href="?s='+esc(s)+'">'+esc(NAMES[s]||s)+'<small>'+esc(monLbl(by[s][0].month))+'</small></a>'; }).join('')+'</div>';
 }
 function open(){
   var mine=FILES.filter(function(f){ return f.sys===SYS; });
@@ -187,7 +187,7 @@ function open(){
   $('ssel').innerHTML=sysList.map(function(s){ return '<option value="'+esc(s)+'"'+(s===SYS?' selected':'')+'>'+esc(NAMES[s]||s)+'</option>'; }).join('');
   $('msel').innerHTML=mine.map(function(f){ return '<option value="'+esc(f.month)+'"'+(f.month===MON?' selected':'')+'>'+esc(monLbl(f.month))+'</option>'; }).join('');
   $('msel').classList.toggle('hid',mine.length===1&&MON==='current');   /* מערכת בלי חודשים */
-  $('btitle').textContent=SYS==='hz'?'התקזזויות':'בקרת שכר';
+  $('btitle').textContent=SYS==='hz'?'התקזזויות':'בדיקת שכר';
   $('look').onclick=function(){ try{ localStorage.setItem('pay-look2',useTheme()?'plain':'new'); }catch(_){} go(SYS,MON); };
   $('ssel').onchange=function(){ go(this.value,null); };
   $('msel').onchange=function(){ go(SYS,this.value); };
