@@ -232,10 +232,10 @@ function defTab(){
   rpc('dl_empdef',{p_rest:REST,p_month:cur}).then(function(j){
     var box=$('defBox'); if(!box) return;
     var rows=(j&&j.rows)||[], rm=j&&j.rm?monLabel(j.rm):'החודש הקודם';
-    var SRC={own:'התלוש שלו',dept:'ממוצע המחלקה (טיפים)',avg:'חדש — ממוצע המחלקה',set:'השכר שכתבת',ext:'כוח אדם — בלי עלות',group:'מסעדה אחרת — בלי עלות'};
+    var SRC={own:'התלוש שלו',tip:'מלצר / בר — רק התלמדות, משמרת ניהול ותוספת קבועה',daily:'יומי — עלות למשמרת',dept:'ממוצע המחלקה (טיפים)',avg:'חדש — ממוצע המחלקה',set:'השכר שכתבת',ext:'כוח אדם — בלי עלות',group:'מסעדה אחרת — בלי עלות'};
     var f1=function(x){ return x==null?'—':(+x).toFixed(1).replace(/\.0$/,''); };
     var h='<div class="notes" style="margin-bottom:10px">כל עובד שעתי שעבד ב'+monLabel(cur)+': מה כתוב בתלוש של '+rm+', ומה הצפי מחשב לו. '+
-      '«עלות לשעה בצפי» = מה שעלה לעסק ב'+rm+' חלקי השעות המשוקללות שלו באותו חודש. מלצרים ובר — לפי ממוצע המחלקה, כי הטיפים מכסים את רוב השכר. «יומי» = עובד שמקבל סכום למשמרת (אחמ"ש) — גם הוא מחושב בצפי לפי עלות לשעה. גלובליים לא מופיעים כאן.</div>';
+      '«עלות לשעה בצפי» = מה שעלה לעסק ב'+rm+' חלקי השעות המשוקללות שלו באותו חודש. מלצרים ובר — השעות הרגילות בלי עלות (הטיפים מכסים); נכנסות רק שעות התלמדות / הדרכה, משמרת ניהול ותוספת קבועה חודשית. «יומי» = עובד שמקבל סכום למשמרת (אחמ"ש) — מחושב לפי מה שעלה ליום עבודה ב'+rm+'. גלובליים לא מופיעים כאן.</div>';
     h+='<div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>עובד</th><th>שכר בבקרת השכר</th><th>עלה לעסק ב'+rm+'</th><th>שעות ב'+rm+'</th><th>עלות לשעה בצפי</th><th>לפי מה</th><th>שעות ב'+monLabel(cur)+'</th><th>עלות בצפי</th></tr></thead><tbody>';
     var dept=null;
     rows.forEach(function(r){
@@ -243,7 +243,7 @@ function defTab(){
         h+='<tr class="sec"><td colspan="8">'+esc(dept)+' ('+grp.length+')</td></tr>'; }
       var odd=r.src==='own' && r.tariff>0 && r.rate!=null && (r.rate/r.tariff>1.8 || r.rate/r.tariff<1);
       h+='<tr><td class="nm">'+esc(r.n)+'</td><td>'+(r.day_rate?n0(r.day_rate)+' למשמרת'+(r.tariff?' + '+f1(r.tariff)+' לשעה':'')+' <span class="tag">יומי</span>':r.tariff?f1(r.tariff):(r.wage!=null?f1(r.wage)+' <span class="tag">כתבת</span>':'—'))+'</td><td>'+(r.cost!=null?n0(r.cost):'—')+'</td><td>'+(r.ph?f1(r.ph):'—')+'</td>'+
-        '<td'+(odd?' class="hi"':'')+'><b>'+(r.rate!=null?f1(r.rate):'—')+'</b></td><td>'+(SRC[r.src]||'')+(odd?' <span class="tag">לבדוק</span>':'')+'</td><td>'+f1(r.h)+'</td><td>'+(r.est!=null?n0(r.est):'—')+'</td></tr>';
+        '<td'+(odd?' class="hi"':'')+'><b>'+(r.src==='tip'?'0':r.src==='daily'&&r.day_cost?n0(r.day_cost)+' למשמרת':r.rate!=null?f1(r.rate):'—')+'</b></td><td>'+(SRC[r.src]||'')+(r.addm?' <span class="tag">תוספת קבועה '+n0(r.addm)+'</span>':'')+(odd?' <span class="tag">לבדוק</span>':'')+'</td><td>'+f1(r.h)+'</td><td>'+(r.est!=null?n0(r.est):'—')+'</td></tr>';
     });
     h+='</tbody></table></div><div class="mute" style="margin-top:8px">«לבדוק» = העלות לשעה רחוקה מהשכר בתלוש (פחות מהשכר, או יותר מפי 1.8) — בדרך כלל תשלום חד-פעמי או חודש חלקי בתלוש.</div>';
     box.innerHTML=h;
@@ -377,9 +377,11 @@ function render(R){
 
   var NOTES='<div class="notes"><h3>איך זה מחושב</h3><ul>'+
     '<li>שעות מכל יום בשיפט (מטבח, פלור, קפה), כולל שעות נוספות ושבת לפי האחוז שלהן.</li>'+
-    '<li>עלות לשעה של כל עובד = מה שהוא עלה לעסק בבקרת השכר של '+(rm?monLabel(rm):'החודש הקודם')+', בלי טיפים. מלצרים ובר — לפי ממוצע המחלקה.</li>'+
+    '<li>עלות לשעה של כל עובד = מה שהוא עלה לעסק בבקרת השכר של '+(rm?monLabel(rm):'החודש הקודם')+', בלי טיפים.</li>'+
+    '<li>מלצרים ובר — השעות הרגילות בלי עלות (הטיפים מכסים). נכנסות רק שעות התלמדות / הדרכה (לפי מה ששולם עליהן בתלושים), משמרת ניהול, ותוספת קבועה חודשית.</li>'+
+    '<li>אחמ"ש ועובדים יומיים — לפי מה שעלה יום עבודה שלהם בחודש השכר האחרון, לא לפי שעות.</li>'+
     '<li>מנהלים גלובליים ועלויות קבועות — מתחלקים שווה על כל ימי החודש.</li>'+
-    '<li>עובד חדש שעוד אין לו בקרת שכר — לפי ממוצע המחלקה.</li>'+
+    '<li>עובד חדש שעוד אין לו בקרת שכר — לפי השכר שכתבת ב«הגדרת עובדים», ואם לא כתבת — לפי ממוצע המחלקה.</li>'+
     '<li>כוח אדם חיצוני ועובדים ממסעדות אחרות — רק שעות, בלי עלות.</li></ul>';
   if(R&&R.new_emps&&R.new_emps.length) NOTES+='<details><summary>עובדים חדשים לפי ממוצע ('+R.new_emps.length+')</summary><div class="mute">'+R.new_emps.map(esc).join(' · ')+'</div></details>';
   if(R&&R.ext_emps&&R.ext_emps.length) NOTES+='<details><summary>בלי עלות ('+R.ext_emps.length+')</summary><div class="mute">'+R.ext_emps.map(esc).join(' · ')+'</div></details>';
