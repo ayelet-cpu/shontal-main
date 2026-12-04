@@ -168,7 +168,7 @@
       window.setRev=function(v){ try{ localStorage.setItem(REVK(),String(v||"").replace(/[^\d.]/g,"")); }catch(_){} };
     }
     if(typeof issuesOf==="function"){ var oldIss=issuesOf;
-      window.issuesOf=function(e,a){ var r=oldIss(e,a)||[]; try{ oddLines(e.slip).forEach(function(x){ if(r.indexOf(x.t)<0) r.push(x.t); }); }catch(_){}
+      window.issuesOf=function(e,a){ var r=oldIss(e,a)||[]; try{ oddLines(e.slip).forEach(function(x){ /* 4.12.2026 (איילת): השלמת שעות שביקשנו ושולמה כ«הפרשי שכר» (e.sdiffOk) — לא שורה לא רגילה */ if(e.sdiffOk>0&&/«הפרשי שכר»/.test(x.t)&&Math.abs(e.sdiffOk-(+(e.slip&&e.slip.sdiff)||0))<=1) return; if(r.indexOf(x.t)<0) r.push(x.t); }); }catch(_){}
         try{ var k=kerenChange(e); if(k&&r.indexOf(k)<0) r.push(k); }catch(_){}
         try{ deepChecks(e).forEach(function(x){ if(r.indexOf(x.t)<0) r.push(x.t); }); }catch(_){} return r; }; }
     /* בדיקות עומק (איילת 5.11: «אין דבר כזה להשוות תלוש לעצמו… כל חשד קטן — לרשום»):
