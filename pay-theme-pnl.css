@@ -121,3 +121,11 @@ summary{color:#6d28d9}
   :is(#viewReport,html:has([data-view="check"]) #viewCost) .ut-s{min-width:0}
   :is(#viewReport,html:has([data-view="check"]) #viewCost) :is(.muted,.sumline,.rec){font-size:15.5px!important;font-weight:600!important}
 }
+
+/* 4.12.2026 (איילת: «למה הטבלה הזאת חתוכה») — טבלת «בדיקת תלושים» בדוח העלות רחבה (12 עמודות): כתב וריווח קטנים יותר כדי שתיכנס, וגלילה לרוחב אם עדיין לא */
+@media screen{
+  :is(#repBtTable,#costTable,#repDetTable){overflow-x:auto!important;max-width:100%!important;-webkit-overflow-scrolling:touch}
+  :is(#viewReport,html:has([data-view="check"]) #viewCost) :is(#repBtTable,#costTable) .bt{font-size:13.5px!important;min-width:0!important}
+  :is(#viewReport,html:has([data-view="check"]) #viewCost) :is(#repBtTable,#costTable) .bt td{font-size:13px!important;padding:7px 4px!important}
+  :is(#viewReport,html:has([data-view="check"]) #viewCost) :is(#repBtTable,#costTable) .bt th{font-size:12px!important;padding:7px 4px!important}
+}
