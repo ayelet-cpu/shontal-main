@@ -226,6 +226,29 @@ function askBox(){
   },function(){});
 }
 
+// «הגדרת עובדים» (4.12.2026): לכל עובד שעתי — השכר בתלוש האחרון ומה שהצפי משתמש בו. בלי גלובליים. רק לאיילת.
+function defTab(){
+  rpc('dl_empdef',{p_rest:REST,p_month:cur}).then(function(j){
+    var box=$('defBox'); if(!box) return;
+    var rows=(j&&j.rows)||[], rm=j&&j.rm?monLabel(j.rm):'החודש הקודם';
+    var SRC={own:'התלוש שלו',dept:'ממוצע המחלקה (טיפים)',avg:'חדש — ממוצע המחלקה',set:'השכר שכתבת',ext:'כוח אדם — בלי עלות',group:'מסעדה אחרת — בלי עלות'};
+    var f1=function(x){ return x==null?'—':(+x).toFixed(1).replace(/\.0$/,''); };
+    var h='<div class="notes" style="margin-bottom:10px">כל עובד שעתי שעבד ב'+monLabel(cur)+': מה כתוב בתלוש של '+rm+', ומה הצפי מחשב לו. '+
+      '«עלות לשעה בצפי» = מה שעלה לעסק ב'+rm+' חלקי השעות המשוקללות שלו באותו חודש. מלצרים ובר — לפי ממוצע המחלקה, כי הטיפים מכסים את רוב השכר. גלובליים לא מופיעים כאן.</div>';
+    h+='<div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>עובד</th><th>שכר לשעה בתלוש</th><th>עלה לעסק ב'+rm+'</th><th>שעות ב'+rm+'</th><th>עלות לשעה בצפי</th><th>לפי מה</th><th>שעות ב'+monLabel(cur)+'</th><th>עלות בצפי</th></tr></thead><tbody>';
+    var dept=null;
+    rows.forEach(function(r){
+      if(r.dept!==dept){ dept=r.dept; var grp=rows.filter(function(x){ return x.dept===dept; });
+        h+='<tr class="sec"><td colspan="8">'+esc(dept)+' ('+grp.length+')</td></tr>'; }
+      var odd=r.src==='own' && r.tariff>0 && r.rate!=null && (r.rate/r.tariff>1.8 || r.rate/r.tariff<1);
+      h+='<tr><td class="nm">'+esc(r.n)+'</td><td>'+(r.tariff?f1(r.tariff):(r.wage!=null?f1(r.wage)+' <span class="tag">כתבת</span>':'—'))+'</td><td>'+(r.cost!=null?n0(r.cost):'—')+'</td><td>'+(r.ph?f1(r.ph):'—')+'</td>'+
+        '<td'+(odd?' class="hi"':'')+'><b>'+(r.rate!=null?f1(r.rate):'—')+'</b></td><td>'+(SRC[r.src]||'')+(odd?' <span class="tag">לבדוק</span>':'')+'</td><td>'+f1(r.h)+'</td><td>'+(r.est!=null?n0(r.est):'—')+'</td></tr>';
+    });
+    h+='</tbody></table></div><div class="mute" style="margin-top:8px">«לבדוק» = העלות לשעה רחוקה מהשכר בתלוש (פחות מהשכר, או יותר מפי 1.8) — בדרך כלל תשלום חד-פעמי או חודש חלקי בתלוש.</div>';
+    box.innerHTML=h;
+  },function(e){ var box=$('defBox'); if(box) box.innerHTML='<div class="msg">לא נטען: '+esc(e&&e.message||e)+'</div>'; });
+}
+
 function dayCost(d){ var c=0; for(var k in (d.dep||{})){ c+=(d.dep[k][0]||0)+(d.dep[k][1]||0); } return c; }
 function dayH(d){ var h=0; for(var k in (d.dep||{})) h+=d.dep[k][2]||0; return h; }
 
@@ -360,7 +383,7 @@ function render(R){
   if(R&&R.new_emps&&R.new_emps.length) NOTES+='<details><summary>עובדים חדשים לפי ממוצע ('+R.new_emps.length+')</summary><div class="mute">'+R.new_emps.map(esc).join(' · ')+'</div></details>';
   if(R&&R.ext_emps&&R.ext_emps.length) NOTES+='<details><summary>בלי עלות ('+R.ext_emps.length+')</summary><div class="mute">'+R.ext_emps.map(esc).join(' · ')+'</div></details>';
   NOTES+='</div>';
-  var TABS=[['sum','סיכום חודשי']].concat(WH.map(function(w,i){ return ['w'+i,'שבוע '+(i+1)]; })).concat([['hrs','סה"כ שעות יומיות'],['cst','סה"כ עלות יומית'],['mon','חודשי'],['wkc','עלות שבועית'],['kit','מטבח ושטיפה'],['inc','הכנסות מול שנה שעברה'],['how','איך זה מחושב']]);
+  var TABS=[['sum','סיכום חודשי']].concat(WH.map(function(w,i){ return ['w'+i,'שבוע '+(i+1)]; })).concat([['hrs','סה"כ שעות יומיות'],['cst','סה"כ עלות יומית'],['mon','חודשי'],['wkc','עלות שבועית'],['kit','מטבח ושטיפה'],['inc','הכנסות מול שנה שעברה'],['how','איך זה מחושב']]).concat(SHARE||window.__DEMO?[]:[['def','הגדרת עובדים']]);
   if(TAB==='week') TAB='w'+Math.max(0,WH.length-1);
   h+='<div class="tabs">'+TABS.map(function(t){ return '<button class="'+(TAB===t[0]?'':'ghost')+'" data-tab="'+t[0]+'">'+t[1]+'</button>'; }).join('')+'</div>';
   var SECS=[['sales','מכירות'],['plan','ארנק שעות'],['act','בפועל (שעות)'],['gap','פער'],['cost','עלות כוח אדם']];
@@ -379,9 +402,11 @@ function render(R){
   else if(TAB==='emp') h+=empsHtml(EMPS, R)||'<div class="msg">אין נתונים.</div>';
   else if(TAB==='kit') h+='<div class="subtabs">'+[['emp','לפי עובד'],['cmp','השוואת חודשים'],['chk','לבדוק']].map(function(x){ return '<button class="'+(KSUB===x[0]?'':'ghost')+'" data-ks2="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'+(kitchenHtml(KIT)||'<div class="msg">אין נתונים.</div>');
   else if(TAB==='inc') h+=incomeHtml(LY)||'<div class="msg">אין נתונים.</div>';
+  else if(TAB==='def') h+='<div id="defBox"><div class="msg">טוענת…</div></div>';
   else h+=NOTES;
   $('app').innerHTML=h;
   askBox();
+  if(TAB==='def') defTab();
   $('app').classList.toggle('wide', TAB==='hrs'||TAB==='cst');
   if($('bBud')) $('bBud').onclick=budgetEditor;
   try{ var at=document.querySelector('.tabs button:not(.ghost)'); if(at&&window.innerWidth<700){ var tb=at.parentNode; tb.scrollLeft=at.offsetLeft-(tb.clientWidth-at.clientWidth)/2; } }catch(_){}
