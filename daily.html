@@ -213,9 +213,10 @@ function askBox(){
     if(open.length) h+='<h3>כמה הם מרוויחים לשעה? ('+open.length+')</h3><div class="mute" style="margin-bottom:6px">לעובדים האלה עוד אין תלוש, אז הם מחושבים לפי ממוצע המחלקה. כתבי שכר לשעה, והצפי יחושב לפיו (בתוספת עלות המעסיק). מי שלא ידוע — להשאיר ריק.</div>'+tbl(open);
     if(done.length) h+='<details'+(open.length?'':' open')+'><summary>שכר שכתבת ('+done.length+')</summary>'+tbl(done)+'<div class="mute">למחוק את השכר ולשמור = חוזר לממוצע המחלקה.</div></details>';
     h+='<span class="err" id="askMsg"></span></div>';
+    var tb=document.querySelector('[data-tab="def"]'); if(tb&&open.length) tb.textContent='הגדרת עובדים ('+open.length+' בלי שכר)';
+    if(TAB!=='def') return;
     var old=$('askBox'); if(old) old.remove();
-    var tabs=document.querySelector('#app .tabs');
-    if(tabs) tabs.insertAdjacentHTML('beforebegin',h); else $('app').insertAdjacentHTML('afterbegin',h);
+    var host=$('defBox'); if(!host) return; host.insertAdjacentHTML('beforebegin',h);
     $('askBox').addEventListener('click',function(ev){
       var id=ev.target&&ev.target.getAttribute&&ev.target.getAttribute('data-askb'); if(!id) return;
       var inp=document.querySelector('[data-ask="'+id+'"]'), v=inp.value===''?0:+inp.value;
