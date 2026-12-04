@@ -425,7 +425,7 @@ function xlMonth(E,R){
     var gc=0, gh=0;
     g.forEach(function(e){ var c=P.sumA(e.c), hh=P.sumA(e.h); gc+=c; gh+=hh; if(!c&&!hh) return;
       var ext=e.kind==='ext'||e.kind==='group';
-      h+='<tr><td class="nm">'+esc(e.n)+(e.kind==='global'?' <span class="tag">גלובלי</span>':e.kind==='fixed'?' <span class="tag">קבוע</span>':e.kind==='avg'?' <span class="tag">חדש</span>':'')+'</td><td>'+(ext?'—':n0(e.rate)+(e.kind==='global'||e.kind==='fixed'?' ליום':''))+'</td><td>'+(+hh).toFixed(2)+'</td><td>'+(ext?'בחשבונית':'₪ '+n0(c))+'</td><td></td></tr>'; });
+      h+='<tr><td class="nm">'+esc(e.n)+(e.kind==='global'?'':e.kind==='fixed'?' <span class="tag">קבוע</span>':e.kind==='avg'?' <span class="tag">חדש</span>':'')+'</td><td>'+(ext?'—':n0(e.rate)+(e.kind==='global'||e.kind==='fixed'?' ליום':''))+'</td><td>'+(+hh).toFixed(2)+'</td><td>'+(ext?'בחשבונית':'₪ '+n0(c))+'</td><td></td></tr>'; });
     h+='<tr class="gt sep"><td class="nm">סה"כ '+(XL_DN[dp]||dp)+'</td><td>עלות:</td><td>'+(gc&&P.totC?p1(gc/P.totC):'—')+'</td><td>'+(gc?'₪ '+n0(gc):'—')+'</td><td>'+(gc&&P.totI?p1(gc/P.totI):'—')+'</td></tr>';
   });
   h+='<tr class="gt"><td class="nm">סה"כ עלות שכר</td><td></td><td></td><td>₪ '+n0(P.totC)+'</td><td>'+p1(P.totI?P.totC/P.totI:null)+'</td></tr>';
@@ -527,7 +527,7 @@ function empsHtml(E, R){
   var order=DO.filter(function(d){return groups[d];}).concat(Object.keys(groups).filter(function(d){return DO.indexOf(d)<0;}));
   var sumArr=function(a,upto){ var s=0; (a||[]).forEach(function(v,i){ if(live[i]&&v!=null) s+=+v; }); return s; };
   var totC=0, totInc=0; E.emps.forEach(function(e){ totC+=sumArr(e.c); }); days.forEach(function(d,i){ if(live[i]) totInc+=inc[d]||0; });
-  var kindTag=function(e){ return e.kind==='global'?'<span class="tag">גלובלי</span>':e.kind==='fixed'?'<span class="tag">קבוע</span>':e.kind==='avg'?'<span class="tag">חדש — ממוצע</span>':''; };
+  var kindTag=function(e){ return e.kind==='global'?'':e.kind==='fixed'?'<span class="tag">קבוע</span>':e.kind==='avg'?'<span class="tag">חדש — ממוצע</span>':''; };
   var rateTxt=function(e){ if(e.kind==='ext'||e.kind==='group') return '—'; return (e.kind==='global'||e.kind==='fixed')?n0(e.rate)+' ליום':n0(e.rate)+' לשעה'; };
   var h='<div class="ksec" id="empSec"><h2>צפי עלות שכר — לפי עובד · '+monLabel(cur)+'</h2>'+
     '<div class="sub">כמו «צפי עלות משכורות» · שעות משיפט · עלות לפי בקרת השכר של '+(E.rm?monLabel(E.rm):'החודש הקודם')+' (גלובלי וקבוע — העלות החודשית חלקי ימי החודש) · עד אתמול</div>'+
@@ -623,10 +623,10 @@ function kitchenHtml(K){
   var rm=(rows[0]&&rows[0].rm)||'';
   h+='<div class="sub">עלות משוערת = השעות (נוספות ושבת לפי האחוז) × מה שהעובד עלה לעסק לשעה ב'+(rm?monLabel(rm):'חודש הקודם')+'. גלובלי ✓ — העלות החודשית הקבועה שלו; השעות הנוספות שלו באפור, כי הן לא מוסיפות לשכר.</div>';
   h+='<table><thead><tr><th>עובד</th><th>גלובלי</th><th>תפקידים</th><th>ימים</th><th>שעות</th><th>125%</th><th>150%</th><th>שבת</th><th>ימים 11+</th><th>היום הארוך</th><th>₪ לשעה</th><th>עלות משוערת</th></tr></thead><tbody>';
-  ['טבחים','בלת"מ','שטיפה'].forEach(function(g){
+  ['גלובליים','טבחים','בלת"מ','שטיפה'].forEach(function(g){
     var gr=rows.filter(function(r){return r.grp===g;}); if(!gr.length) return;
-    var gh=0,ge=0,go=0; gr.forEach(function(r){ gh+=+r.h; ge+=+(r.est||0); if(!r.glob) go+=(+r.h125)+(+r.h150); });
-    h+='<tr class="sec"><td colspan="12">'+g+' — '+gr.length+' אנשים · '+n0(gh)+' שעות · '+n0(go)+' שעות נוספות בתשלום · עלות משוערת '+n0(ge)+'</td></tr>';
+    var gh=0,ge=0,go=0,gp=0; gr.forEach(function(r){ gp+=(+r.n||1); gh+=+r.h; ge+=+(r.est||0); if(!r.glob) go+=(+r.h125)+(+r.h150); });
+    h+='<tr class="sec"><td colspan="12">'+g+' — '+gp+' אנשים · '+n0(gh)+' שעות · '+n0(go)+' שעות נוספות בתשלום · עלות משוערת '+n0(ge)+'</td></tr>';
     gr.forEach(function(r){
       var tag=''; if(r.est_kind==='global') tag=''; else if(r.est_kind==='avg') tag='<span class="tag">חדש — לפי ממוצע</span>'; else if(r.how==='ext') tag='<span class="tag">קובי — בחשבונית</span>'; else if(r.how==='group') tag='<span class="tag">מסעדה אחרת</span>';
       var dm=r.dmax?(+r.dmax).toFixed(1)+' ('+(+r.dmax_day.slice(8))+'.'+(+r.dmax_day.slice(5,7))+')':'';
