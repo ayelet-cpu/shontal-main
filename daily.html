@@ -184,7 +184,7 @@ function monLabel(m){ var p=m.split('-'); return MN[+p[1]-1]+' '+p[0]; }
 
 var cur=(function(){ var q=new URLSearchParams(location.search).get('m'); if(q&&/^\d{4}-\d{2}$/.test(q)) return q; var d=new Date(); if(d.getDate()<=7) d=new Date(d.getFullYear(),d.getMonth()-1,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); })();
 var TAB='sum', WKI=-1, SEC='sales', KSUB='emp';
-var PREVD=null; var OPENG={}; var HIST=null, KIT=null, LY=null, ROLES=null, EMPS=null, REP=null, LASTS='';
+var PREVD=null; var OPENG=window.__OPENG=window.__OPENG||{}; var HIST=null, KIT=null, LY=null, ROLES=null, EMPS=null, REP=null, LASTS='';
 var ROWS=['מנהלי משמרת','מטבח','בלת"מ','שטיפה','מלצרים','מלצרים מתלמדים והדרכות','ברמנים','מארחות','מנהלי קיוסק','צוות קיוסק','שטיפה קיוסק','אחר'];
 var SHARE=new URLSearchParams(location.search).get('k')||'';
 /* מסעדה: צ'אקולי / אסא (איילת 4.12). קישור שיתוף — תמיד צ'אקולי. */
@@ -431,7 +431,7 @@ function render(R){
   var nav='', done={};
   TABS.forEach(function(t){ var g=gOf(t[0]); if(!g){ nav+=tBtn(t); return; } if(done[g]) return; done[g]=1;
     var its=TABS.filter(function(x){ return gOf(x[0])===g; }), act=its.some(function(x){ return x[0]===TAB; }), op=(OPENG[g]!==undefined)?OPENG[g]:act;
-    nav+='<div class="tg'+(op||act?' open':'')+'"><button class="tgh ghost'+(act?' act':'')+'" onclick="OPENG.'+g+'=this.parentNode.classList.toggle(&quot;open&quot;)">'+GRP[g]+' <span class="ar">▾</span></button><div class="tgi">'+its.map(tBtn).join('')+'</div></div>'; });
+    nav+='<div class="tg'+(op||act?' open':'')+'"><button class="tgh ghost'+(act?' act':'')+'" onclick="window.__OPENG.'+g+'=this.parentNode.classList.toggle(&quot;open&quot;)">'+GRP[g]+' <span class="ar">▾</span></button><div class="tgi">'+its.map(tBtn).join('')+'</div></div>'; });
   h+='<div class="lay"><div class="tabs side">'+nav+'</div><div class="main">';
   var SECS=[['sales','מכירות'],['plan','ארנק שעות'],['act','בפועל (שעות)'],['gap','פער'],['cost','עלות כוח אדם']];
   var secBar='<div class="subtabs sec2">'+SECS.map(function(x){ return '<button class="'+(SEC===x[0]?'':'ghost')+'" data-sec="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>';
