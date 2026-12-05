@@ -312,7 +312,7 @@ function render(R){
   var h='<div class="top"><div><h1>בקרת שעות ושכר · '+esc(RNAME)+'</h1><div class="asof">'+
     'שעות משיפט נכון ל-'+(R&&R.shift_asof?new Date(R.shift_asof).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'—')+
     ' · עלות לשעה לפי בקרת השכר של '+(rm?monLabel(rm):'—')+'</div></div>'+
-    '<div class="r">'+(SHARE?'':'<button class="ghost" id="bBud">ארנק ידני</button>')+(SHARE?'':'<select id="rSel">'+Object.keys(RESTS).map(function(k){ return '<option value="'+k+'"'+(k===REST?' selected':'')+'>'+esc(RESTS[k])+'</option>'; }).join('')+'</select>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
+    '<div class="r">'+(SHARE?'':'<select id="rSel">'+Object.keys(RESTS).map(function(k){ return '<option value="'+k+'"'+(k===REST?' selected':'')+'>'+esc(RESTS[k])+'</option>'; }).join('')+'</select>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
 
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ ('+(lastS?'עד '+dmy(lastS):'עד אתמול')+')</div><div class="v">'+n0(sales)+'</div><div class="s">מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk)+'</div></div>'+
@@ -423,11 +423,11 @@ function render(R){
   if(R&&R.new_emps&&R.new_emps.length) NOTES+='<details><summary>עובדים חדשים לפי ממוצע ('+R.new_emps.length+')</summary><div class="mute">'+R.new_emps.map(esc).join(' · ')+'</div></details>';
   if(R&&R.ext_emps&&R.ext_emps.length) NOTES+='<details><summary>בלי עלות ('+R.ext_emps.length+')</summary><div class="mute">'+R.ext_emps.map(esc).join(' · ')+'</div></details>';
   NOTES+='</div>';
-  var TABS=[['sum','סיכום חודשי']].concat(WH.map(function(w,i){ return ['w'+i,'שבוע '+(i+1)]; })).concat([['hrs','סה"כ שעות יומיות'],['cst','סה"כ עלות יומית'],['mon','חודשי'],['wkc','עלות שבועית'],['kit','מטבח ושטיפה'],['inc','הכנסות מול שנה שעברה'],['how','איך זה מחושב']]).concat(SHARE||window.__DEMO?[]:[['def','הגדרת עובדים']]);
+  var TABS=[['sum','סיכום חודשי']].concat(WH.map(function(w,i){ return ['w'+i,'שבוע '+(i+1)]; })).concat(SHARE||window.__DEMO?[]:[['bud','ארנק שעות']]).concat([['hrs','סה"כ שעות יומיות'],['cst','סה"כ עלות יומית'],['mon','חודשי'],['wkc','עלות שבועית'],['kit','מטבח ושטיפה'],['inc','הכנסות מול שנה שעברה'],['how','איך זה מחושב']]).concat(SHARE||window.__DEMO?[]:[['def','הגדרת עובדים']]);
   if(TAB==='week') TAB='w'+Math.max(0,WH.length-1);
   /* לשוניות בצד ימין, מה שקשור — תחת כותרת שנפתחת (איילת 5.12) */
   var tBtn=function(t){ return '<button class="'+(TAB===t[0]?'':'ghost')+'" data-tab="'+t[0]+'">'+t[1]+'</button>'; };
-  var GRP={wk:'שבועות', emp:'לפי עובד'}, gOf=function(id){ return /^w\d+$/.test(id)?'wk':(['hrs','cst','mon','wkc'].indexOf(id)>=0?'emp':''); };
+  var GRP={wk:'סיכום חודשי ושבועות', emp:'לפי עובד'}, gOf=function(id){ return (id==='sum'||/^w\d+$/.test(id))?'wk':(['hrs','cst','mon','wkc'].indexOf(id)>=0?'emp':''); };
   var nav='', done={};
   TABS.forEach(function(t){ var g=gOf(t[0]); if(!g){ nav+=tBtn(t); return; } if(done[g]) return; done[g]=1;
     var its=TABS.filter(function(x){ return gOf(x[0])===g; }), act=its.some(function(x){ return x[0]===TAB; }), op=(OPENG[g]!==undefined)?OPENG[g]:act;
@@ -449,6 +449,7 @@ function render(R){
   else if(TAB==='emp') h+=empsHtml(EMPS, R)||'<div class="msg">אין נתונים.</div>';
   else if(TAB==='kit') h+='<div class="subtabs">'+[['emp','לפי עובד'],['cmp','השוואת חודשים'],['chk','לבדוק']].map(function(x){ return '<button class="'+(KSUB===x[0]?'':'ghost')+'" data-ks2="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'+(kitchenHtml(KIT)||'<div class="msg">אין נתונים.</div>');
   else if(TAB==='inc') h+=incomeHtml(LY)||'<div class="msg">אין נתונים.</div>';
+  else if(TAB==='bud') h+='<div id="budHost"></div>';
   else if(TAB==='def') h+='<div id="defBox"><div class="msg">טוענת…</div></div>';
   else h+=NOTES;
   h+='</div></div>';
@@ -456,7 +457,7 @@ function render(R){
   askBox();
   if(TAB==='def') defTab();
   $('app').classList.toggle('wide', TAB==='hrs'||TAB==='cst');
-  if($('bBud')) $('bBud').onclick=budgetEditor;
+  if(TAB==='bud') budgetEditor();
   try{ var at=document.querySelector('.tabs button:not(.ghost)'); if(at&&window.innerWidth<700){ var tb=at.closest('.tabs'); tb.scrollLeft=at.offsetLeft-(tb.clientWidth-at.clientWidth)/2; } }catch(_){}
   /* כל סוג טבלה בדף נפרד: מסתירים את החלקים האחרים בטבלה */
   if(false){
@@ -605,13 +606,17 @@ function monthSumHtml(R){
 function budgetEditor(){
   var BUD=(ROLES&&ROLES.budget)||{};
   var val=function(rw,wd){ var b=BUD[rw]; if(!b) return ''; var x=b.filter(function(z){return z[0]===wd;})[0]; return x?x[1]:''; };
-  var h='<div class="ksec" id="budBox"><h2>ארנק ידני — במקום הסידור בשיפט (לא חובה)</h2>'+
-    '<div class="sub">בלי מילוי — הארנק נלקח מהסידור בשיפט. מספר כאן גובר על הסידור לאותו תפקיד ויום. משבצת ריקה = לפי הסידור. «מלא לפי בפועל» ממלא את הממוצע של החודש שנבחר — רק הצעה, אפשר לשנות לפני השמירה.</div>'+
+  /* מה שבתוקף בלי מילוי: ממוצע הסידור בשיפט לאותו תפקיד ויום (מוצג באפור) */
+  var PA={}, PC={}; ((ROLES&&ROLES.days)||[]).forEach(function(d){ if(!d.plan) return; var wd=new Date(d.d+'T12:00:00').getDay(); PC[wd]=(PC[wd]||0)+1; for(var k in d.plan){ PA[k+'|'+wd]=(PA[k+'|'+wd]||0)+(+d.plan[k][0]||0); } });
+  var ph=function(rw,wd){ var v=PA[rw+'|'+wd]; return (v&&PC[wd])?Math.round(v/PC[wd]):''; };
+  var h='<div class="ksec" id="budBox"><h2>ארנק שעות — לכל תפקיד ויום בשבוע</h2>'+
+    '<div class="sub">כאן קובעים את הארנק פעם אחת, והוא חל על כל השבועות. מספר שכתבת גובר על הסידור בשיפט לאותו תפקיד ויום. משבצת ריקה = לפי הסידור בשיפט (המספר האפור = הממוצע שלו החודש). «מלא לפי בפועל» ממלא את הממוצע של החודש שנבחר — רק הצעה, אפשר לשנות לפני השמירה.</div>'+
     '<table><thead><tr><th>תפקיד</th>'+WD.map(function(w){return '<th>'+w+'</th>';}).join('')+'</tr></thead><tbody>';
-  ROWS.forEach(function(rw){ h+='<tr><td>'+esc(rw)+'</td>'; for(var wd=0;wd<7;wd++) h+='<td><input data-r="'+esc(rw)+'" data-w="'+wd+'" value="'+val(rw,wd)+'" inputmode="decimal" style="width:64px;text-align:center"></td>'; h+='</tr>'; });
+  ROWS.forEach(function(rw){ h+='<tr><td>'+esc(rw)+'</td>'; for(var wd=0;wd<7;wd++) h+='<td><input data-r="'+esc(rw)+'" data-w="'+wd+'" value="'+val(rw,wd)+'" placeholder="'+ph(rw,wd)+'" inputmode="decimal" style="width:64px;text-align:center"></td>'; h+='</tr>'; });
   h+='</tbody></table><div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap"><button id="bBudSave">שמירה</button><button class="ghost" id="bBudFill">מלא לפי בפועל</button><button class="ghost" id="bBudX">סגירה</button><span class="err" id="budMsg"></span></div></div>';
   var old=$('budBox'); if(old) old.remove();
-  var cardsEl=document.querySelector('.cards'); cardsEl.insertAdjacentHTML('afterend',h);
+  var host=$('budHost'); if(host){ host.innerHTML=h; $('bBudX').style.display='none'; if(window.__budMsg){ $('budMsg').textContent=window.__budMsg; window.__budMsg=''; } }
+  else { var cardsEl=document.querySelector('.cards'); cardsEl.insertAdjacentHTML('afterend',h); }
   $('bBudX').onclick=function(){ $('budBox').remove(); };
   $('bBudFill').onclick=function(){
     var acc={}, cnt={}; var today=ymd(new Date());
@@ -622,7 +627,7 @@ function budgetEditor(){
   $('bBudSave').onclick=function(){
     var rows=[]; document.querySelectorAll('#budBox input').forEach(function(i){ var v=i.value.trim(); if(v!==''&&isNaN(+v)) return; rows.push([i.dataset.r,+i.dataset.w,v===''?'':String(+v)]); });
     $('budMsg').textContent='שומרת…';
-    rpc('dl_budget_set',{p_rest:REST,p_rows:rows}).then(function(){ $('budMsg').textContent='נשמר'; start(); },function(e){ $('budMsg').textContent='לא נשמר: '+e.message; });
+    rpc('dl_budget_set',{p_rest:REST,p_rows:rows}).then(function(){ $('budMsg').textContent='נשמר'; window.__budMsg='נשמר'; start(); },function(e){ $('budMsg').textContent='לא נשמר: '+e.message; });
   };
 }
 
