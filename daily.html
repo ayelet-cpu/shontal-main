@@ -560,7 +560,8 @@ function monthSumHtml(R){
   h=h.replace('<tr><th></th>','<tr><th>'+esc(RNAME)+'</th>');
   var sr=byWd(function(d){return d.sr;}), sk=byWd(function(d){return d.sk;}), st=sr.map(function(v,i){return v+sk[i];});
   h+='<tr class="sec"><td colspan="9">מכירות בלי מע"מ (בשקלים)</td></tr>'+line('מסעדה',sr)+line('קיוסק',sk)+line('סה"כ מכירות',st,'sum')+line('מכירות כולל מע"מ',st.map(function(v){return v*1.18;}));
-  h+='<tr><td>ממוצע ליום</td>'+st.map(function(v,i){ return '<td>'+(cnt[i]?n0(v/cnt[i]):'')+'</td>'; }).join('')+'<td class="tot">'+n0(st.reduce(function(a,b){return a+b;},0)/live.length)+'</td></tr>';
+  var cntS=byWd(function(d){return (d.sr||d.sk)?1:0;}), nS=cntS.reduce(function(a,b){return a+b;},0);
+  h+='<tr><td>ממוצע ליום</td>'+st.map(function(v,i){ return '<td>'+(cntS[i]?n0(v/cntS[i]):'')+'</td>'; }).join('')+'<td class="tot">'+(nS?n0(st.reduce(function(a,b){return a+b;},0)/nS):'')+'</td></tr>';
   var anyPlan=RW.some(function(rw){ return live.some(function(d){ return bud(rw,d); }); });
   if(anyPlan){
     h+='<tr class="sec"><td colspan="9">ארנק שעות — שעות מתוכננות לפי הסידור בשיפט (בשעות, לא בשקלים)</td></tr>';
