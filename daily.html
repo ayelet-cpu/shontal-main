@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>דוח יומי — שכר</title>
+<title>בקרת שעות ושכר</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236b4fa0'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='white' stroke-width='5'/%3E%3Cpath d='M32 22v11l8 5' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,7 +12,7 @@
 [data-theme="dark"]{--bg:#1c1a20;--card:#26232b;--ink:#eeeaf2;--mute:#a79fb0;--line:#3a3540;--acc:#b49be0;--acc2:#332b40;--ok:#6fc597;--bad:#e5867e;--warn:#e0b060}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+.wrap{max-width:none;margin:0 auto;padding:18px 28px 40px}
 h1{font-size:24px;margin:0}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .top .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -158,7 +158,7 @@ function rpc(fn,body){
       return t?JSON.parse(t):null; }); });
 }
 function loginView(){
-  $('app').innerHTML='<div class="msg"><h1>דוח יומי</h1><p>כניסה עם קוד שנשלח למייל</p><div id="s1"><input id="em" type="email" placeholder="bills.ayelet@gmail.com"><button id="b1">שלחי לי קוד</button></div>'+
+  $('app').innerHTML='<div class="msg"><h1>בקרת שעות ושכר</h1><p>כניסה עם קוד שנשלח למייל</p><div id="s1"><input id="em" type="email" placeholder="bills.ayelet@gmail.com"><button id="b1">שלחי לי קוד</button></div>'+
     '<div id="s2" class="hid"><input id="cd" inputmode="numeric" placeholder="הקוד מהמייל"><button id="b2">כניסה</button></div><div class="err" id="er"></div></div>';
   try{ $('em').value=localStorage.getItem('mc-email')||''; }catch(_){}
   $('b1').onclick=function(){ var em=$('em').value.trim().toLowerCase(); if(!em) return; $('er').textContent='שולחת…';
@@ -184,7 +184,7 @@ function monLabel(m){ var p=m.split('-'); return MN[+p[1]-1]+' '+p[0]; }
 
 var cur=(function(){ var q=new URLSearchParams(location.search).get('m'); if(q&&/^\d{4}-\d{2}$/.test(q)) return q; var d=new Date(); if(d.getDate()<=7) d=new Date(d.getFullYear(),d.getMonth()-1,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); })();
 var TAB='sum', WKI=-1, SEC='sales', KSUB='emp';
-var OPENG={}; var HIST=null, KIT=null, LY=null, ROLES=null, EMPS=null, REP=null, LASTS='';
+var PREVD=null; var OPENG={}; var HIST=null, KIT=null, LY=null, ROLES=null, EMPS=null, REP=null, LASTS='';
 var ROWS=['מנהלי משמרת','מטבח','בלת"מ','שטיפה','מלצרים','מלצרים מתלמדים והדרכות','ברמנים','מארחות','מנהלי קיוסק','צוות קיוסק','שטיפה קיוסק','אחר'];
 var SHARE=new URLSearchParams(location.search).get('k')||'';
 /* מסעדה: צ'אקולי / אסא (איילת 4.12). קישור שיתוף — תמיד צ'אקולי. */
@@ -195,8 +195,17 @@ var ROWS_BY={chakoli:ROWS, asa:['מנהלי משמרת','מטבח','בלת"מ','
 ROWS=ROWS_BY[REST];
 function qs(){ return '?m='+cur+(REST!=='chakoli'?'&r='+REST:'')+(SHARE?'&k='+encodeURIComponent(SHARE):''); }
 
+/* החודש הקודם — כדי להשוות לאותם ימי שבוע (איילת 5.12: «בסופ"ש יש הכנסות גבוהות יותר») */
+function loadPrev(){
+  var p=cur.split('-'), f=new Date(+p[0],+p[1]-2,1), t=new Date(+p[0],+p[1]-1,0), pm=f.getFullYear()+'-'+String(f.getMonth()+1).padStart(2,'0'), key=REST+'|'+pm;
+  if(PREVD&&PREVD.key===key) return;
+  PREVD=null;
+  var q=(SHARE&&!window.__DEMO)?rpcAnon('dl_shared',{p_key:SHARE,p_month:pm}).then(function(j){ return j.report; }):rpc('dl_report',{p_rest:REST,p_from:ymd(f),p_to:ymd(t)});
+  q.then(function(r){ if(cur!==p.join('-')||!r||!r.days) return; PREVD={key:key,m:pm,days:r.days}; if(REP) render(REP); },function(){});
+}
 function start(){
   $('app').innerHTML='<div class="msg">טוענת…</div>';
+  try{ if(!window.__DEMO) loadPrev(); }catch(_){}
   var p=cur.split('-'), from=new Date(+p[0],+p[1]-1,1), to=new Date(+p[0],+p[1],0);
   var srt=function(h){ return (h||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); };
   if(SHARE && !window.__DEMO){
@@ -285,8 +294,14 @@ function render(R){
   var hs=(HIST||[]).filter(function(h){ return h.m<cur; }).slice(-3), avg=null, avgR=null, avgK=null;
   if(hs.length){ var a=0,b=0,ar=0,br=0,ak=0,bk=0; hs.forEach(function(h){ a+=h.cost; b+=h.sales; ar+=h.cost_r; br+=h.sr; ak+=h.cost_k; bk+=h.sk; }); avg=a/b; avgR=ar/br; avgK=ak/bk; }
   var pct=sales?S1.c/sales:null;
+  /* אותו הרכב ימי שבוע בחודש הקודם */
+  var refW=null, refWR=null, refWK=null;
+  if(PREVD&&PREVD.key.indexOf(REST+'|')===0){ var W={}; PREVD.days.forEach(function(d){ if(!(d.sr||d.sk)) return; var w=new Date(d.d+'T12:00:00').getDay(), x=W[w]=W[w]||{n:0,c:0,s:0,cr:0,ck:0,sr:0,sk:0};
+      var c=dayCost(d), k=d.dep&&d.dep['קיוסק'], ck=k?(k[0]+k[1]):0; x.n++; x.c+=c; x.s+=d.sr+d.sk; x.ck+=ck; x.cr+=c-ck; x.sr+=d.sr; x.sk+=d.sk; });
+    var A={c:0,s:0,cr:0,ck:0,sr:0,sk:0}, okW=true; cmp.forEach(function(d){ if(!(d.sr||d.sk)) return; var x=W[new Date(d.d+'T12:00:00').getDay()]; if(!x){ okW=false; return; } for(var k2 in A) A[k2]+=x[k2]/x.n; });
+    if(okW&&A.s){ refW=A.c/A.s; refWR=A.sr?A.cr/A.sr:null; refWK=A.sk?A.ck/A.sk:null; } }
   /* שנה שעברה — אותם תאריכים, עד אתמול */
-  var LYS={sr:0,sk:0,n:0}; ((LY&&LY.same)||[]).forEach(function(x){ if(x.d<today && cmp.some(function(d){return d.d===x.d;})){ LYS.sr+=x.sr; LYS.sk+=x.sk; if(x.has) LYS.n++; } });
+  var LYS={sr:0,sk:0,n:0}; ((LY&&(LY.days||LY.same))||[]).forEach(function(x){ if(x.d<today && cmp.some(function(d){return d.d===x.d;})){ LYS.sr+=x.sr; LYS.sk+=x.sk; if(x.has) LYS.n++; } });
   var lys=LYS.sr+LYS.sk;
   function chg(a,b){ if(!b) return ''; var v=a/b-1; return '<span class="'+(v>=0?'lo':'hi')+'">'+(v>=0?'+':'')+(v*100).toFixed(1)+'%</span>'; }
   function cls(v,ref){ if(v==null||ref==null) return ''; return v>ref*1.05?'hi':(v<ref*0.95?'lo':''); }
@@ -294,18 +309,18 @@ function render(R){
   var months=[]; (function(){ var d=new Date(); for(var i=0;i<4;i++){ var x=new Date(d.getFullYear(),d.getMonth()-i,1); months.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); } })();
   if(months.indexOf(cur)<0) months.push(cur);
 
-  var h='<div class="top"><div><h1>דוח יומי — שכר · '+esc(RNAME)+'</h1><div class="asof">'+
+  var h='<div class="top"><div><h1>בקרת שעות ושכר · '+esc(RNAME)+'</h1><div class="asof">'+
     'שעות משיפט נכון ל-'+(R&&R.shift_asof?new Date(R.shift_asof).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'—')+
     ' · עלות לשעה לפי בקרת השכר של '+(rm?monLabel(rm):'—')+'</div></div>'+
     '<div class="r">'+(SHARE?'':'<button class="ghost" id="bBud">ארנק ידני</button>')+(SHARE?'':'<select id="rSel">'+Object.keys(RESTS).map(function(k){ return '<option value="'+k+'"'+(k===REST?' selected':'')+'>'+esc(RESTS[k])+'</option>'; }).join('')+'</select>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
 
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ ('+(lastS?'עד '+dmy(lastS):'עד אתמול')+')</div><div class="v">'+n0(sales)+'</div><div class="s">מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk)+'</div></div>'+
-    (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם תאריכים)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk)+'</div></div>':'')+
+    (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם ימי שבוע)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk)+'</div></div>':'')+
     '<div class="card"><div class="k">עלות שכר (הערכה, בלי טיפים)</div><div class="v">'+n0(S1.c)+'</div><div class="s">'+n0(S1.h)+' שעות</div></div>'+
-    '<div class="card"><div class="k">שכר מהמכירות</div><div class="v '+cls(pct,avg)+'">'+p1(pct)+'</div><div class="s">ממוצע 3 חודשים: '+p1(avg)+'</div></div>'+
+    '<div class="card"><div class="k">שכר מהמכירות</div><div class="v '+cls(pct,refW!=null?refW:avg)+'">'+p1(pct)+'</div><div class="s">'+(refW!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refW)+'</b> · ':'')+'ממוצע חודשי (3 חודשים): '+p1(avg)+'</div></div>'+
     ((R&&R.mp&&MPH)?'<div class="card"><div class="k">כוח אדם — לפי החתמות (לא בסך)</div><div class="v">'+n0(MPH*R.mp.rate)+'</div><div class="s">'+n0(MPH)+' שעות × '+R.mp.rate+' ₪ · מחיר לפי חשבוניות '+monLabel(R.mp.m)+'</div></div>':'')+
-    (REST!=='chakoli'?'':'<div class="card"><div class="k">מסעדה / קיוסק</div><div class="v" style="font-size:20px"><span class="'+cls(S1.sr?S1.cr/S1.sr:null,avgR)+'">'+p1(S1.sr?S1.cr/S1.sr:null)+'</span> · <span class="'+cls(S1.sk?S1.ck/S1.sk:null,avgK)+'">'+p1(S1.sk?S1.ck/S1.sk:null)+'</span></div><div class="s">ממוצע: '+p1(avgR)+' · '+p1(avgK)+'</div></div>')+
+    (REST!=='chakoli'?'':'<div class="card"><div class="k">מסעדה / קיוסק</div><div class="v" style="font-size:20px"><span class="'+cls(S1.sr?S1.cr/S1.sr:null,refWR!=null?refWR:avgR)+'">'+p1(S1.sr?S1.cr/S1.sr:null)+'</span> · <span class="'+cls(S1.sk?S1.ck/S1.sk:null,refWK!=null?refWK:avgK)+'">'+p1(S1.sk?S1.ck/S1.sk:null)+'</span></div><div class="s">'+(refWR!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refWR)+' · '+p1(refWK)+'</b> · ':'')+'ממוצע חודשי: '+p1(avgR)+' · '+p1(avgK)+'</div></div>')+
     '</div>'+
     (noS.length?'<div class="mute" style="margin:6px 0 10px">המכירות של '+noS.map(function(d){return dmy(d.d);}).join(', ')+' עוד לא נקלטו — לכן ההשוואות של שכר מול מכירות מחושבות עד '+dmy(lastS)+' בלבד.</div>':'');
 
@@ -683,15 +698,15 @@ function empsHtml(E, R){
 function incomeHtml(L){
   var ms=(L&&L.months)||[]; if(!ms.length) return '';
   function c(a,b){ if(!b) return '—'; var v=a/b-1; return '<span class="'+(v>=0?'lo':'hi')+'">'+(v>=0?'+':'')+(v*100).toFixed(1)+'%</span>'; }
-  var h='<div class="ksec"><h2>הכנסות — השנה מול שנה שעברה</h2><div class="sub">בלי מע"מ · מהמיילים היומיים של ביקום · החודש הנוכחי — רק הימים שנקלטו, מול אותם תאריכים בשנה שעברה</div>'+
+  var h='<div class="ksec"><h2>הכנסות — השנה מול שנה שעברה</h2><div class="sub">בלי מע"מ · מהמיילים היומיים של ביקום · החודש הנוכחי — רק הימים שנקלטו, מול אותם ימי שבוע בשנה שעברה</div>'+
     '<table><thead><tr><th>חודש</th><th>מסעדה</th><th>שנה שעברה</th><th>שינוי</th><th>קיוסק</th><th>שנה שעברה</th><th>שינוי</th><th>סה"כ</th><th>שנה שעברה</th><th>שינוי</th></tr></thead><tbody>';
   ms.slice().reverse().forEach(function(m){
     var same=null;
-    if(m.m===cur && m.ln && m.n!==m.ln && L.same && REP && REP.days){ var has={}, td=ymd(new Date()); REP.days.forEach(function(d){ if(d.d<td&&(d.sr||d.sk)) has[d.d]=1; });
-      same={sr:0,sk:0,n:0}; L.same.forEach(function(x){ if(has[x.d]){ same.sr+=x.sr||0; same.sk+=x.sk||0; same.n++; } }); if(!same.n) same=null; }
+    if(m.m===cur && m.ln && m.n!==m.ln && (L.days||L.same) && REP && REP.days){ var has={}, td=ymd(new Date()); REP.days.forEach(function(d){ if(d.d<td&&(d.sr||d.sk)) has[d.d]=1; });
+      same={sr:0,sk:0,n:0}; (L.days||L.same).forEach(function(x){ if(has[x.d]){ same.sr+=x.sr||0; same.sk+=x.sk||0; same.n++; } }); if(!same.n) same=null; }
     if(same){ m={m:m.m,sr:m.sr,sk:m.sk,lsr:same.sr,lsk:same.sk,n:m.n,ln:m.n,same:1}; }
     var t=(m.sr||0)+(m.sk||0), lt=(m.lsr||0)+(m.lsk||0);
-    if(m.same) var sameNote=' <span class="mute">('+m.n+' ימים, מול אותם תאריכים)</span>';
+    if(m.same) var sameNote=' <span class="mute">('+m.n+' ימים, מול אותם ימי שבוע)</span>';
     var note=m.same?sameNote:(m.ln&&m.n!==m.ln)?' <span class="mute" title="ימים עם נתונים">('+m.n+' מול '+m.ln+' ימים)</span>':'';
     h+='<tr><td>'+monLabel(m.m)+note+'</td><td>'+n0(m.sr)+'</td><td>'+(m.lsr?n0(m.lsr):'—')+'</td><td>'+c(m.sr,m.lsr)+'</td><td>'+n0(m.sk)+'</td><td>'+(m.lsk?n0(m.lsk):'—')+'</td><td>'+c(m.sk,m.lsk)+'</td>'+
       '<td><b>'+n0(t)+'</b></td><td>'+(lt?n0(lt):'—')+'</td><td>'+c(t,lt)+'</td></tr>';
