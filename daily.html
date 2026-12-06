@@ -201,7 +201,7 @@ var TAB='sum', WKI=-1, SEC='sales', KSUB='emp';
 var PREVD=null; var OPENG=window.__OPENG=window.__OPENG||{}; var HIST=null, KIT=null, LY=null, ROLES=null, EMPS=null, REP=null, LASTS='';
 var ROWS=['מנהלי משמרת','מטבח','בלת"מ','שטיפה','מלצרים','מלצרים מתלמדים והדרכות','ברמנים','מארחות','מנהלי קיוסק','צוות קיוסק','שטיפה קיוסק','אחר'];
 var SHARE=new URLSearchParams(location.search).get('k')||'';
-/* מסעדה: צ'אקולי / אסא (איילת 4.12). קישור שיתוף — תמיד צ'אקולי. */
+/* מסעדה: צ'אקולי / אסא (איילת 4.12). קישור שיתוף — המסעדה נקבעת מהקישור (dl_shared.rest; 6.12: יש גם קישור לאסא). */
 var RESTS={chakoli:"צ'אקולי",asa:'אסא'};
 var REST=(!SHARE && RESTS[new URLSearchParams(location.search).get('r')])?new URLSearchParams(location.search).get('r'):'chakoli';
 var RNAME=RESTS[REST];
@@ -224,7 +224,7 @@ function start(){
   var p=cur.split('-'), from=new Date(+p[0],+p[1]-1,1), to=new Date(+p[0],+p[1],0);
   var srt=function(h){ return (h||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); };
   if(SHARE && !window.__DEMO){
-    rpcAnon('dl_shared',{p_key:SHARE,p_month:cur}).then(function(j){ CANEDIT=!!j.can_edit; HIST=srt(j.hist); KIT=j.kitchen; LY=j.ly; ROLES=j.roles||null; EMPS=j.emps||null; render(j.report); try{ loadPrev(); }catch(_){} }, fail);
+    rpcAnon('dl_shared',{p_key:SHARE,p_month:cur}).then(function(j){ CANEDIT=!!j.can_edit; if(j.rest&&RESTS[j.rest]&&j.rest!==REST){ REST=j.rest; RNAME=RESTS[REST]; ROWS=ROWS_BY[REST]; } HIST=srt(j.hist); KIT=j.kitchen; LY=j.ly; ROLES=j.roles||null; EMPS=j.emps||null; render(j.report); try{ loadPrev(); }catch(_){} }, fail);
     return;
   }
   Promise.all([rpc('dl_report',{p_rest:REST,p_from:ymd(from),p_to:ymd(to)}), HIST?Promise.resolve(HIST):rpc('dl_hist',{p_rest:REST}),
