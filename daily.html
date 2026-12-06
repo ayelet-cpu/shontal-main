@@ -219,11 +219,12 @@ function loadPrev(){
 }
 function start(){
   $('app').innerHTML='<div class="msg">טוענת…</div>';
-  try{ if(!window.__DEMO) loadPrev(); }catch(_){}
+  /* בקישור: החודש הקודם נטען רק אחרי החודש הנוכחי — שתי קריאות במקביל התקרבו למגבלת 3 השניות */
+  try{ if(!window.__DEMO&&!SHARE) loadPrev(); }catch(_){}
   var p=cur.split('-'), from=new Date(+p[0],+p[1]-1,1), to=new Date(+p[0],+p[1],0);
   var srt=function(h){ return (h||[]).slice().sort(function(a,b){ return a.m<b.m?-1:1; }); };
   if(SHARE && !window.__DEMO){
-    rpcAnon('dl_shared',{p_key:SHARE,p_month:cur}).then(function(j){ CANEDIT=!!j.can_edit; HIST=srt(j.hist); KIT=j.kitchen; LY=j.ly; ROLES=j.roles||null; EMPS=j.emps||null; render(j.report); }, fail);
+    rpcAnon('dl_shared',{p_key:SHARE,p_month:cur}).then(function(j){ CANEDIT=!!j.can_edit; HIST=srt(j.hist); KIT=j.kitchen; LY=j.ly; ROLES=j.roles||null; EMPS=j.emps||null; render(j.report); try{ loadPrev(); }catch(_){} }, fail);
     return;
   }
   Promise.all([rpc('dl_report',{p_rest:REST,p_from:ymd(from),p_to:ymd(to)}), HIST?Promise.resolve(HIST):rpc('dl_hist',{p_rest:REST}),
