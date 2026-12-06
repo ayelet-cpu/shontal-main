@@ -269,7 +269,7 @@ function defTab(){
   erpc('dl_empdef',{p_rest:REST,p_month:cur}).then(function(j){
     var box=$('defBox'); if(!box) return;
     var rows=(j&&j.rows)||[], rm=j&&j.rm?monLabel(j.rm):'החודש הקודם';
-    var SRC={own:'התלוש שלו',tip:'מלצר / בר — רק התלמדות, משמרת ניהול ותוספת קבועה',daily:'יומי — עלות למשמרת',dept:'ממוצע המחלקה (טיפים)',avg:'חדש — ממוצע המחלקה',set:'השכר שכתבת',ext:'עובד חשבונית — לפי מחיר החשבוניות',group:'מסעדה אחרת — בלי עלות'};
+    var SRC={own:'התלוש שלו',tip:'מלצר / בר — רק התלמדות, משמרת ניהול ותוספת קבועה',daily:'יומי — עלות למשמרת',dept:'ממוצע המחלקה (טיפים)',avg:'חדש — ממוצע המחלקה',set:'השכר שכתבת',ext:'עובד חשבונית — לפי בקרת השכר',group:'מסעדה אחרת — בלי עלות'};
     var f1=function(x){ return x==null?'—':(+x).toFixed(1).replace(/\.0$/,''); };
     var h='<div class="notes" style="margin-bottom:10px">כל עובד שעתי שעבד ב'+monLabel(cur)+': מה כתוב בתלוש של '+rm+', ומה הצפי מחשב לו. '+
       '«עלות לשעה בצפי» = מה שעלה לעסק ב'+rm+' חלקי השעות המשוקללות שלו באותו חודש. מלצרים ובר — השעות הרגילות בלי עלות (הטיפים מכסים); נכנסות רק שעות התלמדות / הדרכה, משמרת ניהול ותוספת קבועה חודשית. «יומי» = עובד שמקבל סכום למשמרת (אחמ"ש) — מחושב לפי מה שעלה ליום עבודה ב'+rm+'. גלובליים לא מופיעים כאן.</div>';
@@ -304,7 +304,7 @@ function render(R){
   var S1={sr:0,sk:0,c:0,cr:0,ck:0,h:0};
   cmp.forEach(function(d){ S1.sr+=d.sr; S1.sk+=d.sk; var c=dayCost(d); S1.c+=c; var k=d.dep&&d.dep['קיוסק']; var ck=k?(k[0]+k[1]):0; S1.ck+=ck; S1.cr+=c-ck; S1.h+=dayH(d); });
   var sales=S1.sr+S1.sk, rm=(days[0]&&days[0].rm)||'';
-  var MPH=0; cmp.forEach(function(d){ MPH+=d.ext_h||0; });
+  var MPH=0, MPC=0; cmp.forEach(function(d){ MPH+=d.ext_h||0; MPC+=d.ext_c||0; });
   /* ממוצע 3 החודשים הסגורים האחרונים */
   var hs=(HIST||[]).filter(function(h){ return h.m<cur; }).slice(-3), avg=null, avgR=null, avgK=null;
   if(hs.length){ var a=0,b=0,ar=0,br=0,ak=0,bk=0; hs.forEach(function(h){ a+=h.cost; b+=h.sales; ar+=h.cost_r; br+=h.sr; ak+=h.cost_k; bk+=h.sk; }); avg=a/b; avgR=ar/br; avgK=ak/bk; }
@@ -334,7 +334,7 @@ function render(R){
     (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם ימי שבוע)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk)+'</div></div>':'')+
     '<div class="card"><div class="k">עלות שכר (הערכה, בלי טיפים)</div><div class="v">'+n0(S1.c)+'</div><div class="s">'+n0(S1.h)+' שעות</div></div>'+
     '<div class="card"><div class="k">שכר מהמכירות</div><div class="v '+cls(pct,refW!=null?refW:avg)+'">'+p1(pct)+'</div><div class="s">'+(refW!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refW)+'</b> · ':'')+'ממוצע חודשי (3 חודשים): '+p1(avg)+'</div></div>'+
-    ((R&&R.mp&&MPH)?'<div class="card"><div class="k">מתוך העלות: עובדי חשבונית (כוח אדם)</div><div class="v">'+n0(MPH*R.mp.rate)+'</div><div class="s">'+n0(MPH)+' שעות × '+R.mp.rate+' ₪ · מחיר לפי חשבוניות '+monLabel(R.mp.m)+'</div></div>':'')+
+    ((R&&R.mp&&MPC)?'<div class="card"><div class="k">מתוך העלות: כוח אדם בחשבונית</div><div class="v">'+n0(MPC)+'</div><div class="s">לפי שעות ההחתמה · '+(R.mp.rate_r||R.mp.rate)+' ₪ לשעה במסעדה, '+(R.mp.rate_k||R.mp.rate)+' בקיוסק · המחיר מבקרת השכר של '+monLabel(R.mp.m)+'</div></div>':'')+
     (REST!=='chakoli'?'':'<div class="card"><div class="k">מסעדה / קיוסק</div><div class="v" style="font-size:20px"><span class="'+cls(S1.sr?S1.cr/S1.sr:null,refWR!=null?refWR:avgR)+'">'+p1(S1.sr?S1.cr/S1.sr:null)+'</span> · <span class="'+cls(S1.sk?S1.ck/S1.sk:null,refWK!=null?refWK:avgK)+'">'+p1(S1.sk?S1.ck/S1.sk:null)+'</span></div><div class="s">'+(refWR!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refWR)+' · '+p1(refWK)+'</b> · ':'')+'ממוצע חודשי: '+p1(avgR)+' · '+p1(avgK)+'</div></div>')+
     '</div>'+
     (noS.length?'<div class="mute" style="margin:6px 0 10px">המכירות של '+noS.map(function(d){return dmy(d.d);}).join(', ')+' עוד לא נקלטו — לכן ההשוואות של שכר מול מכירות מחושבות עד '+dmy(lastS)+' בלבד.</div>':'');
@@ -426,7 +426,7 @@ function render(R){
     t+='<tr class="sec"><td colspan="9">שעות</td></tr>';
     t+=row('שעות עובדים',function(d){return n0(dayH(d));},'',function(){return n0(sum(dayH)());});
     if(sum(function(d){return d.ext_h;})()) t+=row('מתוך בפועל: עובדי חשבונית (כוח אדם)',function(d){return d.ext_h?n0(d.ext_h):'';},'',function(){return n0(sum(function(d){return d.ext_h;})());});
-    if(R&&R.mp&&sum(function(d){return d.ext_h;})()) t+=row('עלות כוח אדם לפי החתמות — '+R.mp.rate+' ₪ לשעה (כלול בעלות)',function(d){return d.ext_h?n0(d.ext_h*R.mp.rate):'';},'',function(){return n0(sum(function(d){return d.ext_h;})()*R.mp.rate);});
+    if(R&&R.mp&&sum(function(d){return d.ext_h;})()) t+=row('מתוך העלות: כוח אדם בחשבונית (לפי החתמות)',function(d){return d.ext_c?n0(d.ext_c):'';},'',function(){return n0(sum(function(d){return d.ext_c;})());});
     if(sum(function(d){return d.grp_h;})()) t+=row('עובדים ממסעדות אחרות',function(d){return d.grp_h?n0(d.grp_h):'';},'',function(){return n0(sum(function(d){return d.grp_h;})());});
     if(sum(function(d){return d.new_h;})()) t+=row('מתוכן עובדים חדשים (לפי ממוצע)',function(d){return d.new_h?n0(d.new_h):'';},'',function(){return n0(sum(function(d){return d.new_h;})());});
     }
@@ -441,7 +441,7 @@ function render(R){
     '<li>מנהלי משמרת (אחמ"ש) — לפי משמרת, מהרכיבים בתלוש: ניהול 300 + נוספות 82.5 + שבת 82.5 + נסיעות 25 + הבראה 10 = 500 ברוטו; סגירת סופ"ש +100; שעות תגבור 70 לשעה. הכול כפול עלות המעסיק. סוג המשמרת לפי התפקיד בשיפט.</li><li>עובדים יומיים אחרים — לפי מה שעלה יום עבודה שלהם בחודש השכר האחרון, לא לפי שעות.</li>'+
     '<li>מנהלים גלובליים ועלויות קבועות — מתחלקים שווה על כל ימי החודש.</li>'+
     '<li>עובד חדש שעוד אין לו בקרת שכר — לפי השכר שכתבת ב«הגדרת עובדים», ואם לא כתבת — לפי ממוצע המחלקה.</li>'+
-    '<li>עובדי חשבונית (כוח אדם חיצוני) — חלק מהעלות: שעות ההחתמה בשיפט × מחיר לשעה לפי חשבוניות הספק בחודש האחרון שיש (בלי מע"מ). בחודשים סגורים — החשבוניות עצמן. עובדים ממסעדות אחרות — רק שעות.</li></ul>';
+    '<li>עובדי חשבונית (כוח אדם חיצוני) — חלק מהעלות: שעות ההחתמה בשיפט × מחיר לשעה לפי מה שרשום בבקרת השכר בחודש האחרון שיש (בלי מע"מ; מסעדה וקיוסק בנפרד). בחודשים סגורים — הסכום שבבקרת השכר. עובדי חשבונית שרשומים בבקרת השכר כשורה בסכום חודשי — לפי הסכום הזה. עובדים ממסעדות אחרות — רק שעות.</li></ul>';
   if(R&&R.new_emps&&R.new_emps.length) NOTES+='<details><summary>עובדים חדשים לפי ממוצע ('+R.new_emps.length+')</summary><div class="mute">'+R.new_emps.map(esc).join(' · ')+'</div></details>';
   if(R&&R.ext_emps&&R.ext_emps.length) NOTES+='<details><summary>בלי עלות ('+R.ext_emps.length+')</summary><div class="mute">'+R.ext_emps.map(esc).join(' · ')+'</div></details>';
   NOTES+='</div>';
