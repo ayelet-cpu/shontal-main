@@ -268,7 +268,7 @@ function defTab(){
   erpc('dl_empdef',{p_rest:REST,p_month:cur}).then(function(j){
     var box=$('defBox'); if(!box) return;
     var rows=(j&&j.rows)||[], rm=j&&j.rm?monLabel(j.rm):'החודש הקודם';
-    var SRC={own:'התלוש שלו',tip:'מלצר / בר — רק התלמדות, משמרת ניהול ותוספת קבועה',daily:'יומי — עלות למשמרת',dept:'ממוצע המחלקה (טיפים)',avg:'חדש — ממוצע המחלקה',set:'השכר שכתבת',ext:'כוח אדם — בלי עלות',group:'מסעדה אחרת — בלי עלות'};
+    var SRC={own:'התלוש שלו',tip:'מלצר / בר — רק התלמדות, משמרת ניהול ותוספת קבועה',daily:'יומי — עלות למשמרת',dept:'ממוצע המחלקה (טיפים)',avg:'חדש — ממוצע המחלקה',set:'השכר שכתבת',ext:'עובד חשבונית — לפי מחיר החשבוניות',group:'מסעדה אחרת — בלי עלות'};
     var f1=function(x){ return x==null?'—':(+x).toFixed(1).replace(/\.0$/,''); };
     var h='<div class="notes" style="margin-bottom:10px">כל עובד שעתי שעבד ב'+monLabel(cur)+': מה כתוב בתלוש של '+rm+', ומה הצפי מחשב לו. '+
       '«עלות לשעה בצפי» = מה שעלה לעסק ב'+rm+' חלקי השעות המשוקללות שלו באותו חודש. מלצרים ובר — השעות הרגילות בלי עלות (הטיפים מכסים); נכנסות רק שעות התלמדות / הדרכה, משמרת ניהול ותוספת קבועה חודשית. «יומי» = עובד שמקבל סכום למשמרת (אחמ"ש) — מחושב לפי מה שעלה ליום עבודה ב'+rm+'. גלובליים לא מופיעים כאן.</div>';
@@ -333,7 +333,7 @@ function render(R){
     (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם ימי שבוע)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk)+'</div></div>':'')+
     '<div class="card"><div class="k">עלות שכר (הערכה, בלי טיפים)</div><div class="v">'+n0(S1.c)+'</div><div class="s">'+n0(S1.h)+' שעות</div></div>'+
     '<div class="card"><div class="k">שכר מהמכירות</div><div class="v '+cls(pct,refW!=null?refW:avg)+'">'+p1(pct)+'</div><div class="s">'+(refW!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refW)+'</b> · ':'')+'ממוצע חודשי (3 חודשים): '+p1(avg)+'</div></div>'+
-    ((R&&R.mp&&MPH)?'<div class="card"><div class="k">כוח אדם — לפי החתמות (לא בסך)</div><div class="v">'+n0(MPH*R.mp.rate)+'</div><div class="s">'+n0(MPH)+' שעות × '+R.mp.rate+' ₪ · מחיר לפי חשבוניות '+monLabel(R.mp.m)+'</div></div>':'')+
+    ((R&&R.mp&&MPH)?'<div class="card"><div class="k">מתוך העלות: עובדי חשבונית (כוח אדם)</div><div class="v">'+n0(MPH*R.mp.rate)+'</div><div class="s">'+n0(MPH)+' שעות × '+R.mp.rate+' ₪ · מחיר לפי חשבוניות '+monLabel(R.mp.m)+'</div></div>':'')+
     (REST!=='chakoli'?'':'<div class="card"><div class="k">מסעדה / קיוסק</div><div class="v" style="font-size:20px"><span class="'+cls(S1.sr?S1.cr/S1.sr:null,refWR!=null?refWR:avgR)+'">'+p1(S1.sr?S1.cr/S1.sr:null)+'</span> · <span class="'+cls(S1.sk?S1.ck/S1.sk:null,refWK!=null?refWK:avgK)+'">'+p1(S1.sk?S1.ck/S1.sk:null)+'</span></div><div class="s">'+(refWR!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refWR)+' · '+p1(refWK)+'</b> · ':'')+'ממוצע חודשי: '+p1(avgR)+' · '+p1(avgK)+'</div></div>')+
     '</div>'+
     (noS.length?'<div class="mute" style="margin:6px 0 10px">המכירות של '+noS.map(function(d){return dmy(d.d);}).join(', ')+' עוד לא נקלטו — לכן ההשוואות של שכר מול מכירות מחושבות עד '+dmy(lastS)+' בלבד.</div>':'');
@@ -424,8 +424,8 @@ function render(R){
     t+=row('שכר מהמכירות',function(d){ var s=d.sr+d.sk; return s?'<span class="'+cls(dayCost(d)/s,avg)+'">'+p1(dayCost(d)/s)+'</span>':'—'; },'pct',function(){ return '<span class="'+cls(ws?wc/ws:null,avg)+'">'+p1(ws?wc/ws:null)+'</span>'; });
     t+='<tr class="sec"><td colspan="9">שעות</td></tr>';
     t+=row('שעות עובדים',function(d){return n0(dayH(d));},'',function(){return n0(sum(dayH)());});
-    if(sum(function(d){return d.ext_h;})()) t+=row('כוח אדם חיצוני (בלי עלות)',function(d){return d.ext_h?n0(d.ext_h):'';},'',function(){return n0(sum(function(d){return d.ext_h;})());});
-    if(R&&R.mp&&sum(function(d){return d.ext_h;})()) t+=row('עלות כוח אדם לפי החתמות — '+R.mp.rate+' ₪ לשעה (לא בסך)',function(d){return d.ext_h?n0(d.ext_h*R.mp.rate):'';},'',function(){return n0(sum(function(d){return d.ext_h;})()*R.mp.rate);});
+    if(sum(function(d){return d.ext_h;})()) t+=row('מתוך בפועל: עובדי חשבונית (כוח אדם)',function(d){return d.ext_h?n0(d.ext_h):'';},'',function(){return n0(sum(function(d){return d.ext_h;})());});
+    if(R&&R.mp&&sum(function(d){return d.ext_h;})()) t+=row('עלות כוח אדם לפי החתמות — '+R.mp.rate+' ₪ לשעה (כלול בעלות)',function(d){return d.ext_h?n0(d.ext_h*R.mp.rate):'';},'',function(){return n0(sum(function(d){return d.ext_h;})()*R.mp.rate);});
     if(sum(function(d){return d.grp_h;})()) t+=row('עובדים ממסעדות אחרות',function(d){return d.grp_h?n0(d.grp_h):'';},'',function(){return n0(sum(function(d){return d.grp_h;})());});
     if(sum(function(d){return d.new_h;})()) t+=row('מתוכן עובדים חדשים (לפי ממוצע)',function(d){return d.new_h?n0(d.new_h):'';},'',function(){return n0(sum(function(d){return d.new_h;})());});
     }
@@ -440,7 +440,7 @@ function render(R){
     '<li>מנהלי משמרת (אחמ"ש) — לפי משמרת, מהרכיבים בתלוש: ניהול 300 + נוספות 82.5 + שבת 82.5 + נסיעות 25 + הבראה 10 = 500 ברוטו; סגירת סופ"ש +100; שעות תגבור 70 לשעה. הכול כפול עלות המעסיק. סוג המשמרת לפי התפקיד בשיפט.</li><li>עובדים יומיים אחרים — לפי מה שעלה יום עבודה שלהם בחודש השכר האחרון, לא לפי שעות.</li>'+
     '<li>מנהלים גלובליים ועלויות קבועות — מתחלקים שווה על כל ימי החודש.</li>'+
     '<li>עובד חדש שעוד אין לו בקרת שכר — לפי השכר שכתבת ב«הגדרת עובדים», ואם לא כתבת — לפי ממוצע המחלקה.</li>'+
-    '<li>כוח אדם חיצוני — שורה נפרדת שלא נכנסת לסך: שעות ההחתמה בשיפט × מחיר לשעה לפי חשבוניות הספק בחודש האחרון שיש (בלי מע"מ). עובדים ממסעדות אחרות — רק שעות.</li></ul>';
+    '<li>עובדי חשבונית (כוח אדם חיצוני) — חלק מהעלות: שעות ההחתמה בשיפט × מחיר לשעה לפי חשבוניות הספק בחודש האחרון שיש (בלי מע"מ). בחודשים סגורים — החשבוניות עצמן. עובדים ממסעדות אחרות — רק שעות.</li></ul>';
   if(R&&R.new_emps&&R.new_emps.length) NOTES+='<details><summary>עובדים חדשים לפי ממוצע ('+R.new_emps.length+')</summary><div class="mute">'+R.new_emps.map(esc).join(' · ')+'</div></details>';
   if(R&&R.ext_emps&&R.ext_emps.length) NOTES+='<details><summary>בלי עלות ('+R.ext_emps.length+')</summary><div class="mute">'+R.ext_emps.map(esc).join(' · ')+'</div></details>';
   NOTES+='</div>';
@@ -516,7 +516,7 @@ function xlPrep(E,R){
   var totC=0, totI=0; E.emps.forEach(function(e){ totC+=sumA(e.c); }); days.forEach(function(d,i){ if(live[i]) totI+=inc[d]||0; });
   return {days:days, live:live, inc:inc, groups:groups, order:order, wk:wk, sumA:sumA, totC:totC, totI:totI};
 }
-function xlRate(e){ if(e.kind==='ext'||e.kind==='group') return '—'; return n0(e.rate)+(e.kind==='ahm'?' למשמרת':(e.kind==='global'||e.kind==='fixed')?' ליום':''); }
+function xlRate(e){ if(e.kind==='group'||(e.kind==='ext'&&!e.rate)) return '—'; return n0(e.rate)+(e.kind==='ahm'?' למשמרת':(e.kind==='global'||e.kind==='fixed')?' ליום':''); }
 function xlDaily(E,R,isC){
   if(!E||!E.emps||!E.emps.length) return '<div class="msg">אין נתונים.</div>';
   var P=xlPrep(E,R), idx=P.days.map(function(d,i){return i;});
@@ -529,7 +529,7 @@ function xlDaily(E,R,isC){
   var fmt=function(v){ if(v==null||!+v) return ''; return isC?String(Math.round(v)):(Math.round(v*10)/10).toString(); };
   var kk=function(v){ return (Math.round(v/100)/10).toLocaleString('he-IL'); };
   P.order.forEach(function(dp,gi){
-    if(isC&&(dp==='כוח אדם חיצוני'||dp==='ממסעדות אחרות')) return;
+    if(isC&&dp==='ממסעדות אחרות') return;
     var g=P.groups[dp].slice().sort(function(a,b){ return (b.kind==='global')-(a.kind==='global') || a.n.localeCompare(b.n,'he'); });
     h+='<tr class="dh"><td class="nm" colspan="3">'+esc(XL_DN[dp]||dp)+'</td><td colspan="'+idx.length+'"></td></tr>';
     g.forEach(function(e){
@@ -539,12 +539,12 @@ function xlDaily(E,R,isC){
     var gd=idx.map(function(i){ var s=0; g.forEach(function(e){ s+=val(e,i)||0; }); return P.live[i]?s:null; }), gt=gd.reduce(function(a,b){return a+(b||0);},0);
     h+='<tr class="gt"><td class="nm">סה"כ '+(isC?'עלות ':'')+(XL_DN[dp]||dp)+(isC?' <span class="mute">(אלפים)</span>':'')+'</td><td class="rt"></td><td class="tt">'+(isC?n0(gt):n0(gt))+'</td>'+gd.map(function(v){ return '<td>'+(v==null?'':(isC?kk(v):n0(v)))+'</td>'; }).join('')+'</tr>';
     if(isC){
-      var dayTot=idx.map(function(i){ var s=0; P.live[i]&&P.days&&Object.keys(P.groups).forEach(function(k){ if(k==='כוח אדם חיצוני'||k==='ממסעדות אחרות') return; P.groups[k].forEach(function(e){ s+=(e.c&&e.c[i]!=null)?+e.c[i]:0; }); }); return s; });
+      var dayTot=idx.map(function(i){ var s=0; P.live[i]&&P.days&&Object.keys(P.groups).forEach(function(k){ if(k==='ממסעדות אחרות') return; P.groups[k].forEach(function(e){ s+=(e.c&&e.c[i]!=null)?+e.c[i]:0; }); }); return s; });
       h+='<tr class="pc"><td class="nm"></td><td class="rt">עלות</td><td class="tt">'+p1(P.totC?gt/P.totC:null)+'</td>'+gd.map(function(v,k){ return '<td>'+(v!=null&&dayTot[k]?pi(v/dayTot[k]):'')+'</td>'; }).join('')+'</tr>';
       h+='<tr class="pc sep"><td class="nm"></td><td class="rt">עלות מההכנסות</td><td class="tt">'+p1(P.totI?gt/P.totI:null)+'</td>'+gd.map(function(v,k){ var ii=P.inc[P.days[idx[k]]]||0; return '<td>'+(v!=null&&ii?pi(v/ii):'')+'</td>'; }).join('')+'</tr>';
     } else h+='<tr class="sep"><td colspan="'+(3+idx.length)+'"></td></tr>';
   });
-  var all=idx.map(function(i){ if(!P.live[i]) return null; var s=0; E.emps.forEach(function(e){ if(isC&&(e.kind==='ext'||e.kind==='group')) return; s+=val(e,i)||0; }); return s; });
+  var all=idx.map(function(i){ if(!P.live[i]) return null; var s=0; E.emps.forEach(function(e){ if(isC&&e.kind==='group') return; s+=val(e,i)||0; }); return s; });
   if(isC){
     h+='<tr class="gt"><td class="nm">הכנסות ללא מע"מ <span class="mute">(אלפי ₪)</span></td><td class="rt"></td><td class="tt">'+n0(P.totI)+'</td>'+idx.map(function(i){ return '<td>'+(P.live[i]?kk(P.inc[P.days[i]]||0):'')+'</td>'; }).join('')+'</tr>';
     h+='<tr class="gt"><td class="nm">סה"כ עלות שכר <span class="mute">(אלפי ₪)</span></td><td class="rt"></td><td class="tt">'+n0(P.totC)+'</td>'+all.map(function(v){ return '<td>'+(v==null?'':kk(v))+'</td>'; }).join('')+'</tr>';
@@ -561,8 +561,8 @@ function xlMonth(E,R){
     var gc=0, gh=0;
     h+='<tr class="dh"><td class="nm" colspan="5">'+esc(XL_DN[dp]||dp)+'</td></tr>';
     g.forEach(function(e){ var c=P.sumA(e.c), hh=P.sumA(e.h); gc+=c; gh+=hh; if(!c&&!hh) return;
-      var ext=e.kind==='ext'||e.kind==='group';
-      h+='<tr><td class="nm">'+esc(e.n)+(e.kind==='global'?'':e.kind==='fixed'?' <span class="tag">קבוע</span>':e.kind==='avg'?' <span class="tag">חדש</span>':'')+'</td><td>'+(ext?'—':n0(e.rate)+(e.kind==='ahm'?' למשמרת':e.kind==='global'||e.kind==='fixed'?' ליום':''))+'</td><td>'+(+hh).toFixed(2)+'</td><td>'+(ext?'בחשבונית':'₪ '+n0(c))+'</td><td></td></tr>'; });
+      var ext=e.kind==='group'||(e.kind==='ext'&&!c);
+      h+='<tr><td class="nm">'+esc(e.n)+(e.kind==='global'?'':e.kind==='fixed'?' <span class="tag">קבוע</span>':e.kind==='avg'?' <span class="tag">חדש</span>':'')+'</td><td>'+(ext?'—':n0(e.rate)+(e.kind==='ahm'?' למשמרת':e.kind==='global'||e.kind==='fixed'?' ליום':''))+'</td><td>'+(+hh).toFixed(2)+'</td><td>'+(ext?'—':'₪ '+n0(c))+'</td><td></td></tr>'; });
     h+='<tr class="gt sep"><td class="nm">סה"כ '+(XL_DN[dp]||dp)+'</td><td>עלות:</td><td>'+(gc&&P.totC?p1(gc/P.totC):'—')+'</td><td>'+(gc?'₪ '+n0(gc):'—')+'</td><td>'+(gc&&P.totI?p1(gc/P.totI):'—')+'</td></tr>';
   });
   h+='<tr class="gt"><td class="nm">סה"כ עלות שכר</td><td></td><td></td><td>₪ '+n0(P.totC)+'</td><td>'+p1(P.totI?P.totC/P.totI:null)+'</td></tr>';
@@ -692,13 +692,13 @@ function empsHtml(E, R){
   var live=days.map(function(d){ return d<today && (!LASTS || d<=LASTS); });
   var inc={}; ((R&&R.days)||[]).forEach(function(d){ inc[d.d]=(d.sr||0)+(d.sk||0); });
   var DO=['הנהלה','ניהול','מנהל משמרת','מטבח','מלצר','מלצרים','בר','הייבול','סומליה','אירוח','אירוח — בסרוויס','אירוח — הזמנות','צ\'קרים','נקיון','קיוסק','כוח אדם חיצוני','ממסעדות אחרות'];
-  var DN={'הנהלה':'הנהלה','מנהל משמרת':'מנהלי משמרת','מטבח':'מטבח','מלצר':'מלצרים','בר':'בר','אירוח':'אירוח','קיוסק':'קיוסק','כוח אדם חיצוני':'כוח אדם חיצוני (עלות בחשבונית)','ממסעדות אחרות':'עובדים ממסעדות אחרות'};
+  var DN={'הנהלה':'הנהלה','מנהל משמרת':'מנהלי משמרת','מטבח':'מטבח','מלצר':'מלצרים','בר':'בר','אירוח':'אירוח','קיוסק':'קיוסק','כוח אדם חיצוני':'עובדי חשבונית (כוח אדם חיצוני)','ממסעדות אחרות':'עובדים ממסעדות אחרות'};
   var groups={}; E.emps.forEach(function(e){ (groups[e.dept]=groups[e.dept]||[]).push(e); });
   var order=DO.filter(function(d){return groups[d];}).concat(Object.keys(groups).filter(function(d){return DO.indexOf(d)<0;}));
   var sumArr=function(a,upto){ var s=0; (a||[]).forEach(function(v,i){ if(live[i]&&v!=null) s+=+v; }); return s; };
   var totC=0, totInc=0; E.emps.forEach(function(e){ totC+=sumArr(e.c); }); days.forEach(function(d,i){ if(live[i]) totInc+=inc[d]||0; });
   var kindTag=function(e){ return e.kind==='global'?'':e.kind==='fixed'?'<span class="tag">קבוע</span>':e.kind==='avg'?'<span class="tag">חדש — ממוצע</span>':e.kind==='set'?'<span class="tag">לפי השכר שכתבת</span>':''; };
-  var rateTxt=function(e){ if(e.kind==='ext'||e.kind==='group') return '—'; return e.kind==='ahm'?n0(e.rate)+' למשמרת':(e.kind==='global'||e.kind==='fixed')?n0(e.rate)+' ליום':n0(e.rate)+' לשעה'; };
+  var rateTxt=function(e){ if(e.kind==='group'||(e.kind==='ext'&&!e.rate)) return '—'; return e.kind==='ahm'?n0(e.rate)+' למשמרת':(e.kind==='global'||e.kind==='fixed')?n0(e.rate)+' ליום':n0(e.rate)+' לשעה'; };
   var h='<div class="ksec" id="empSec"><h2>צפי עלות שכר — לפי עובד · '+monLabel(cur)+'</h2>'+
     '<div class="sub">כמו «צפי עלות משכורות» · שעות משיפט · עלות לפי בקרת השכר של '+(E.rm?monLabel(E.rm):'החודש הקודם')+' (גלובלי וקבוע — העלות החודשית חלקי ימי החודש) · עד אתמול</div>'+
     '<div style="padding:8px 14px;display:flex;gap:6px;flex-wrap:wrap">'+
@@ -709,7 +709,7 @@ function empsHtml(E, R){
       var g=groups[dp], gc=0, gh=0; g.forEach(function(e){ gc+=sumArr(e.c); gh+=sumArr(e.h); });
       g.slice().sort(function(a,b){ return sumArr(b.c)-sumArr(a.c) || sumArr(b.h)-sumArr(a.h); }).forEach(function(e){
         var dd=0; (e.h||[]).forEach(function(v,i){ if(live[i]&&+v>0) dd++; });
-        h+='<tr><td class="nm">'+esc(e.n)+kindTag(e)+'</td><td>'+rateTxt(e)+'</td><td>'+n0(sumArr(e.h))+'</td><td>'+dd+'</td><td>'+(e.kind==='ext'||e.kind==='group'?'—':n0(sumArr(e.c)))+'</td><td></td><td></td></tr>';
+        h+='<tr><td class="nm">'+esc(e.n)+kindTag(e)+'</td><td>'+rateTxt(e)+'</td><td>'+n0(sumArr(e.h))+'</td><td>'+dd+'</td><td>'+(e.kind==='group'?'—':n0(sumArr(e.c)))+'</td><td></td><td></td></tr>';
       });
       h+='<tr class="sum"><td>סה"כ '+(DN[dp]||dp)+' ('+g.length+')</td><td></td><td>'+n0(gh)+'</td><td></td><td>'+(gc?n0(gc):'—')+'</td><td>'+(gc&&totC?p1(gc/totC):'—')+'</td><td>'+(gc&&totInc?p1(gc/totInc):'—')+'</td></tr>';
     });
@@ -728,7 +728,7 @@ function empsHtml(E, R){
       idx.map(function(i){ var d=days[i]; return '<th>'+['א','ב','ג','ד','ה','ו','ש'][new Date(d+'T12:00:00').getDay()]+' '+(+d.slice(8))+'</th>'; }).join('')+'</tr></thead><tbody>';
     var val=function(e,i){ var v=isC?(e.c&&e.c[i]):(e.h&&e.h[i]); return v==null?null:+v; };
     order.forEach(function(dp){
-      var g=groups[dp]; if(isC && (dp==='כוח אדם חיצוני'||dp==='ממסעדות אחרות')) return;
+      var g=groups[dp]; if(isC && dp==='ממסעדות אחרות') return;
       g.slice().sort(function(a,b){ return (isC?sumArr(b.c)-sumArr(a.c):sumArr(b.h)-sumArr(a.h)); }).forEach(function(e){
         var tot=isC?sumArr(e.c):sumArr(e.h); if(!tot) return;
         h+='<tr><td class="nm">'+esc(e.n)+kindTag(e)+'</td><td>'+rateTxt(e)+'</td><td><b>'+n0(tot)+'</b></td>'+idx.map(function(i){ var v=val(e,i); return '<td>'+(v?(isC?n0(v):(+v).toFixed(1).replace(/\.0$/,'')):'')+'</td>'; }).join('')+'</tr>';
