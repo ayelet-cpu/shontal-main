@@ -683,7 +683,7 @@
       var bt=(document.getElementById('repDetTable')||document.getElementById('repBtTable')||{}).innerHTML||'', bs=(document.getElementById('repBtSum')||{}).innerHTML||'';
       if(!bt){ alert('אין פירוט שכר להפקה'); return; }
       _prOpen(_prName()+' '+String((typeof CHK!=='undefined'&&CHK.month)||'').replace(/\//g,'.')+' פירוט שכר לפי עובד',
-        '<style>.x-memo{color:#2f6fb0!important;font-size:10.5px;font-weight:500;margin-top:2px}</style><div class="sec"><h2>פירוט שכר לפי עובד</h2>'+(bs?'<div class="sm">'+bs+'</div>':'')+bt+'</div>');
+        '<style>.x-memo{color:#2f6fb0!important;font-size:10.5px;font-weight:500;margin-top:2px}</style><div><h2 style="margin-top:0">פירוט שכר לפי עובד</h2>'+(bs?'<div class="sm">'+bs+'</div>':'')+bt+'</div>');
     };
     x.parentNode.insertBefore(b,x);
   }catch(_){}
