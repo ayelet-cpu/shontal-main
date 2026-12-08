@@ -670,3 +670,21 @@
       return h; };
   }catch(_){}
 })();
+
+/* 8.12.2026 (איילת: «איך אני מדפיסה את הדוח הארוך הזה בלבד?» → «כן»): כפתור PDF רק ל«פירוט שכר לפי עובד» —
+   אותה הפקה מעוצבת כמו «PDF מעוצב — כל הדוח», בלי הדוח לפי מחלקה. רק איפה שהמסך במבנה של אסא/צ'אקולי. */
+(function(){
+  try{
+    var x=document.getElementById('repDetCopy')||document.getElementById('repBtCopy');
+    if(!x||document.getElementById('repDetPdf')||typeof _prOpen!=='function'||typeof _prName!=='function') return;
+    var b=document.createElement('button'); b.className='tbtn primary'; b.id='repDetPdf'; b.textContent='🖨️ PDF — פירוט שכר לפי עובד'; b.style.marginInlineEnd='8px';
+    b.onclick=function(){
+      try{ if(typeof renderDet==='function') renderDet(); else if(typeof renderBt==='function') renderBt(); }catch(_){}
+      var bt=(document.getElementById('repDetTable')||document.getElementById('repBtTable')||{}).innerHTML||'', bs=(document.getElementById('repBtSum')||{}).innerHTML||'';
+      if(!bt){ alert('אין פירוט שכר להפקה'); return; }
+      _prOpen(_prName()+' '+String((typeof CHK!=='undefined'&&CHK.month)||'').replace(/\//g,'.')+' פירוט שכר לפי עובד',
+        '<style>.x-memo{color:#2f6fb0!important;font-size:10.5px;font-weight:500;margin-top:2px}</style><div class="sec"><h2>פירוט שכר לפי עובד</h2>'+(bs?'<div class="sm">'+bs+'</div>':'')+bt+'</div>');
+    };
+    x.parentNode.insertBefore(b,x);
+  }catch(_){}
+})();
