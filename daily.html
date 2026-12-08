@@ -822,12 +822,20 @@ function kitchenHtml(K){
     /* סיכום סרילנקים וסה"כ מטבח כולל כוח האדם של קובי (איילת 8.12) */
     var hasSl=ms.some(function(m){ return m.sl&&(m.sl.n||m.sl.pay); }), hasMp=ms.some(function(m){ return m.mp; });
     if(hasMp) h+='<div class="sub">סה"כ מטבח = עלות המטבח בבקרת השכר + כוח האדם של קובי במסעדה'+(hasSl?' · הסרילנקים כלולים בעלות המטבח שבבקרה, ומוצגים גם בנפרד':'')+'</div>';
-    h+='<table><thead><tr><th>חודש</th><th>עובדי שכר</th><th>קובי: אנשים · שעות</th>'+(hasSl?'<th>סרילנקים: אנשים · שעות</th>':'')+'<th>סה"כ שעות</th><th>שעות נוספות בתשלום</th><th>שבת וחג</th><th>ימים של 11+ שעות</th><th>מכירות מסעדה לשעת מטבח</th><th>עלות מטבח (בקרה)</th><th>מהמכירות</th>'+
-      (hasSl?'<th>מתוכה: סה"כ סרילנקים</th>':'')+(hasMp?'<th>כוח אדם קובי</th>'+(hasSl?'<th>שטיפה ביחד: קובי + סרילנקים</th><th>מהמכירות</th>':'')+'<th>סה"כ מטבח</th><th>מהמכירות</th>':'')+'</tr></thead><tbody>';
+    /* שתי טבלאות צרות במקום אחת רחבה — בלי גלילה לצדדים (איילת 8.12) */
+    h+='<table style="table-layout:fixed;width:100%"><thead><tr><th>חודש</th><th>עובדי שכר</th><th>קובי:<br>אנשים · שעות</th>'+(hasSl?'<th>סרילנקים:<br>אנשים · שעות</th>':'')+'<th>סה"כ שעות</th><th>שעות נוספות בתשלום<br><span class="mute">(בלי קובי)</span></th><th>שבת וחג</th><th>ימים של<br>11+ שעות</th><th>מכירות מסעדה<br>לשעת מטבח</th></tr></thead><tbody>';
+    ms.forEach(function(m){
+      var sl=m.sl||{};
+      h+='<tr><td>'+monLabel(m.m)+'</td><td>'+n0(m.emps)+'</td><td>'+n0(m.ext_n)+' · '+n0(m.ext_h)+'</td>'+(hasSl?'<td>'+(sl.n?n0(sl.n)+' · '+n0(sl.h):'—')+'</td>':'')+'<td>'+n0(m.h)+'</td><td>'+n0(m.ot)+'</td><td>'+n0(m.hol)+'</td><td>'+n0(m.d11)+'</td>'+
+        '<td>'+(m.h&&m.sales?n0(m.sales/m.h)+' ₪':'—')+'</td></tr>';
+    });
+    h+='</tbody></table>';
+    h+='<div class="sub" style="margin-top:14px"><b>עלות</b> · לקובי אין שעות נוספות — החשבונית שלו לפי מחיר אחיד לשעה</div>';
+    h+='<table style="table-layout:fixed;width:100%"><thead><tr><th>חודש</th><th>עלות מטבח<br>(בקרה)</th><th>מהמכירות</th>'+
+      (hasSl?'<th>מתוכה:<br>סה"כ סרילנקים</th>':'')+(hasMp?'<th>כוח אדם קובי</th>'+(hasSl?'<th>שטיפה ביחד:<br>קובי + סרילנקים</th><th>מהמכירות</th>':'')+'<th>סה"כ מטבח</th><th>מהמכירות</th>':'')+'</tr></thead><tbody>';
     ms.forEach(function(m){
       var sl=m.sl||{}, tot=m.pay?(+m.pay)+(+m.mp||0):null;
-      h+='<tr><td>'+monLabel(m.m)+'</td><td>'+n0(m.emps)+'</td><td>'+n0(m.ext_n)+' · '+n0(m.ext_h)+'</td>'+(hasSl?'<td>'+(sl.n?n0(sl.n)+' · '+n0(sl.h):'—')+'</td>':'')+'<td>'+n0(m.h)+'</td><td>'+n0(m.ot)+'</td><td>'+n0(m.hol)+'</td><td>'+n0(m.d11)+'</td>'+
-        '<td>'+(m.h&&m.sales?n0(m.sales/m.h)+' ₪':'—')+'</td><td>'+(m.pay?n0(m.pay):'<span class="mute">עוד לא סגור</span>')+'</td><td>'+(m.pay&&m.sales?p1(m.pay/m.sales):'—')+'</td>'+
+      h+='<tr><td>'+monLabel(m.m)+'</td><td>'+(m.pay?n0(m.pay):'<span class="mute">עוד לא סגור</span>')+'</td><td>'+(m.pay&&m.sales?p1(m.pay/m.sales):'—')+'</td>'+
         (hasSl?'<td>'+(sl.pay?n0(sl.pay):'—')+'</td>':'')+
         (hasMp?'<td>'+(m.mp?n0(m.mp)+(m.mp_est?' <span class="mute">(אומדן)</span>':''):'—')+'</td>'+(hasSl?(function(){ var w=(+m.mp||0)+(+sl.pay||0); return '<td><b>'+(w?n0(w):'—')+'</b></td><td><b>'+(w&&m.sales?p1(w/m.sales):'—')+'</b></td>'; })():'')+'<td><b>'+(tot?n0(tot):'—')+'</b></td><td><b>'+(tot&&m.sales?p1(tot/m.sales):'—')+'</b></td>':'')+'</tr>';
     });
@@ -847,13 +855,13 @@ function kitchenHtml(K){
   h+='<table><thead><tr><th>עובד</th><th>גלובלי</th><th>תפקידים</th><th>ימים</th><th>שעות</th><th>125%</th><th>150%</th><th>שבת</th><th>ימים 11+</th><th>היום הארוך</th><th>₪ לשעה</th><th>עלות משוערת</th></tr></thead><tbody>';
   ['גלובליים','טבחים','בלת"מ','שטיפה'].forEach(function(g){
     var gr=rows.filter(function(r){return r.grp===g;}); if(!gr.length) return;
-    var gh=0,ge=0,go=0,gp=0; gr.forEach(function(r){ gp+=(+r.n||1); gh+=+r.h; ge+=+(r.est||0); if(!r.glob) go+=(+r.h125)+(+r.h150); });
+    var gh=0,ge=0,go=0,gp=0; gr.forEach(function(r){ gp+=(+r.n||1); gh+=+r.h; ge+=+(r.est||0); if(!r.glob && r.how!=='ext') go+=(+r.h125)+(+r.h150); });
     h+='<tr class="sec"><td colspan="12">'+g+' — '+gp+' אנשים · '+n0(gh)+' שעות · '+n0(go)+' שעות נוספות בתשלום · עלות משוערת '+n0(ge)+'</td></tr>';
     gr.forEach(function(r){
       var tag=''; if(r.est_kind==='global') tag=''; else if(r.est_kind==='avg') tag='<span class="tag">חדש — לפי ממוצע</span>'; else if(r.est_kind==='set') tag='<span class="tag">לפי השכר שכתבת</span>'; else if(r.how==='ext') tag='<span class="tag">קובי — בחשבונית</span>'; else if(r.how==='group') tag='<span class="tag">מסעדה אחרת</span>';
       var dm=r.dmax?(+r.dmax).toFixed(1)+' ('+(+r.dmax_day.slice(8))+'.'+(+r.dmax_day.slice(5,7))+')':'';
       var hiR=r.est_kind==='own'&&kavg&&r.rate>kavg*1.5;
-      var ot=function(v){ return r.glob?'<span class="mute" title="גלובלי — השעות הנוספות לא מוסיפות לשכר">'+n0(v)+'</span>':n0(v); };
+      var ot=function(v){ return (r.glob||r.how==='ext')?'<span class="mute" title="'+(r.glob?'גלובלי — השעות הנוספות לא מוסיפות לשכר':'קובי — החשבונית לפי מחיר אחיד לשעה, בלי שעות נוספות')+'">'+n0(v)+'</span>':n0(v); };
       h+='<tr><td class="nm">'+esc(r.name)+tag+'</td><td>'+(r.glob?'<b>✓</b>':'')+'</td><td class="rl">'+esc((r.roles||'').replace(/\+/g,' · '))+'</td><td>'+n0(r.days)+'</td><td>'+n0(r.h)+'</td><td>'+ot(r.h125)+'</td><td>'+ot(r.h150)+'</td><td>'+n0(r.hol)+'</td><td>'+(r.d11?'<b>'+r.d11+'</b>':'0')+'</td>'+
         '<td'+(r.dmax>=14?' class="hi"':'')+'>'+dm+'</td><td'+(hiR?' class="hi"':'')+'>'+(r.rate?n0(r.rate):(r.est_kind==='global'?'גלובלי':'—'))+'</td><td>'+(r.est!=null?n0(r.est):'—')+'</td></tr>';
     });
