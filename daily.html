@@ -715,11 +715,11 @@ function budgetEditor(R){
     var isK=function(rw){ return REST==='chakoli' && /קיוסק/.test(rw); }, salesOf=function(rw){ return REST==='chakoli'?(isK(rw)?SK:SR):(SR+SK); };
     var wk=function(v){ return v/days.length*7; }, TC=0, TW=0, body='', LAB=[];
     ROWS.forEach(function(rw){
-      var hh=0,cc=0; days.forEach(function(d){ var x=(rOf(d).rows||{})[rw]; if(x){ hh+=+(x[0]||0); cc+=+(x[1]||0); } });
+      var hh=0,cc=0,cn=0; days.forEach(function(d){ var x=(rOf(d).rows||{})[rw]; if(x){ hh+=+(x[0]||0); cc+=+(x[1]||0); cn+=+(x[3]||0); } });
       var wh=0, anyW=false; for(var wd=0;wd<7;wd++){ var v=val(rw,wd); if(v===''||v==null) v=ph(rw,wd); if(v!==''&&v!=null){ wh+=+v; anyW=true; } }
       if(!cc&&!anyW) return;
       var rate=(hh&&cc&&!CNTR[rw])?cc/hh:null, sl=salesOf(rw), wc=(rate&&anyW)?wh*rate:null;
-      TC+=cc; if(wc) TW+=wc; LAB.push({n:rw,c:cc,rate:rate,wh:(anyW&&!CNTR[rw])?wh:null});
+      TC+=cc; if(wc) TW+=wc; LAB.push({n:rw,c:cc,rate:CNTR[rw]?((cn&&cc)?cc/cn:null):rate,wh:anyW?wh:null,cnt:!!CNTR[rw]});
       body+='<tr><td class="nm">'+esc(rw)+(isK(rw)?' <span class="mute">(מול מכירות הקיוסק)</span>':'')+'</td><td>'+(CNTR[rw]?'—':n0(hh))+'</td><td>'+n0(cc)+'</td><td>'+(rate?n0(rate):'—')+'</td><td><b>'+(sl&&cc?p1(cc/sl):'—')+'</b></td>'+
         '<td>'+(anyW?n0(wh)+(CNTR[rw]?' <span class="mute">(מנהלים)</span>':''):'—')+'</td><td>'+(wc?n0(wc):'—')+'</td><td><b>'+(wc&&sl?p1(wc/wk(sl)):'—')+'</b></td></tr>';
     });
@@ -735,9 +735,9 @@ function budgetEditor(R){
     /* משחק באחוזים: חלוקת הלייבור בין המחלקות, סה"כ עד 100% (איילת 8.12: «אפשרות לשחק עם האחוזים וכמובן לא לעבור את ה-100% סה"כ») */
     window.__LAB={rows:LAB, tc:TC, wsales:wk(ST)};
     var pb=''; LAB.forEach(function(x,i){ var sh=TC?x.c/TC*100:0;
-      pb+='<tr data-li="'+i+'"><td class="nm">'+esc(x.n)+'</td><td>'+sh.toFixed(1)+'%</td><td><input data-ls="'+i+'" value="'+sh.toFixed(1)+'" inputmode="decimal" style="width:70px;text-align:center"> %</td><td data-lm></td><td data-lh></td><td>'+(x.wh!=null?n0(x.wh):'—')+'</td><td data-ld></td></tr>'; });
+      pb+='<tr data-li="'+i+'"><td class="nm">'+esc(x.n)+'</td><td>'+sh.toFixed(1)+'%</td><td><input data-ls="'+i+'" value="'+sh.toFixed(1)+'" inputmode="decimal" style="width:70px;text-align:center"> %</td><td data-lm></td><td data-lh></td><td>'+(x.wh!=null?n0(x.wh)+(x.cnt?' <span class="mute">מנהלים</span>':''):'—')+'</td><td data-ld></td></tr>'; });
     h+='<h2 style="margin-top:8px">משחק באחוזים — איך לחלק את הלייבור בין המחלקות</h2>'+
-      '<div class="sub">כל הלייבור = 100%. משנים את החלק של כל מחלקה ורואים כמה שקלים וכמה שעות בשבוע זה נותן לה (שקלים חלקי העלות לשעה במחלקה). זה רק לבדיקה — לא נשמר ולא משנה את הארנק, אלא אם לוחצים «להעביר לארנק».</div>'+
+      '<div class="sub">כל הלייבור = 100%. משנים את החלק של כל מחלקה ורואים כמה שקלים וכמה שעות בשבוע זה נותן לה (שקלים חלקי העלות לשעה במחלקה). במנהלי משמרת — כמה מנהלים בשבוע (שקלים חלקי העלות של מנהל ליום). זה רק לבדיקה — לא נשמר ולא משנה את הארנק, אלא אם לוחצים «להעביר לארנק».</div>'+
       '<div style="padding:8px 14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span>יעד לייבור כולל: <input id="labT" value="'+(ST?(TC/ST*100).toFixed(1):'')+'" inputmode="decimal" style="width:70px;text-align:center"> % מהמכירות</span><span class="mute">מכירות של שבוע ממוצע: '+n0(wk(ST))+'</span><span id="labW"></span><button class="ghost" id="labReset">חזרה לבפועל</button><button id="labApply">להעביר לארנק</button></div>'+
       '<table style="table-layout:fixed;width:100%"><thead><tr><th>מחלקה</th><th>החלק בפועל</th><th>החלק לבדיקה</th><th>שקלים לשבוע</th><th>שעות לשבוע</th><th>הארנק היום<br>(שעות לשבוע)</th><th>הפרש מהארנק<br>(שעות)</th></tr></thead><tbody>'+pb+
       '<tr class="sum"><td class="nm">סה"כ</td><td>100%</td><td id="labSum"></td><td id="labMon"></td><td></td><td></td><td></td></tr></tbody></table><div id="labMsg" style="padding:8px 14px;font-weight:600"></div>';
@@ -751,8 +751,8 @@ function budgetEditor(R){
     var calc=function(){
       var T=(+$('labT').value||0)/100, W=L.wsales*T, sum=0, mon=0;
       document.querySelectorAll('#budBox tr[data-li]').forEach(function(tr){ var x=L.rows[+tr.dataset.li], v=+tr.querySelector('input').value||0, m=W*v/100, hh=x.rate?m/x.rate:null;
-        sum+=v; mon+=m; tr.querySelector('[data-lm]').textContent=n0(m); tr.querySelector('[data-lh]').textContent=hh!=null?n0(hh):'—';
-        var d=(hh!=null&&x.wh!=null)?hh-x.wh:null; tr.querySelector('[data-ld]').innerHTML=d==null?'—':'<span class="'+(d<-0.5?'hi':(d>0.5?'lo':''))+'">'+(d>0?'+':'')+n0(d)+'</span>'; });
+        sum+=v; mon+=m; tr.querySelector('[data-lm]').textContent=n0(m); tr.querySelector('[data-lh]').innerHTML=hh!=null?((x.cnt?(Math.round(hh*10)/10):n0(hh))+(x.cnt?' <span class="mute">מנהלים</span>':'')):'—';
+        var d=(hh!=null&&x.wh!=null)?hh-x.wh:null; tr.querySelector('[data-ld]').innerHTML=d==null?'—':'<span class="'+(d<-0.5?'hi':(d>0.5?'lo':''))+'">'+(d>0?'+':'')+(x.cnt?(Math.round(d*10)/10):n0(d))+'</span>'; });
       var over=sum>100.15, left=100-sum;
       $('labSum').innerHTML='<b'+(over?' class="hi"':'')+'>'+sum.toFixed(1)+'%</b>'; $('labMon').textContent=n0(mon); $('labW').textContent='לייבור לשבוע ביעד הזה: '+n0(W)+' ₪';
       $('labMsg').innerHTML=over?'<span class="hi">עברת את ה-100% — צריך להוריד '+(-left).toFixed(1)+'% ממחלקה אחרת.</span>':(left>0.15?'נשארו '+left.toFixed(1)+'% לחלק.':'מחולק בדיוק 100%.');
@@ -766,7 +766,7 @@ function budgetEditor(R){
       if(sum>100.15){ $('labMsg').innerHTML='<span class="hi">אי אפשר להעביר — החלוקה עוברת את ה-100%.</span>'; return; }
       if(!plan.length){ $('labMsg').textContent='אין מה להעביר — לא שינית אף אחוז.'; return; }
       var tot=0; plan.forEach(function(q){ tot+=q[1]; });
-      if(!confirm('להעביר לארנק? '+plan.map(function(q){ return q[0]+' — '+n0(q[1])+' שעות בשבוע'; }).join(' · ')+'. זה מחליף את הארנק הקבוע של המחלקות האלה ונשמר מיד.')) return;
+      if(!confirm('להעביר לארנק? '+plan.map(function(q){ return q[0]+' — '+n0(q[1])+(CNTR[q[0]]?' מנהלים בשבוע':' שעות בשבוע'); }).join(' · ')+'. זה מחליף את הארנק הקבוע של המחלקות האלה ונשמר מיד.')) return;
       plan.forEach(function(q){
         var ins=[].slice.call(document.querySelectorAll('#budBox input[data-r]')).filter(function(i){ return i.dataset.r===q[0]; }), w=ins.map(function(i){ var v=i.value.trim(); if(v==='') v=i.placeholder; return +v||0; }), ws=0;
         w.forEach(function(v){ ws+=v; });
