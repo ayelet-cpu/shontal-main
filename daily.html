@@ -817,20 +817,12 @@ function kitchenHtml(K){
   var h='<div class="ksec"><h2>מטבח ושטיפה — לפי עובד · '+monLabel(cur)+'</h2>';
   var ms=K.months||[];
   if(ms.length){
-    h+='<div data-ks="cmp"><div class="sub">השוואה לחודשים הקודמים · שעות משיפט · עלות = בקרת השכר, מחלקת מטבח (בלי כוח האדם של קובי)</div>'+
+    h+='<div data-ks="cmp"><div class="sub">השוואה לחודשים הקודמים · עלות = בקרת השכר, מחלקת מטבח</div>'+
       '';
     /* סיכום סרילנקים וסה"כ מטבח כולל כוח האדם של קובי (איילת 8.12) */
     var hasSl=ms.some(function(m){ return m.sl&&(m.sl.n||m.sl.pay); }), hasMp=ms.some(function(m){ return m.mp; });
     if(hasMp) h+='<div class="sub">סה"כ מטבח = עלות המטבח בבקרת השכר + כוח האדם של קובי במסעדה'+(hasSl?' · הסרילנקים כלולים בעלות המטבח שבבקרה, ומוצגים גם בנפרד':'')+'</div>';
-    /* שתי טבלאות צרות במקום אחת רחבה — בלי גלילה לצדדים (איילת 8.12) */
-    h+='<table style="table-layout:fixed;width:100%"><thead><tr><th>חודש</th><th>עובדי שכר</th><th>קובי:<br>אנשים · שעות</th>'+(hasSl?'<th>סרילנקים:<br>אנשים · שעות</th>':'')+'<th>סה"כ שעות</th><th>שעות נוספות בתשלום<br><span class="mute">(בלי קובי)</span></th><th>שבת וחג</th><th>ימים של<br>11+ שעות</th><th>מכירות מסעדה<br>לשעת מטבח</th></tr></thead><tbody>';
-    ms.forEach(function(m){
-      var sl=m.sl||{};
-      h+='<tr><td>'+monLabel(m.m)+'</td><td>'+n0(m.emps)+'</td><td>'+n0(m.ext_n)+' · '+n0(m.ext_h)+'</td>'+(hasSl?'<td>'+(sl.n?n0(sl.n)+' · '+n0(sl.h):'—')+'</td>':'')+'<td>'+n0(m.h)+'</td><td>'+n0(m.ot)+'</td><td>'+n0(m.hol)+'</td><td>'+n0(m.d11)+'</td>'+
-        '<td>'+(m.h&&m.sales?n0(m.sales/m.h)+' ₪':'—')+'</td></tr>';
-    });
-    h+='</tbody></table>';
-    h+='<div class="sub" style="margin-top:14px"><b>עלות</b> · לקובי אין שעות נוספות — החשבונית שלו לפי מחיר אחיד לשעה</div>';
+    /* טבלת השעות (עובדי שכר, קובי, סה"כ שעות, נוספות, שבת, 11+, מכירות לשעה) הוסרה — איילת 8.12: «את זה תוריד». נשארה טבלת העלות */
     h+='<table style="table-layout:fixed;width:100%"><thead><tr><th>חודש</th><th>עלות מטבח<br>(בקרה)</th><th>מהמכירות</th>'+
       (hasSl?'<th>מתוכה:<br>סה"כ סרילנקים</th>':'')+(hasMp?'<th>כוח אדם קובי</th>'+(hasSl?'<th>שטיפה ביחד:<br>קובי + סרילנקים</th><th>מהמכירות</th>':'')+'<th>סה"כ מטבח</th><th>מהמכירות</th>':'')+'</tr></thead><tbody>';
     ms.forEach(function(m){
