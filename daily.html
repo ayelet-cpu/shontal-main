@@ -737,8 +737,8 @@ function budgetEditor(R){
     var pb=''; LAB.forEach(function(x,i){ var sh=TC?x.c/TC*100:0;
       pb+='<tr data-li="'+i+'"><td class="nm">'+esc(x.n)+'</td><td>'+sh.toFixed(1)+'%</td><td><input data-ls="'+i+'" value="'+sh.toFixed(1)+'" inputmode="decimal" style="width:70px;text-align:center"> %</td><td data-lm></td><td data-lh></td><td>'+(x.wh!=null?n0(x.wh):'—')+'</td><td data-ld></td></tr>'; });
     h+='<h2 style="margin-top:8px">משחק באחוזים — איך לחלק את הלייבור בין המחלקות</h2>'+
-      '<div class="sub">כל הלייבור = 100%. משנים את החלק של כל מחלקה ורואים כמה שקלים וכמה שעות בשבוע זה נותן לה (שקלים חלקי העלות לשעה במחלקה). זה רק לבדיקה — לא נשמר ולא משנה את הארנק.</div>'+
-      '<div style="padding:8px 14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span>יעד לייבור כולל: <input id="labT" value="'+(ST?(TC/ST*100).toFixed(1):'')+'" inputmode="decimal" style="width:70px;text-align:center"> % מהמכירות</span><span class="mute">מכירות של שבוע ממוצע: '+n0(wk(ST))+'</span><span id="labW"></span><button class="ghost" id="labReset">חזרה לבפועל</button></div>'+
+      '<div class="sub">כל הלייבור = 100%. משנים את החלק של כל מחלקה ורואים כמה שקלים וכמה שעות בשבוע זה נותן לה (שקלים חלקי העלות לשעה במחלקה). זה רק לבדיקה — לא נשמר ולא משנה את הארנק, אלא אם לוחצים «להעביר לארנק».</div>'+
+      '<div style="padding:8px 14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span>יעד לייבור כולל: <input id="labT" value="'+(ST?(TC/ST*100).toFixed(1):'')+'" inputmode="decimal" style="width:70px;text-align:center"> % מהמכירות</span><span class="mute">מכירות של שבוע ממוצע: '+n0(wk(ST))+'</span><span id="labW"></span><button class="ghost" id="labReset">חזרה לבפועל</button><button id="labApply">להעביר לארנק</button></div>'+
       '<table style="table-layout:fixed;width:100%"><thead><tr><th>מחלקה</th><th>החלק בפועל</th><th>החלק לבדיקה</th><th>שקלים לשבוע</th><th>שעות לשבוע</th><th>הארנק היום<br>(שעות לשבוע)</th><th>הפרש מהארנק<br>(שעות)</th></tr></thead><tbody>'+pb+
       '<tr class="sum"><td class="nm">סה"כ</td><td>100%</td><td id="labSum"></td><td id="labMon"></td><td></td><td></td><td></td></tr></tbody></table><div id="labMsg" style="padding:8px 14px;font-weight:600"></div>';
   }catch(e){ try{ console.error('labor by dept',e); }catch(_){} } })();
@@ -759,6 +759,21 @@ function budgetEditor(R){
     };
     document.querySelectorAll('#budBox input[data-ls]').forEach(function(i){ i.oninput=calc; }); $('labT').oninput=calc;
     $('labReset').onclick=function(){ document.querySelectorAll('#budBox input[data-ls]').forEach(function(i){ var x=L.rows[+i.dataset.ls]; i.value=(L.tc?x.c/L.tc*100:0).toFixed(1); }); $('labT').value=$('labT').defaultValue; calc(); };
+    /* להעביר לארנק — רק בלחיצה (איילת 8.12: «כן רק אם לוחצים על להעביר»): השעות לשבוע מתחלקות בין הימים לפי החלוקה של הארנק היום */
+    $('labApply').onclick=function(){
+      var T=(+$('labT').value||0)/100, W=L.wsales*T, sum=0, plan=[], tch=Math.abs((+$('labT').value||0)-(+$('labT').defaultValue||0))>=0.05;
+      document.querySelectorAll('#budBox tr[data-li]').forEach(function(tr){ var x=L.rows[+tr.dataset.li], inp=tr.querySelector('input'), v=+inp.value||0; sum+=v; if(x.rate&&x.wh!=null&&(tch||Math.abs(v-(+inp.defaultValue||0))>=0.05)) plan.push([x.n, W*v/100/x.rate]); });
+      if(sum>100.15){ $('labMsg').innerHTML='<span class="hi">אי אפשר להעביר — החלוקה עוברת את ה-100%.</span>'; return; }
+      if(!plan.length){ $('labMsg').textContent='אין מה להעביר — לא שינית אף אחוז.'; return; }
+      var tot=0; plan.forEach(function(q){ tot+=q[1]; });
+      if(!confirm('להעביר לארנק? '+plan.map(function(q){ return q[0]+' — '+n0(q[1])+' שעות בשבוע'; }).join(' · ')+'. זה מחליף את הארנק הקבוע של המחלקות האלה ונשמר מיד.')) return;
+      plan.forEach(function(q){
+        var ins=[].slice.call(document.querySelectorAll('#budBox input[data-r]')).filter(function(i){ return i.dataset.r===q[0]; }), w=ins.map(function(i){ var v=i.value.trim(); if(v==='') v=i.placeholder; return +v||0; }), ws=0;
+        w.forEach(function(v){ ws+=v; });
+        ins.forEach(function(i,k){ i.value=Math.round(ws?q[1]*w[k]/ws:q[1]/ins.length); });
+      });
+      $('bBudSave').click();
+    };
     calc();
   })();
   $('bBudFill').onclick=function(){
