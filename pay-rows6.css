@@ -136,3 +136,6 @@ html:has(#payTheme) .row.r6 .r6days{background:rgba(255,255,255,.05);border-colo
 /* 9.11.2026 (איילת: «כן, להוריד») — עובדים זרים (פקדון, אשרות) ומילואים עברו לפנקס העובדים, לפי מסעדה.
    בבקרת השכר הלשוניות, «רשימת מילואים לחשבת» וחלון «אשרה נגמרת» מוסתרים (הנתונים לא נמחקו מהקובץ). */
 .tabs [data-view="mil"],.tabs [data-view="zarim"],button[data-view="mil"],button[data-view="zarim"],#milCopyAcc,#zrVisaPop{display:none!important}
+
+/* 8.12.2026 איילת («כן, להעביר»): באסא ובצ׳אקולי «דוח עלות ופירוט שכר» ראשונה בשורת הלשוניות, כמו בפאסטל — רק הסדר, בלי לשנות איזו לשונית נפתחת */
+.tabs .tbtn[data-view="cost"]{order:-1}
