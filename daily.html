@@ -357,7 +357,7 @@ function render0(R){
 
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ ('+(lastS?'עד '+dmy(lastS):'עד אתמול')+')</div><div class="v">'+n0(sales)+'</div><div class="s">'+(uOn()?'':'מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk))+'</div></div>'+
-    (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם ימי שבוע)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk)+'</div></div>':'')+
+    (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם ימי שבוע)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+(uOn()?'':' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk))+'</div></div>':'')+
     (HX?'<div class="card"><div class="k">עלות שכר — מבקרת השכר (מדויק)</div><div class="v">'+n0(HX.cost)+'</div><div class="s">ההערכה של הדף: '+n0(estC)+' ('+p1(estP)+') · '+n0(S1.h)+' שעות</div></div>':'<div class="card"><div class="k">עלות שכר (הערכה, בלי טיפים)</div><div class="v">'+n0(S1.c)+'</div><div class="s">'+n0(S1.h)+' שעות</div></div>')+
     '<div class="card"><div class="k">שכר מהמכירות'+(HX?' — מבקרת השכר (מדויק)':'')+'</div><div class="v '+cls(pct,refW!=null?refW:avg)+'">'+p1(pct)+'</div><div class="s">'+(refW!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refW)+'</b> · ':'')+'ממוצע חודשי (3 חודשים): '+p1(avg)+'</div></div>'+
     ((R&&R.mp&&MPC)?'<div class="card"><div class="k">מתוך העלות: כוח אדם בחשבונית</div><div class="v">'+n0(MPC)+'</div><div class="s">לפי שעות ההחתמה · '+(R.mp.rate_r||R.mp.rate)+' ₪ לשעה במסעדה, '+(R.mp.rate_k||R.mp.rate)+' בקיוסק · המחיר מבקרת השכר של '+monLabel(R.mp.m)+'</div></div>':'')+
