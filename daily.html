@@ -823,13 +823,13 @@ function kitchenHtml(K){
     var hasSl=ms.some(function(m){ return m.sl&&(m.sl.n||m.sl.pay); }), hasMp=ms.some(function(m){ return m.mp; });
     if(hasMp) h+='<div class="sub">סה"כ מטבח = עלות המטבח בבקרת השכר + כוח האדם של קובי במסעדה'+(hasSl?' · הסרילנקים כלולים בעלות המטבח שבבקרה, ומוצגים גם בנפרד':'')+'</div>';
     h+='<table><thead><tr><th>חודש</th><th>עובדי שכר</th><th>קובי: אנשים · שעות</th>'+(hasSl?'<th>סרילנקים: אנשים · שעות</th>':'')+'<th>סה"כ שעות</th><th>שעות נוספות בתשלום</th><th>שבת וחג</th><th>ימים של 11+ שעות</th><th>מכירות מסעדה לשעת מטבח</th><th>עלות מטבח (בקרה)</th><th>מהמכירות</th>'+
-      (hasSl?'<th>מתוכה: סה"כ סרילנקים</th>':'')+(hasMp?'<th>כוח אדם קובי</th><th>סה"כ מטבח</th><th>מהמכירות</th>':'')+'</tr></thead><tbody>';
+      (hasSl?'<th>מתוכה: סה"כ סרילנקים</th>':'')+(hasMp?'<th>כוח אדם קובי</th>'+(hasSl?'<th>שטיפה ביחד: קובי + סרילנקים</th><th>מהמכירות</th>':'')+'<th>סה"כ מטבח</th><th>מהמכירות</th>':'')+'</tr></thead><tbody>';
     ms.forEach(function(m){
       var sl=m.sl||{}, tot=m.pay?(+m.pay)+(+m.mp||0):null;
       h+='<tr><td>'+monLabel(m.m)+'</td><td>'+n0(m.emps)+'</td><td>'+n0(m.ext_n)+' · '+n0(m.ext_h)+'</td>'+(hasSl?'<td>'+(sl.n?n0(sl.n)+' · '+n0(sl.h):'—')+'</td>':'')+'<td>'+n0(m.h)+'</td><td>'+n0(m.ot)+'</td><td>'+n0(m.hol)+'</td><td>'+n0(m.d11)+'</td>'+
         '<td>'+(m.h&&m.sales?n0(m.sales/m.h)+' ₪':'—')+'</td><td>'+(m.pay?n0(m.pay):'<span class="mute">עוד לא סגור</span>')+'</td><td>'+(m.pay&&m.sales?p1(m.pay/m.sales):'—')+'</td>'+
         (hasSl?'<td>'+(sl.pay?n0(sl.pay):'—')+'</td>':'')+
-        (hasMp?'<td>'+(m.mp?n0(m.mp)+(m.mp_est?' <span class="mute">(אומדן)</span>':''):'—')+'</td><td><b>'+(tot?n0(tot):'—')+'</b></td><td><b>'+(tot&&m.sales?p1(tot/m.sales):'—')+'</b></td>':'')+'</tr>';
+        (hasMp?'<td>'+(m.mp?n0(m.mp)+(m.mp_est?' <span class="mute">(אומדן)</span>':''):'—')+'</td>'+(hasSl?(function(){ var w=(+m.mp||0)+(+sl.pay||0); return '<td><b>'+(w?n0(w):'—')+'</b></td><td><b>'+(w&&m.sales?p1(w/m.sales):'—')+'</b></td>'; })():'')+'<td><b>'+(tot?n0(tot):'—')+'</b></td><td><b>'+(tot&&m.sales?p1(tot/m.sales):'—')+'</b></td>':'')+'</tr>';
     });
     h+='</tbody></table></div>';
   }
