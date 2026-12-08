@@ -713,39 +713,62 @@ function budgetEditor(R){
     var rOf=function(d){ return ROLES.days.filter(function(z){return z.d===d.d;})[0]||{}; };
     var SR=0,SK=0,FX=0,EX=0; days.forEach(function(d){ SR+=d.sr||0; SK+=d.sk||0; FX+=+(rOf(d).fixed||0); EX+=+(d.ext_c||0); });
     var isK=function(rw){ return REST==='chakoli' && /קיוסק/.test(rw); }, salesOf=function(rw){ return REST==='chakoli'?(isK(rw)?SK:SR):(SR+SK); };
-    var wk=function(v){ return v/days.length*7; }, TC=0, TW=0, body='';
+    var wk=function(v){ return v/days.length*7; }, TC=0, TW=0, body='', LAB=[];
     ROWS.forEach(function(rw){
       var hh=0,cc=0; days.forEach(function(d){ var x=(rOf(d).rows||{})[rw]; if(x){ hh+=+(x[0]||0); cc+=+(x[1]||0); } });
       var wh=0, anyW=false; for(var wd=0;wd<7;wd++){ var v=val(rw,wd); if(v===''||v==null) v=ph(rw,wd); if(v!==''&&v!=null){ wh+=+v; anyW=true; } }
       if(!cc&&!anyW) return;
       var rate=(hh&&cc&&!CNTR[rw])?cc/hh:null, sl=salesOf(rw), wc=(rate&&anyW)?wh*rate:null;
-      TC+=cc; if(wc) TW+=wc;
+      TC+=cc; if(wc) TW+=wc; LAB.push({n:rw,c:cc,rate:rate,wh:(anyW&&!CNTR[rw])?wh:null});
       body+='<tr><td class="nm">'+esc(rw)+(isK(rw)?' <span class="mute">(מול מכירות הקיוסק)</span>':'')+'</td><td>'+(CNTR[rw]?'—':n0(hh))+'</td><td>'+n0(cc)+'</td><td>'+(rate?n0(rate):'—')+'</td><td><b>'+(sl&&cc?p1(cc/sl):'—')+'</b></td>'+
         '<td>'+(anyW?n0(wh)+(CNTR[rw]?' <span class="mute">(מנהלים)</span>':''):'—')+'</td><td>'+(wc?n0(wc):'—')+'</td><td><b>'+(wc&&sl?p1(wc/wk(sl)):'—')+'</b></td></tr>';
     });
     var ST=SR+SK;
-    if(FX){ TC+=FX; body+='<tr><td class="nm">גלובליים וקבועים</td><td>—</td><td>'+n0(FX)+'</td><td>—</td><td><b>'+p1(FX/ST)+'</b></td><td>—</td><td>—</td><td>—</td></tr>'; }
+    if(FX){ TC+=FX; LAB.push({n:'גלובליים וקבועים',c:FX,rate:null,wh:null}); body+='<tr><td class="nm">גלובליים וקבועים</td><td>—</td><td>'+n0(FX)+'</td><td>—</td><td><b>'+p1(FX/ST)+'</b></td><td>—</td><td>—</td><td>—</td></tr>'; }
     var ALL=0; days.forEach(function(d){ ALL+=dayCost(d); }); var OT=ALL-TC;
-    if(OT>=1){ TC+=OT; body+='<tr><td class="nm">עלות שלא משויכת לשורה'+(EX?' <span class="mute">(כולל כוח אדם בחשבונית '+n0(EX)+')</span>':'')+'</td><td>—</td><td>'+n0(OT)+'</td><td>—</td><td><b>'+p1(OT/ST)+'</b></td><td>—</td><td>—</td><td>—</td></tr>'; }
+    if(OT>=1){ TC+=OT; LAB.push({n:'עלות שלא משויכת לשורה',c:OT,rate:null,wh:null}); body+='<tr><td class="nm">עלות שלא משויכת לשורה'+(EX?' <span class="mute">(כולל כוח אדם בחשבונית '+n0(EX)+')</span>':'')+'</td><td>—</td><td>'+n0(OT)+'</td><td>—</td><td><b>'+p1(OT/ST)+'</b></td><td>—</td><td>—</td><td>—</td></tr>'; }
     body+='<tr class="sum"><td class="nm">סה"כ</td><td></td><td>'+n0(TC)+'</td><td></td><td><b>'+p1(TC/ST)+'</b></td><td></td><td>'+(TW?n0(TW):'')+'</td><td></td></tr>';
     h+='<h2 style="margin-top:8px">לייבור לפי מחלקה · '+monLabel(cur)+'</h2>'+
       '<div class="sub">לייבור של מחלקה = העלות שלה חלקי המכירות, ממוצע של '+days.length+' ימים עם מכירות בחודש הזה'+(REST==='chakoli'?' (מחלקות הקיוסק — מול מכירות הקיוסק, השאר — מול מכירות המסעדה)':'')+'. «לייבור לפי הארנק» = שעות הארנק לשבוע × העלות לשעה במחלקה, חלקי מכירות של שבוע ממוצע.</div>'+
       '<table style="table-layout:fixed;width:100%"><thead><tr><th colspan="5" style="text-align:center;background:rgba(109,76,160,.10)">בפועל</th><th colspan="3" style="text-align:center;background:rgba(109,76,160,.18)">לפי הארנק</th></tr>'+
       '<tr><th>מחלקה</th><th>שעות</th><th>עלות</th><th>₪ לשעה</th><th>לייבור</th><th>ארנק לשבוע<br>(שעות)</th><th>עלות הארנק<br>לשבוע</th><th>לייבור<br>לפי הארנק</th></tr></thead><tbody>'+body+'</tbody></table>';
+    /* משחק באחוזים: חלוקת הלייבור בין המחלקות, סה"כ עד 100% (איילת 8.12: «אפשרות לשחק עם האחוזים וכמובן לא לעבור את ה-100% סה"כ») */
+    window.__LAB={rows:LAB, tc:TC, wsales:wk(ST)};
+    var pb=''; LAB.forEach(function(x,i){ var sh=TC?x.c/TC*100:0;
+      pb+='<tr data-li="'+i+'"><td class="nm">'+esc(x.n)+'</td><td>'+sh.toFixed(1)+'%</td><td><input data-ls="'+i+'" value="'+sh.toFixed(1)+'" inputmode="decimal" style="width:70px;text-align:center"> %</td><td data-lm></td><td data-lh></td><td>'+(x.wh!=null?n0(x.wh):'—')+'</td><td data-ld></td></tr>'; });
+    h+='<h2 style="margin-top:8px">משחק באחוזים — איך לחלק את הלייבור בין המחלקות</h2>'+
+      '<div class="sub">כל הלייבור = 100%. משנים את החלק של כל מחלקה ורואים כמה שקלים וכמה שעות בשבוע זה נותן לה (שקלים חלקי העלות לשעה במחלקה). זה רק לבדיקה — לא נשמר ולא משנה את הארנק.</div>'+
+      '<div style="padding:8px 14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span>יעד לייבור כולל: <input id="labT" value="'+(ST?(TC/ST*100).toFixed(1):'')+'" inputmode="decimal" style="width:70px;text-align:center"> % מהמכירות</span><span class="mute">מכירות של שבוע ממוצע: '+n0(wk(ST))+'</span><span id="labW"></span><button class="ghost" id="labReset">חזרה לבפועל</button></div>'+
+      '<table style="table-layout:fixed;width:100%"><thead><tr><th>מחלקה</th><th>החלק בפועל</th><th>החלק לבדיקה</th><th>שקלים לשבוע</th><th>שעות לשבוע</th><th>הארנק היום<br>(שעות לשבוע)</th><th>הפרש מהארנק<br>(שעות)</th></tr></thead><tbody>'+pb+
+      '<tr class="sum"><td class="nm">סה"כ</td><td>100%</td><td id="labSum"></td><td id="labMon"></td><td></td><td></td><td></td></tr></tbody></table><div id="labMsg" style="padding:8px 14px;font-weight:600"></div>';
   }catch(e){ try{ console.error('labor by dept',e); }catch(_){} } })();
   h+='</div>';
   var old=$('budBox'); if(old) old.remove();
   var host=$('budHost'); if(host){ host.innerHTML=h; $('bBudX').style.display='none'; if(window.__budMsg){ $('budMsg').textContent=window.__budMsg; window.__budMsg=''; } }
   else { var cardsEl=document.querySelector('.cards'); cardsEl.insertAdjacentHTML('afterend',h); }
   $('bBudX').onclick=function(){ $('budBox').remove(); };
+  (function(){ var L=window.__LAB; if(!L||!$('labT')) return;
+    var calc=function(){
+      var T=(+$('labT').value||0)/100, W=L.wsales*T, sum=0, mon=0;
+      document.querySelectorAll('#budBox tr[data-li]').forEach(function(tr){ var x=L.rows[+tr.dataset.li], v=+tr.querySelector('input').value||0, m=W*v/100, hh=x.rate?m/x.rate:null;
+        sum+=v; mon+=m; tr.querySelector('[data-lm]').textContent=n0(m); tr.querySelector('[data-lh]').textContent=hh!=null?n0(hh):'—';
+        var d=(hh!=null&&x.wh!=null)?hh-x.wh:null; tr.querySelector('[data-ld]').innerHTML=d==null?'—':'<span class="'+(d<-0.5?'hi':(d>0.5?'lo':''))+'">'+(d>0?'+':'')+n0(d)+'</span>'; });
+      var over=sum>100.15, left=100-sum;
+      $('labSum').innerHTML='<b'+(over?' class="hi"':'')+'>'+sum.toFixed(1)+'%</b>'; $('labMon').textContent=n0(mon); $('labW').textContent='לייבור לשבוע ביעד הזה: '+n0(W)+' ₪';
+      $('labMsg').innerHTML=over?'<span class="hi">עברת את ה-100% — צריך להוריד '+(-left).toFixed(1)+'% ממחלקה אחרת.</span>':(left>0.15?'נשארו '+left.toFixed(1)+'% לחלק.':'מחולק בדיוק 100%.');
+    };
+    document.querySelectorAll('#budBox input[data-ls]').forEach(function(i){ i.oninput=calc; }); $('labT').oninput=calc;
+    $('labReset').onclick=function(){ document.querySelectorAll('#budBox input[data-ls]').forEach(function(i){ var x=L.rows[+i.dataset.ls]; i.value=(L.tc?x.c/L.tc*100:0).toFixed(1); }); $('labT').value=$('labT').defaultValue; calc(); };
+    calc();
+  })();
   $('bBudFill').onclick=function(){
     var acc={}, cnt={}; var today=ymd(new Date());
     ((ROLES&&ROLES.days)||[]).forEach(function(d){ if(d.d>=today||!d.rows) return; var wd=new Date(d.d+'T12:00:00').getDay(); cnt[wd]=(cnt[wd]||0)+1; for(var k in d.rows){ acc[k+'|'+wd]=(acc[k+'|'+wd]||0)+(+d.rows[k][CNTR[k]?3:0]||0); } });
-    document.querySelectorAll('#budBox input').forEach(function(i){ var k=i.dataset.r+'|'+i.dataset.w; if(acc[k]&&cnt[i.dataset.w]) i.value=Math.round(acc[k]/cnt[i.dataset.w]); });
+    document.querySelectorAll('#budBox input[data-r]').forEach(function(i){ var k=i.dataset.r+'|'+i.dataset.w; if(acc[k]&&cnt[i.dataset.w]) i.value=Math.round(acc[k]/cnt[i.dataset.w]); });
     $('budMsg').textContent='מולא לפי הממוצע של '+monLabel(cur)+'. לבדוק ולשמור.';
   };
   $('bBudSave').onclick=function(){
-    var rows=[]; document.querySelectorAll('#budBox input').forEach(function(i){ var v=i.value.trim(); if(v!==''&&isNaN(+v)) return; rows.push([i.dataset.r,+i.dataset.w,v===''?'':String(+v)]); });
+    var rows=[]; document.querySelectorAll('#budBox input[data-r]').forEach(function(i){ var v=i.value.trim(); if(v!==''&&isNaN(+v)) return; rows.push([i.dataset.r,+i.dataset.w,v===''?'':String(+v)]); });
     $('budMsg').textContent='שומרת…';
     erpc('dl_budget_set',{p_rest:REST,p_rows:rows}).then(function(){ $('budMsg').textContent='נשמר'; window.__budMsg='נשמר'; start(); },function(e){ $('budMsg').textContent='לא נשמר: '+e.message; });
   };
