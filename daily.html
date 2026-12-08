@@ -515,7 +515,7 @@ function render0(R){
   askBox();
   if(TAB==='def') defTab();
   $('app').classList.toggle('wide', TAB==='hrs'||TAB==='cst');
-  if(TAB==='bud') budgetEditor();
+  if(TAB==='bud') budgetEditor(R);
   document.querySelectorAll('.bed').forEach(function(el){ el.onclick=function(){ budCell(this); }; });
   if(window.__keepY!=null){ var ky=window.__keepY; window.__keepY=null; window.scrollTo(0,ky); }
   try{ var at=document.querySelector('.tabs button:not(.ghost)'); if(at&&window.innerWidth<700){ var tb=at.closest('.tabs'); tb.scrollLeft=at.offsetLeft-(tb.clientWidth-at.clientWidth)/2; } }catch(_){}
@@ -695,7 +695,7 @@ function budCell(el){
   if($('bpClr')) $('bpClr').onclick=function(){ $('bpMsg').textContent='שומרת…'; erpc('dl_budget_day_set',{p_rest:REST,p_row:rw,p_day:day,p_hours:null}).then(done,fail); };
 }
 /* עריכת ארנק שעות (איילת קובעת; נשמר בענן) */
-function budgetEditor(){
+function budgetEditor(R){
   var BUD=(ROLES&&ROLES.budget)||{};
   var val=function(rw,wd){ var b=BUD[rw]; if(!b) return ''; var x=b.filter(function(z){return z[0]===wd;})[0]; return x?x[1]:''; };
   /* מה שבתוקף בלי מילוי: ממוצע הסידור בשיפט לאותו תפקיד ויום (מוצג באפור) */
@@ -705,7 +705,35 @@ function budgetEditor(){
     '<div class="sub">כאן קובעים את הארנק הקבוע, והוא חל על כל השבועות. תיקון ליום אחד מסוים — בלחיצה על המספר בטבלת השבוע. מספר שכתבת גובר על הסידור בשיפט לאותו תפקיד ויום. משבצת ריקה = לפי הסידור בשיפט (המספר האפור = הממוצע שלו החודש). «מלא לפי בפועל» ממלא את הממוצע של החודש שנבחר — רק הצעה, אפשר לשנות לפני השמירה. <b>מנהלי משמרת — כותבים כמה מנהלים ביום, לא שעות.</b></div>'+
     '<table><thead><tr><th>תפקיד</th>'+WD.map(function(w){return '<th>'+w+'</th>';}).join('')+'</tr></thead><tbody>';
   ROWS.forEach(function(rw){ h+='<tr><td>'+(CNTR[rw]?rwLbl(rw):esc(rw))+'</td>'; for(var wd=0;wd<7;wd++) h+='<td><input data-r="'+esc(rw)+'" data-w="'+wd+'" value="'+val(rw,wd)+'" placeholder="'+ph(rw,wd)+'" inputmode="decimal" style="width:64px;text-align:center"></td>'; h+='</tr>'; });
-  h+='</tbody></table><div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap"><button id="bBudSave">שמירה</button><button class="ghost" id="bBudFill">מלא לפי בפועל</button><button class="ghost" id="bBudX">סגירה</button><span class="err" id="budMsg"></span></div></div>';
+  h+='</tbody></table><div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap"><button id="bBudSave">שמירה</button><button class="ghost" id="bBudFill">מלא לפי בפועל</button><button class="ghost" id="bBudX">סגירה</button><span class="err" id="budMsg"></span></div>';
+  /* לייבור לפי מחלקה: העלות של כל מחלקה חלקי המכירות, וכמה הארנק שווה באחוזים (איילת 8.12: «לחשב את הלייבור לפי אחוז… כל מחלקה בנפרד… ממוצע הלייבור בכל מחלקה») */
+  (function(){ try{
+    var today=ymd(new Date()), days=((R&&R.days)||[]).filter(function(d){ return d.d<today && (d.sr||d.sk); });
+    if(!days.length||!ROLES||!ROLES.days) return;
+    var rOf=function(d){ return ROLES.days.filter(function(z){return z.d===d.d;})[0]||{}; };
+    var SR=0,SK=0,FX=0,EX=0; days.forEach(function(d){ SR+=d.sr||0; SK+=d.sk||0; FX+=+(rOf(d).fixed||0); EX+=+(d.ext_c||0); });
+    var isK=function(rw){ return REST==='chakoli' && /קיוסק/.test(rw); }, salesOf=function(rw){ return REST==='chakoli'?(isK(rw)?SK:SR):(SR+SK); };
+    var wk=function(v){ return v/days.length*7; }, TC=0, TW=0, body='';
+    ROWS.forEach(function(rw){
+      var hh=0,cc=0; days.forEach(function(d){ var x=(rOf(d).rows||{})[rw]; if(x){ hh+=+(x[0]||0); cc+=+(x[1]||0); } });
+      var wh=0, anyW=false; for(var wd=0;wd<7;wd++){ var v=val(rw,wd); if(v===''||v==null) v=ph(rw,wd); if(v!==''&&v!=null){ wh+=+v; anyW=true; } }
+      if(!cc&&!anyW) return;
+      var rate=(hh&&cc&&!CNTR[rw])?cc/hh:null, sl=salesOf(rw), wc=(rate&&anyW)?wh*rate:null;
+      TC+=cc; if(wc) TW+=wc;
+      body+='<tr><td class="nm">'+esc(rw)+(isK(rw)?' <span class="mute">(מול מכירות הקיוסק)</span>':'')+'</td><td>'+(CNTR[rw]?'—':n0(hh))+'</td><td>'+n0(cc)+'</td><td>'+(rate?n0(rate):'—')+'</td><td><b>'+(sl&&cc?p1(cc/sl):'—')+'</b></td>'+
+        '<td>'+(anyW?n0(wh)+(CNTR[rw]?' <span class="mute">(מנהלים)</span>':''):'—')+'</td><td>'+(wc?n0(wc):'—')+'</td><td><b>'+(wc&&sl?p1(wc/wk(sl)):'—')+'</b></td></tr>';
+    });
+    var ST=SR+SK;
+    if(FX){ TC+=FX; body+='<tr><td class="nm">גלובליים וקבועים</td><td>—</td><td>'+n0(FX)+'</td><td>—</td><td><b>'+p1(FX/ST)+'</b></td><td>—</td><td>—</td><td>—</td></tr>'; }
+    var ALL=0; days.forEach(function(d){ ALL+=dayCost(d); }); var OT=ALL-TC;
+    if(OT>=1){ TC+=OT; body+='<tr><td class="nm">עלות שלא משויכת לשורה'+(EX?' <span class="mute">(כולל כוח אדם בחשבונית '+n0(EX)+')</span>':'')+'</td><td>—</td><td>'+n0(OT)+'</td><td>—</td><td><b>'+p1(OT/ST)+'</b></td><td>—</td><td>—</td><td>—</td></tr>'; }
+    body+='<tr class="sum"><td class="nm">סה"כ</td><td></td><td>'+n0(TC)+'</td><td></td><td><b>'+p1(TC/ST)+'</b></td><td></td><td>'+(TW?n0(TW):'')+'</td><td></td></tr>';
+    h+='<h2 style="margin-top:8px">לייבור לפי מחלקה · '+monLabel(cur)+'</h2>'+
+      '<div class="sub">לייבור של מחלקה = העלות שלה חלקי המכירות, ממוצע של '+days.length+' ימים עם מכירות בחודש הזה'+(REST==='chakoli'?' (מחלקות הקיוסק — מול מכירות הקיוסק, השאר — מול מכירות המסעדה)':'')+'. «לייבור לפי הארנק» = שעות הארנק לשבוע × העלות לשעה במחלקה, חלקי מכירות של שבוע ממוצע.</div>'+
+      '<table style="table-layout:fixed;width:100%"><thead><tr><th colspan="5" style="text-align:center;background:rgba(109,76,160,.10)">בפועל</th><th colspan="3" style="text-align:center;background:rgba(109,76,160,.18)">לפי הארנק</th></tr>'+
+      '<tr><th>מחלקה</th><th>שעות</th><th>עלות</th><th>₪ לשעה</th><th>לייבור</th><th>ארנק לשבוע<br>(שעות)</th><th>עלות הארנק<br>לשבוע</th><th>לייבור<br>לפי הארנק</th></tr></thead><tbody>'+body+'</tbody></table>';
+  }catch(e){ try{ console.error('labor by dept',e); }catch(_){} } })();
+  h+='</div>';
   var old=$('budBox'); if(old) old.remove();
   var host=$('budHost'); if(host){ host.innerHTML=h; $('bBudX').style.display='none'; if(window.__budMsg){ $('budMsg').textContent=window.__budMsg; window.__budMsg=''; } }
   else { var cardsEl=document.querySelector('.cards'); cardsEl.insertAdjacentHTML('afterend',h); }
