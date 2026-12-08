@@ -332,6 +332,9 @@ function render0(R){
   var hs=(HIST||[]).filter(function(h){ return h.m<cur; }).slice(-3), avg=null, avgR=null, avgK=null;
   if(hs.length){ var a=0,b=0,ar=0,br=0,ak=0,bk=0; hs.forEach(function(h){ a+=h.cost; b+=h.sales; ar+=h.cost_r; br+=h.sr; ak+=h.cost_k; bk+=h.sk; }); avg=a/b; avgR=ar/br; avgK=ak/bk; }
   var pct=sales?S1.c/sales:null;
+  /* חודש שכבר יש לו בקרת שכר — העלות והאחוז המדויקים משם, לא ההערכה של הדף (איילת 8.12: «קח את הנתונים העדכניים משם כולל הלייבור המדויק») */
+  var HX=(HIST||[]).filter(function(h){ return h.m===cur && h.sales; })[0]||null, estC=S1.c, estP=pct;
+  if(HX){ pct=HX.cost/HX.sales; }
   /* אותו הרכב ימי שבוע בחודש הקודם */
   var refW=null, refWR=null, refWK=null;
   if(PREVD&&PREVD.key.indexOf(REST+'|')===0){ var W={}; PREVD.days.forEach(function(d){ if(!(d.sr||d.sk)) return; var w=new Date(d.d+'T12:00:00').getDay(), x=W[w]=W[w]||{n:0,c:0,s:0,cr:0,ck:0,sr:0,sk:0};
@@ -355,8 +358,8 @@ function render0(R){
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ ('+(lastS?'עד '+dmy(lastS):'עד אתמול')+')</div><div class="v">'+n0(sales)+'</div><div class="s">'+(uOn()?'':'מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk))+'</div></div>'+
     (lys?'<div class="card"><div class="k">מול שנה שעברה (אותם ימי שבוע)</div><div class="v">'+chg(sales,lys)+'</div><div class="s">שנה שעברה '+n0(lys)+' · מסעדה '+chg(S1.sr,LYS.sr)+' · קיוסק '+chg(S1.sk,LYS.sk)+'</div></div>':'')+
-    '<div class="card"><div class="k">עלות שכר (הערכה, בלי טיפים)</div><div class="v">'+n0(S1.c)+'</div><div class="s">'+n0(S1.h)+' שעות</div></div>'+
-    '<div class="card"><div class="k">שכר מהמכירות</div><div class="v '+cls(pct,refW!=null?refW:avg)+'">'+p1(pct)+'</div><div class="s">'+(refW!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refW)+'</b> · ':'')+'ממוצע חודשי (3 חודשים): '+p1(avg)+'</div></div>'+
+    (HX?'<div class="card"><div class="k">עלות שכר — מבקרת השכר (מדויק)</div><div class="v">'+n0(HX.cost)+'</div><div class="s">ההערכה של הדף: '+n0(estC)+' ('+p1(estP)+') · '+n0(S1.h)+' שעות</div></div>':'<div class="card"><div class="k">עלות שכר (הערכה, בלי טיפים)</div><div class="v">'+n0(S1.c)+'</div><div class="s">'+n0(S1.h)+' שעות</div></div>')+
+    '<div class="card"><div class="k">שכר מהמכירות'+(HX?' — מבקרת השכר (מדויק)':'')+'</div><div class="v '+cls(pct,refW!=null?refW:avg)+'">'+p1(pct)+'</div><div class="s">'+(refW!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refW)+'</b> · ':'')+'ממוצע חודשי (3 חודשים): '+p1(avg)+'</div></div>'+
     ((R&&R.mp&&MPC)?'<div class="card"><div class="k">מתוך העלות: כוח אדם בחשבונית</div><div class="v">'+n0(MPC)+'</div><div class="s">לפי שעות ההחתמה · '+(R.mp.rate_r||R.mp.rate)+' ₪ לשעה במסעדה, '+(R.mp.rate_k||R.mp.rate)+' בקיוסק · המחיר מבקרת השכר של '+monLabel(R.mp.m)+'</div></div>':'')+
     ((REST!=='chakoli'||uOn())?'':'<div class="card"><div class="k">מסעדה / קיוסק</div><div class="v" style="font-size:20px"><span class="'+cls(S1.sr?S1.cr/S1.sr:null,refWR!=null?refWR:avgR)+'">'+p1(S1.sr?S1.cr/S1.sr:null)+'</span> · <span class="'+cls(S1.sk?S1.ck/S1.sk:null,refWK!=null?refWK:avgK)+'">'+p1(S1.sk?S1.ck/S1.sk:null)+'</span></div><div class="s">'+(refWR!=null?'באותם ימי שבוע ב'+monLabel(PREVD.m)+': <b>'+p1(refWR)+' · '+p1(refWK)+'</b> · ':'')+'ממוצע חודשי: '+p1(avgR)+' · '+p1(avgK)+'</div></div>')+
     '</div>'+
