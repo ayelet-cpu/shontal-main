@@ -358,15 +358,19 @@ var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, recBa
 function isIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
 function standalone(){ return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true; }
 function stopRec(){ if(rec){ try{ rec.stop(); }catch(_){} } }
-if(SR&&!isIOS()){
+var IOS_SR_OFF=false; try{ IOS_SR_OFF=localStorage.getItem('tasks-ios-sr')==='0'; }catch(_){}
+function micOff(){ $('bMic').classList.add('hid'); $('micHint').textContent='להקלטה: לחצי על המיקרופון 🎤 שבמקלדת ודברי — ואז «שמירה».'; }
+if(SR&&!(isIOS()&&IOS_SR_OFF)){
   $('bMic').classList.remove('hid'); $('micHint').textContent='🎤 לחצי ודברי. אפשר גם להקליד. Enter שומר.';
   $('bMic').onclick=function(){
     if(rec){ stopRec(); return; }
-    rec=new SR(); rec.lang='he-IL'; rec.interimResults=true; rec.continuous=true; recBase=$('tx').value?$('tx').value+' ':'';
+    rec=new SR(); rec.lang='he-IL'; rec.interimResults=true; rec.continuous=!isIOS(); recBase=$('tx').value?$('tx').value+' ':'';
     rec.onresult=function(ev){ var s=''; for(var i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; $('tx').value=recBase+s; };
     rec.onend=function(){ rec=null; $('bMic').classList.remove('rec'); };
-    rec.onerror=function(ev){ if(ev.error==='not-allowed') toast('צריך לאשר לדפדפן להשתמש במיקרופון'); };
-    try{ rec.start(); $('bMic').classList.add('rec'); }catch(_){ rec=null; }
+    rec.onerror=function(ev){
+      if(isIOS()&&ev.error!=='no-speech'&&ev.error!=='aborted'){ try{ localStorage.setItem('tasks-ios-sr','0'); }catch(_){} micOff(); $('tx').focus(); toast('באייפון הזה — המיקרופון שבמקלדת'); }
+      else if(ev.error==='not-allowed') toast('צריך לאשר לדפדפן להשתמש במיקרופון'); };
+    try{ rec.start(); $('bMic').classList.add('rec'); }catch(_){ rec=null; if(isIOS()){ micOff(); $('tx').focus(); } }
   };
 } else $('micHint').textContent='להקלטה: לחצי על המיקרופון 🎤 שבמקלדת ודברי — ואז «שמירה».';
 
@@ -441,8 +445,16 @@ var started=false;
 function start(){
   $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid');
   var m=/[?&]a=(\d+)/.exec(location.search); if(m){ forced=m[1]; try{ history.replaceState(null,'','tasks.html'); }catch(_){} }
-  if(/[?&]mic=1/.test(location.search)){ try{ history.replaceState(null,'','tasks.html'); }catch(_){}   /* קיצור «🎤 הקלטת משימה» מהאייקון */
-    setTimeout(function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')&&!b.classList.contains('rec')) b.click(); else $('tx').focus(); },500); }
+  /* קיצור «🎤 הקלטת משימה»: האייקון הנפרד (rec.html) או ‎?mic=1 — נפתח ישר על המיקרופון */
+  if(/rec\.html$/.test(location.pathname)||/[?&]mic=1/.test(location.search)){
+    if(/[?&]mic=1/.test(location.search)){ try{ history.replaceState(null,'',location.pathname); }catch(_){} }
+    var micGo=function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); };
+    if(isIOS()){ /* באייפון מיקרופון נפתח רק אחרי נגיעה — כפתור אחד על כל המסך */
+      var ov=document.createElement('button'); ov.id='recOv'; ov.textContent='🎤 הקישי ודברי';
+      ov.style.cssText='position:fixed;inset:0;z-index:30;border-radius:0;font-size:34px;font-weight:700;background:#4f3fd6;color:#fff;width:100%;height:100%';
+      ov.onclick=function(){ ov.remove(); micGo(); }; if(!document.getElementById('recOv')) document.body.appendChild(ov);
+    } else setTimeout(micGo,500);
+  }
   load().catch(function(e){ if(S) toast('לא נטען: '+e.message); });
   pushBanner();
   if(started) return; started=true;
