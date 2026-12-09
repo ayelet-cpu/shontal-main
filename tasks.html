@@ -58,6 +58,11 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
 .banner{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .banner b{display:block;margin-bottom:6px}
 .banner ol{margin:6px 0 10px;padding-inline-start:20px}
+/* חלון ההקלטה המהירה (rec.html): רק מיקרופון ← אישור מה נרשם ← נסגר לבד */
+body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #pushBan{display:none!important}
+body.quick #vApp{padding-top:10px}
+body.quick #out{font-size:21px;font-weight:700;line-height:1.45;white-space:pre-line}
+body.quick #tx{min-height:64px}
 #toast{position:fixed;inset-inline:14px;bottom:calc(18px + env(safe-area-inset-bottom));background:#1c1a2e;color:#fff;padding:12px 16px;border-radius:12px;text-align:center;z-index:40;box-shadow:0 6px 24px #0006}
 /* כניסה */
 #vLogin .card{margin-top:40px}
@@ -134,7 +139,7 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
     <div class="row" style="margin-top:12px"><button id="cfgTest">▶ השמעה</button></div>
     <div class="hint">ההגדרות נשמרות במכשיר הזה (בטלפון ובמחשב בנפרד), וחלות על הצלצול של המסך האדום. גם כפתורי העוצמה של המכשיר משפיעים. את הצליל של התראה כשהטלפון נעול קובע האייפון עצמו.</div>
   </div>
-  <p class="hint" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
 </div>
 
 <div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
@@ -334,6 +339,9 @@ function saveRaw(text){
   });
 }
 var busy=false;
+var QUICK=/rec\.html$/.test(location.pathname), quickT=null, closeT=null;
+function quickMic(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); }
+if(QUICK){ document.body.classList.add('quick'); document.addEventListener('pointerdown',function(){ clearTimeout(closeT); },true); }
 function send(text){
   text=String(text||'').trim(); if(!text||busy) return;
   busy=true; $('bSend').disabled=true; $('bSend').textContent='רושמת…';
@@ -342,10 +350,11 @@ function send(text){
   call('/functions/v1/task-in','POST',body).then(function(r){
     if(!r||!r.ok||r.none) return saveRaw(pending?(pending.said+' — '+text):text);
     $('tx').value='';
-    if(r.ask){ pending={said:said,asked:r.ask}; showOut('q',(r.reply?r.reply+'\n\n':'')+r.ask,timeChips(send)); $('tx').placeholder='התשובה שלך…'; }
+    if(r.ask){ pending={said:said,asked:r.ask}; showOut('q',(r.reply?r.reply+'\n\n':'')+r.ask,timeChips(send)); $('tx').placeholder='התשובה שלך…'; if(QUICK) setTimeout(quickMic,700); }
     else { pending=null; $('tx').placeholder='מה צריך לעשות ולמתי?'; var ids=r.ids||[];
       showOut('ok',r.reply||'נרשם',/נרשם/.test(r.reply||'')&&ids.length?[{l:'↩ ביטול',f:function(){ hideOut();
-        Promise.all(ids.map(function(id){ return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}); })).then(function(){ toast('בוטל'); load(); }); }}]:[]); }
+        Promise.all(ids.map(function(id){ return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}); })).then(function(){ toast('בוטל'); load(); }); }}]:[]);
+      if(QUICK){ $('cap').classList.add('hid'); window.scrollTo(0,0); clearTimeout(closeT); closeT=setTimeout(function(){ try{ window.close(); }catch(_){} },6000); } }
     return load();
   }).catch(function(){ return saveRaw(pending?(pending.said+' — '+text):text).catch(function(e){ showOut('q','לא נשמר — אין חיבור לרשת. המשפט נשאר בתיבה, נסי שוב.'); }); })
   .then(function(){ busy=false; $('bSend').disabled=false; $('bSend').textContent='שמירה'; });
@@ -365,13 +374,15 @@ if(SR&&!(isIOS()&&IOS_SR_OFF)){
   $('bMic').onclick=function(){
     if(rec){ stopRec(); return; }
     rec=new SR(); rec.lang='he-IL'; rec.interimResults=true; rec.continuous=!isIOS(); recBase=$('tx').value?$('tx').value+' ':'';
-    rec.onresult=function(ev){ var s=''; for(var i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; $('tx').value=recBase+s; };
+    rec.onresult=function(ev){ var s=''; for(var i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; $('tx').value=recBase+s;
+      /* הקלטה מהירה: שתיקה של שתי שניות = סיימתי, נשמר לבד */
+      if(QUICK){ clearTimeout(quickT); quickT=setTimeout(function(){ if($('tx').value.trim()) $('bSend').click(); },2000); } };
     rec.onend=function(){ rec=null; $('bMic').classList.remove('rec'); $('micHint').style.cssText=''; $('micHint').textContent='🎤 לחצי ודברי. אפשר גם להקליד. Enter שומר.'; $('tx').placeholder='מה צריך לעשות ולמתי?'; };
     rec.onerror=function(ev){
       if(isIOS()&&ev.error!=='no-speech'&&ev.error!=='aborted'){ try{ localStorage.setItem('tasks-ios-sr','0'); }catch(_){} micOff(); $('tx').focus(); toast('באייפון הזה — המיקרופון שבמקלדת'); }
       else { var M={'not-allowed':'צריך לאשר לדפדפן להשתמש במיקרופון (המנעול ליד הכתובת ← מיקרופון ← אפשר)','service-not-allowed':'הדפדפן חוסם את זיהוי הדיבור','audio-capture':'לא נמצא מיקרופון במחשב','network':'זיהוי הדיבור לא זמין כרגע (אין חיבור לשירות)','language-not-supported':'הדפדפן הזה לא מזהה עברית — נסי בכרום'};
         if(ev.error!=='no-speech'&&ev.error!=='aborted'){ window.__micErr=ev.error; toast('🎤 '+(M[ev.error]||('לא הצליח: '+ev.error))); } } };
-    try{ rec.start(); $('bMic').classList.add('rec'); $('micHint').style.cssText='color:#d92d4a;font-weight:700;font-size:17px'; $('micHint').textContent='🔴 מקשיבה — דברי עכשיו. בסיום לחצי «שמירה».'; $('tx').placeholder='🔴 מקשיבה… דברי עכשיו'; }catch(_){ rec=null; if(isIOS()){ micOff(); $('tx').focus(); } }
+    try{ rec.start(); $('bMic').classList.add('rec'); $('micHint').style.cssText='color:#d92d4a;font-weight:700;font-size:17px'; $('micHint').textContent=QUICK?'🔴 מקשיבה — דברי עכשיו. כשתשתקי — זה נשמר לבד.':'🔴 מקשיבה — דברי עכשיו. בסיום לחצי «שמירה».'; $('tx').placeholder='🔴 מקשיבה… דברי עכשיו'; }catch(_){ rec=null; if(isIOS()){ micOff(); $('tx').focus(); } }
   };
 } else $('micHint').textContent='להקלטה: לחצי על המיקרופון 🎤 שבמקלדת ודברי — ואז «שמירה».';
 
@@ -398,6 +409,7 @@ function startSound(){ if(beepT) return; unlock(); beep(); beepT=setInterval(fun
   titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800); }
 function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle; }
 function checkAlarm(){
+  if(QUICK){ $('alarm').classList.add('hid'); return; }   /* חלון ההקלטה לא מצלצל — זה התפקיד של «משימות» */
   if(!loaded||$('vApp').classList.contains('hid')) return;
   var R=ringing();
   if(!R.length){ curAl=null; $('alarm').classList.add('hid'); stopSound(); return; }
@@ -449,6 +461,7 @@ function start(){
   /* קיצור «🎤 הקלטת משימה»: האייקון הנפרד (rec.html) או ‎?mic=1 — נפתח ישר על המיקרופון */
   if(/rec\.html$/.test(location.pathname)||/[?&]mic=1/.test(location.search)){
     if(/[?&]mic=1/.test(location.search)){ try{ history.replaceState(null,'',location.pathname); }catch(_){} }
+    if(QUICK&&!isIOS()){ try{ var w=430,h=330; window.resizeTo(w,h); window.moveTo(screen.availWidth-w-16,screen.availHeight-h-16); }catch(_){} }
     var micGo=function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); };
     var micOv=function(txt){ if(document.getElementById('recOv')) return; var ov=document.createElement('button'); ov.id='recOv'; ov.textContent=txt;
       ov.style.cssText='position:fixed;inset:0;z-index:30;border-radius:0;font-size:34px;font-weight:700;background:#4f3fd6;color:#fff;width:100%;height:100%';
