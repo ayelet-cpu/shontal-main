@@ -369,7 +369,8 @@ if(SR&&!(isIOS()&&IOS_SR_OFF)){
     rec.onend=function(){ rec=null; $('bMic').classList.remove('rec'); };
     rec.onerror=function(ev){
       if(isIOS()&&ev.error!=='no-speech'&&ev.error!=='aborted'){ try{ localStorage.setItem('tasks-ios-sr','0'); }catch(_){} micOff(); $('tx').focus(); toast('באייפון הזה — המיקרופון שבמקלדת'); }
-      else if(ev.error==='not-allowed') toast('צריך לאשר לדפדפן להשתמש במיקרופון'); };
+      else { var M={'not-allowed':'צריך לאשר לדפדפן להשתמש במיקרופון (המנעול ליד הכתובת ← מיקרופון ← אפשר)','service-not-allowed':'הדפדפן חוסם את זיהוי הדיבור','audio-capture':'לא נמצא מיקרופון במחשב','network':'זיהוי הדיבור לא זמין כרגע (אין חיבור לשירות)','language-not-supported':'הדפדפן הזה לא מזהה עברית — נסי בכרום'};
+        if(ev.error!=='no-speech'&&ev.error!=='aborted'){ window.__micErr=ev.error; toast('🎤 '+(M[ev.error]||('לא הצליח: '+ev.error))); } } };
     try{ rec.start(); $('bMic').classList.add('rec'); }catch(_){ rec=null; if(isIOS()){ micOff(); $('tx').focus(); } }
   };
 } else $('micHint').textContent='להקלטה: לחצי על המיקרופון 🎤 שבמקלדת ודברי — ואז «שמירה».';
@@ -449,11 +450,13 @@ function start(){
   if(/rec\.html$/.test(location.pathname)||/[?&]mic=1/.test(location.search)){
     if(/[?&]mic=1/.test(location.search)){ try{ history.replaceState(null,'',location.pathname); }catch(_){} }
     var micGo=function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); };
-    if(isIOS()){ /* באייפון מיקרופון נפתח רק אחרי נגיעה — כפתור אחד על כל המסך */
-      var ov=document.createElement('button'); ov.id='recOv'; ov.textContent='🎤 הקישי ודברי';
+    var micOv=function(txt){ if(document.getElementById('recOv')) return; var ov=document.createElement('button'); ov.id='recOv'; ov.textContent=txt;
       ov.style.cssText='position:fixed;inset:0;z-index:30;border-radius:0;font-size:34px;font-weight:700;background:#4f3fd6;color:#fff;width:100%;height:100%';
-      ov.onclick=function(){ ov.remove(); micGo(); }; if(!document.getElementById('recOv')) document.body.appendChild(ov);
-    } else setTimeout(micGo,500);
+      ov.onclick=function(){ ov.remove(); micGo(); }; document.body.appendChild(ov); };
+    if(isIOS()) micOv('🎤 הקישי ודברי');   /* באייפון מיקרופון נפתח רק אחרי נגיעה — כפתור אחד על כל המסך */
+    else setTimeout(function(){ micGo();
+      /* לא התחיל לבד (הדפדפן דורש לחיצה / אין אישור) — כפתור אחד גדול במקום לחפש את המיקרופון */
+      setTimeout(function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')&&!b.classList.contains('rec')&&!window.__micErr) micOv('🎤 לחצי ודברי'); },1500); },500);
   }
   load().catch(function(e){ if(S) toast('לא נטען: '+e.message); });
   pushBanner();
