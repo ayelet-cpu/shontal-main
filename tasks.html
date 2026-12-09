@@ -436,6 +436,8 @@ var started=false;
 function start(){
   $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid');
   var m=/[?&]a=(\d+)/.exec(location.search); if(m){ forced=m[1]; try{ history.replaceState(null,'','tasks.html'); }catch(_){} }
+  if(/[?&]mic=1/.test(location.search)){ try{ history.replaceState(null,'','tasks.html'); }catch(_){}   /* קיצור «🎤 הקלטת משימה» מהאייקון */
+    setTimeout(function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')&&!b.classList.contains('rec')) b.click(); else $('tx').focus(); },500); }
   load().catch(function(e){ if(S) toast('לא נטען: '+e.message); });
   pushBanner();
   if(started) return; started=true;
