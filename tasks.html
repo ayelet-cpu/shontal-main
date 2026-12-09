@@ -59,7 +59,7 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
 .banner b{display:block;margin-bottom:6px}
 .banner ol{margin:6px 0 10px;padding-inline-start:20px}
 /* חלון ההקלטה המהירה (rec.html): רק מיקרופון ← אישור מה נרשם ← נסגר לבד */
-body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #sndBan,body.quick #pushBan{display:none!important}
+body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #qk,body.quick #sndBan,body.quick #pushBan{display:none!important}
 body.quick #vApp{padding-top:10px}
 body.quick #out{font-size:21px;font-weight:700;line-height:1.45;white-space:pre-line}
 body.quick #tx{min-height:64px}
@@ -140,7 +140,20 @@ body.quick #tx{min-height:64px}
     <div class="row" style="margin-top:12px"><button id="cfgTest">▶ השמעה</button></div>
     <div class="hint">ההגדרות נשמרות במכשיר הזה (בטלפון ובמחשב בנפרד), וחלות על הצלצול של המסך האדום. גם כפתורי העוצמה של המכשיר משפיעים. את הצליל של התראה כשהטלפון נעול קובע האייפון עצמו.</div>
   </div>
-  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+  <div id="qk" class="card hid" style="margin-top:18px">
+    <b>🎤 הקלטה בלחיצה אחת באייפון</b>
+    <div class="hint">מגדירים פעם אחת «קיצור» באייפון. אחר כך: לחיצה אחת ← מדברים ← קופצת הודעה מה נרשם ולמתי. בלי לפתוח את האפליקציה.</div>
+    <div class="row" style="margin-top:12px"><button id="qkCopy">📋 שלב 1: העתקת הכתובת האישית שלי</button></div>
+    <ol style="margin:12px 0 0;padding-inline-start:22px;line-height:1.7;font-size:15px">
+      <li>פתחי את האפליקציה <b>«קיצורים»</b> של האייפון ולחצי <b>+</b> למעלה.</li>
+      <li>בשורת החיפוש למטה כתבי <b>הכתב</b> ובחרי <b>«הכתבת מלל»</b>. לחצי על המילה שמסמנת שפה ובחרי <b>עברית</b>.</li>
+      <li>חפשי <b>כתובת</b> ובחרי <b>«קבלת התוכן של כתובת URL»</b>. לחצי על השדה של הכתובת ← <b>הדבקה</b>. ואז, מיד אחרי הכתובת שהודבקה, בחרי מהשורה שמעל המקלדת את <b>«מלל מוכתב»</b>.</li>
+      <li>חפשי <b>התראה</b> ובחרי <b>«הצגת התראה»</b>. מחקי את הטקסט שבה ובחרי במקומו <b>«התוכן של כתובת ה-URL»</b>.</li>
+      <li>לחצי על השם למעלה ← <b>שינוי שם</b> ← «משימה». ואז שוב על השם ← <b>«הוספה למסך הבית»</b>.</li>
+    </ol>
+    <div class="hint">הכתובת היא מפתח אישי — לא לשלוח אותה לאף אחד. מי שמחזיק בה יכול להוסיף לך משימות. <a href="#" id="qkNew" style="color:inherit">החלפת המפתח</a> (הקיצור הישן יפסיק לעבוד).</div>
+  </div>
+  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
 </div>
 
 <div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
@@ -256,6 +269,14 @@ $('bCfg').onclick=function(e){ e.preventDefault(); var c=$('cfg'); c.classList.t
 $('cfgVol').onchange=function(){ cfgVol(Number(this.value)); };
 $('cfgDn').onclick=function(){ cfgVol(CFG.vol-10); }; $('cfgUp').onclick=function(){ cfgVol(CFG.vol+10); };
 $('cfgTest').onclick=function(){ unlock(); setTimeout(beep,60); };
+function qkCopy(fresh){ return rpc('task_quick_key',{p_new:!!fresh}).then(function(k){ if(!k) throw new Error('אין מפתח');
+    var u=SB+'/functions/v1/task-in?k='+k+'&t=';
+    var done=function(){ toast(fresh?'המפתח הוחלף והכתובת החדשה הועתקה':'הכתובת הועתקה — עכשיו שלב 2'); };
+    if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(u).then(done,function(){ prompt('העתיקי את הכתובת:',u); });
+    prompt('העתיקי את הכתובת:',u); }).catch(function(e){ toast('לא הצליח: '+e.message); }); }
+$('bQk').onclick=function(e){ e.preventDefault(); var c=$('qk'); c.classList.toggle('hid'); if(!c.classList.contains('hid')) c.scrollIntoView({behavior:'smooth',block:'start'}); };
+$('qkCopy').onclick=function(){ qkCopy(false); };
+$('qkNew').onclick=function(e){ e.preventDefault(); if(confirm('להחליף את המפתח? הקיצור הקיים באייפון יפסיק לעבוד עד שתדביקי בו את הכתובת החדשה.')) qkCopy(true); };
 $('bOut').onclick=function(e){ e.preventDefault(); clearS(); showLogin(); };
 
 /* ---------- זמן ---------- */
