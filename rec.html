@@ -59,7 +59,7 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
 .banner b{display:block;margin-bottom:6px}
 .banner ol{margin:6px 0 10px;padding-inline-start:20px}
 /* חלון ההקלטה המהירה (rec.html): רק מיקרופון ← אישור מה נרשם ← נסגר לבד */
-body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #qk,body.quick #sndBan,body.quick #pushBan{display:none!important}
+body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #qk,body.quick #sm,body.quick #sndBan,body.quick #pushBan{display:none!important}
 body.quick #vApp{padding-top:10px}
 body.quick #out{font-size:21px;font-weight:700;line-height:1.45;white-space:pre-line}
 body.quick #tx{min-height:64px}
@@ -153,7 +153,13 @@ body.quick #tx{min-height:64px}
     </ol>
     <div class="hint">הכתובת היא מפתח אישי — לא לשלוח אותה לאף אחד. מי שמחזיק בה יכול להוסיף לך משימות. <a href="#" id="qkNew" style="color:inherit">החלפת המפתח</a> (הקיצור הישן יפסיק לעבוד).</div>
   </div>
-  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+  <div id="sm" class="card hid" style="margin-top:18px">
+    <b>📩 חיבור הודעות SMS לענן — מחדש</b>
+    <div class="hint">רק אם הפעולה האוטומטית באייפון נמחקה. הכפתור יוצר כתובת חדשה ומעתיק אותה; הכתובת הקודמת מפסיקה לעבוד.</div>
+    <div class="row" style="margin-top:12px"><button id="smCopy">📋 העתקת כתובת חדשה ל-SMS</button></div>
+    <div class="hint">הכתובת היא מפתח אישי — לא לשלוח אותה לאף אחד.</div>
+  </div>
+  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="#" id="bSm" style="color:inherit">📩 SMS</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
 </div>
 
 <div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
@@ -277,6 +283,12 @@ function qkCopy(fresh){ return rpc('task_quick_key',{p_new:!!fresh}).then(functi
 $('bQk').onclick=function(e){ e.preventDefault(); var c=$('qk'); c.classList.toggle('hid'); if(!c.classList.contains('hid')) c.scrollIntoView({behavior:'smooth',block:'start'}); };
 $('qkCopy').onclick=function(){ qkCopy(false); };
 $('qkNew').onclick=function(e){ e.preventDefault(); if(confirm('להחליף את המפתח? הקיצור הקיים באייפון יפסיק לעבוד עד שתדביקי בו את הכתובת החדשה.')) qkCopy(true); };
+$('bSm').onclick=function(e){ e.preventDefault(); var c=$('sm'); c.classList.toggle('hid'); if(!c.classList.contains('hid')) c.scrollIntoView({behavior:'smooth',block:'start'}); };
+$('smCopy').onclick=function(){ if(!confirm('ליצור כתובת חדשה ל-SMS? הכתובת הקודמת תפסיק לעבוד.')) return;
+  rpc('sms_key_new',{}).then(function(k){ if(!k) throw new Error('אין מפתח'); var u=SB+'/functions/v1/sms-in?k='+k;
+    var done=function(){ toast('הכתובת ל-SMS הועתקה'); };
+    if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(u).then(done,function(){ prompt('העתיקי את הכתובת:',u); });
+    prompt('העתיקי את הכתובת:',u); }).catch(function(e){ toast('לא הצליח: '+e.message); }); };
 $('bOut').onclick=function(e){ e.preventDefault(); clearS(); showLogin(); };
 
 /* ---------- זמן ---------- */
