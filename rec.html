@@ -59,7 +59,7 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
 .banner b{display:block;margin-bottom:6px}
 .banner ol{margin:6px 0 10px;padding-inline-start:20px}
 /* חלון ההקלטה המהירה (rec.html): רק מיקרופון ← אישור מה נרשם ← נסגר לבד */
-body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #pushBan{display:none!important}
+body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #sndBan,body.quick #pushBan{display:none!important}
 body.quick #vApp{padding-top:10px}
 body.quick #out{font-size:21px;font-weight:700;line-height:1.45;white-space:pre-line}
 body.quick #tx{min-height:64px}
@@ -113,6 +113,7 @@ body.quick #tx{min-height:64px}
 <div id="vApp" class="hid">
   <h1>✅ משימות <small id="clock"></small></h1>
 
+  <div id="sndBan" class="banner hid" style="cursor:pointer">🔇 הצלצול עוד לא פעיל בחלון הזה — לחצי כאן פעם אחת</div>
   <div id="pushBan" class="banner hid"></div>
 
   <div id="cap" class="card">
@@ -396,18 +397,27 @@ document.addEventListener('pointerdown',unlock,true); document.addEventListener(
 var CFG={snd:'beep',vol:60};
 try{ var c0=JSON.parse(localStorage.getItem('tasks-cfg')||'null'); if(c0){ if(SNDS_OK(c0.snd)) CFG.snd=c0.snd; if(c0.vol>=5&&c0.vol<=100) CFG.vol=c0.vol; } }catch(_){}
 function SNDS_OK(k){ return ['beep','bell','siren','soft'].indexOf(k)>=0; }
-function tone(type,f0,f1,at,dur,peak){ var t=actx.currentTime+at, osc=actx.createOscillator(), g=actx.createGain(); osc.type=type;
+var bus=null, nextB=0;   /* bus = ערוץ הצלצול של המסך האדום (מנתקים אותו כדי להשתיק מה שכבר תוזמן) */
+function tone(type,f0,f1,at,dur,peak,T0,out){ var t=(T0==null?actx.currentTime:T0)+at, osc=actx.createOscillator(), g=actx.createGain(); osc.type=type;
   osc.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) osc.frequency.linearRampToValueAtTime(f1,t+dur);
   g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(.001,peak),t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-  osc.connect(g); g.connect(actx.destination); osc.start(t); osc.stop(t+dur+.03); }
-function beep(){ if(!audioOk()) return; var v=CFG.vol/100;
-  if(CFG.snd==='bell'){ tone('sine',1318,0,0,1.1,v); tone('sine',2637,0,0,.6,v*.35); tone('sine',1047,0,.45,.8,v*.8); }
-  else if(CFG.snd==='siren'){ tone('sawtooth',600,1300,0,.55,v*.8); tone('sawtooth',1300,600,.55,.55,v*.8); }
-  else if(CFG.snd==='soft'){ tone('sine',660,0,0,.35,v); tone('sine',880,0,.4,.5,v); }
-  else { tone('square',880,0,0,.18,v*.8); tone('square',1175,0,.22,.18,v*.8); tone('square',880,0,.44,.18,v*.8); } }
-function startSound(){ if(beepT) return; unlock(); beep(); beepT=setInterval(function(){ beep(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',audioOk()); },1300);
-  titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800); }
-function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle; }
+  osc.connect(g); g.connect(out||actx.destination); osc.start(t); osc.stop(t+dur+.03); }
+function beep(T0,out){ if(!audioOk()) return; var v=CFG.vol/100;
+  if(CFG.snd==='bell'){ tone('sine',1318,0,0,1.1,v,T0,out); tone('sine',2637,0,0,.6,v*.35,T0,out); tone('sine',1047,0,.45,.8,v*.8,T0,out); }
+  else if(CFG.snd==='siren'){ tone('sawtooth',600,1300,0,.55,v*.8,T0,out); tone('sawtooth',1300,600,.55,.55,v*.8,T0,out); }
+  else if(CFG.snd==='soft'){ tone('sine',660,0,0,.35,v,T0,out); tone('sine',880,0,.4,.5,v,T0,out); }
+  else { tone('square',880,0,0,.18,v*.8,T0,out); tone('square',1175,0,.22,.18,v*.8,T0,out); tone('square',880,0,.44,.18,v*.8,T0,out); } }
+/* הצלצול מתוזמן 90 שניות קדימה על השעון של השמע — כך הוא ממשיך גם כשהחלון ממוזער (הדפדפן מאט שם טיימרים לפעם בדקה) */
+function pump(){ unlock(); if(!audioOk()) return; if(!bus){ bus=actx.createGain(); bus.connect(actx.destination); nextB=0; }
+  var now=actx.currentTime; if(nextB<now) nextB=now+.05; while(nextB<now+90){ beep(nextB,bus); nextB+=1.3; } }
+function startSound(){ if(beepT) return; pump(); beepT=setInterval(function(){ pump(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',audioOk()); },1300);
+  titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800);
+  try{ if(navigator.setAppBadge) navigator.setAppBadge(1); }catch(_){} }
+function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle;
+  if(bus){ try{ bus.disconnect(); }catch(_){} bus=null; } try{ if(navigator.clearAppBadge) navigator.clearAppBadge(); }catch(_){} }
+function sndBan(){ if(QUICK) return; unlock(); $('sndBan').classList.toggle('hid',audioOk()); }
+$('sndBan').onclick=function(){ unlock(); setTimeout(function(){ beep(); sndBan(); },80); };
+document.addEventListener('pointerdown',function(){ setTimeout(sndBan,150); },true);
 function checkAlarm(){
   if(QUICK){ $('alarm').classList.add('hid'); return; }   /* חלון ההקלטה לא מצלצל — זה התפקיד של «משימות» */
   if(!loaded||$('vApp').classList.contains('hid')) return;
@@ -421,7 +431,7 @@ function checkAlarm(){
   $('alarm').classList.remove('hid'); $('alSound').classList.toggle('hid',audioOk()); startSound();
 }
 $('alDone').onclick=function(){ if(curAl){ if(String(forced)===String(curAl.id)) forced=null; doDone(curAl.id); } };
-$('alSound').onclick=function(){ unlock(); beep(); this.classList.add('hid'); };
+$('alSound').onclick=function(){ unlock(); pump(); this.classList.add('hid'); };
 
 /* ---------- התראות (tasks-sw.js) ---------- */
 var pushOk=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
@@ -472,7 +482,7 @@ function start(){
       setTimeout(function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')&&!b.classList.contains('rec')&&!window.__micErr) micOv('🎤 לחצי ודברי'); },1500); },500);
   }
   load().catch(function(e){ if(S) toast('לא נטען: '+e.message); });
-  pushBanner();
+  pushBanner(); setTimeout(sndBan,400);
   if(started) return; started=true;
   setInterval(function(){ if(loaded){ render(); checkAlarm(); } },15000);
   setInterval(function(){ if(!document.hidden&&S) load().catch(function(){}); },20000);
