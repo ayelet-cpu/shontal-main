@@ -121,7 +121,20 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
   <div id="out" class="card hid"></div>
 
   <div id="lists"></div>
-  <p class="hint" style="text-align:center;margin-top:26px"><a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+  <div id="cfg" class="card hid" style="margin-top:18px">
+    <b>⚙ הגדרות הצלצול</b>
+    <div class="hint">הצליל:</div>
+    <div class="chips" id="cfgSnd"></div>
+    <div class="hint" style="margin-top:14px">עוצמה: <b id="cfgVolN"></b></div>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:nowrap">
+      <button id="cfgDn" class="ghost sm" style="flex:none;width:auto" aria-label="הנמכה">🔉 −</button>
+      <input id="cfgVol" type="range" min="5" max="100" step="5" style="flex:1;min-width:0;width:auto" aria-label="עוצמה">
+      <button id="cfgUp" class="ghost sm" style="flex:none;width:auto" aria-label="הגברה">🔊 +</button>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="cfgTest">▶ השמעה</button></div>
+    <div class="hint">ההגדרות נשמרות במכשיר הזה (בטלפון ובמחשב בנפרד), וחלות על הצלצול של המסך האדום. גם כפתורי העוצמה של המכשיר משפיעים. את הצליל של התראה כשהטלפון נעול קובע האייפון עצמו.</div>
+  </div>
+  <p class="hint" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
 </div>
 
 <div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
@@ -227,6 +240,16 @@ $('bMfa').onclick=function(){
   .catch(function(){ msg('הקוד לא נכון או שעבר הזמן שלו. נסי שוב.',true); })
   .then(function(){ b.disabled=false; });
 };
+function cfgSave(){ try{ localStorage.setItem('tasks-cfg',JSON.stringify(CFG)); }catch(_){} cfgDraw(); }
+function cfgDraw(){ var box=$('cfgSnd'); box.innerHTML='';
+  [['beep','צפצוף חד'],['bell','פעמון'],['siren','סירנה'],['soft','עדין']].forEach(function(x){ var b=document.createElement('button'); b.className=CFG.snd===x[0]?'sm':'ghost sm'; b.textContent=(CFG.snd===x[0]?'✓ ':'')+x[1];
+    b.onclick=function(){ CFG.snd=x[0]; cfgSave(); unlock(); setTimeout(beep,60); }; box.appendChild(b); });
+  $('cfgVol').value=CFG.vol; $('cfgVolN').textContent=CFG.vol+'%'; }
+function cfgVol(v){ CFG.vol=Math.max(5,Math.min(100,v)); cfgSave(); unlock(); setTimeout(beep,60); }
+$('bCfg').onclick=function(e){ e.preventDefault(); var c=$('cfg'); c.classList.toggle('hid'); if(!c.classList.contains('hid')){ cfgDraw(); c.scrollIntoView({behavior:'smooth',block:'center'}); } };
+$('cfgVol').onchange=function(){ cfgVol(Number(this.value)); };
+$('cfgDn').onclick=function(){ cfgVol(CFG.vol-10); }; $('cfgUp').onclick=function(){ cfgVol(CFG.vol+10); };
+$('cfgTest').onclick=function(){ unlock(); setTimeout(beep,60); };
 $('bOut').onclick=function(e){ e.preventDefault(); clearS(); showLogin(); };
 
 /* ---------- זמן ---------- */
@@ -349,10 +372,18 @@ function ringing(){ var now=Date.now(); return TK.filter(function(t){ var m=effM
 function audioOk(){ return actx&&actx.state==='running'; }
 function unlock(){ try{ if(!actx){ var A=window.AudioContext||window.webkitAudioContext; if(A) actx=new A(); } if(actx&&actx.state!=='running') actx.resume(); }catch(_){} }
 document.addEventListener('pointerdown',unlock,true); document.addEventListener('keydown',unlock,true);
-function beep(){ if(!audioOk()) return; var t=actx.currentTime;
-  [0,.22,.44].forEach(function(o){ var osc=actx.createOscillator(), g=actx.createGain(); osc.type='square'; osc.frequency.value=o===.22?1175:880;
-    g.gain.setValueAtTime(.0001,t+o); g.gain.exponentialRampToValueAtTime(.5,t+o+.02); g.gain.exponentialRampToValueAtTime(.0001,t+o+.18);
-    osc.connect(g); g.connect(actx.destination); osc.start(t+o); osc.stop(t+o+.2); }); }
+var CFG={snd:'beep',vol:60};
+try{ var c0=JSON.parse(localStorage.getItem('tasks-cfg')||'null'); if(c0){ if(SNDS_OK(c0.snd)) CFG.snd=c0.snd; if(c0.vol>=5&&c0.vol<=100) CFG.vol=c0.vol; } }catch(_){}
+function SNDS_OK(k){ return ['beep','bell','siren','soft'].indexOf(k)>=0; }
+function tone(type,f0,f1,at,dur,peak){ var t=actx.currentTime+at, osc=actx.createOscillator(), g=actx.createGain(); osc.type=type;
+  osc.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) osc.frequency.linearRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(.001,peak),t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  osc.connect(g); g.connect(actx.destination); osc.start(t); osc.stop(t+dur+.03); }
+function beep(){ if(!audioOk()) return; var v=CFG.vol/100;
+  if(CFG.snd==='bell'){ tone('sine',1318,0,0,1.1,v); tone('sine',2637,0,0,.6,v*.35); tone('sine',1047,0,.45,.8,v*.8); }
+  else if(CFG.snd==='siren'){ tone('sawtooth',600,1300,0,.55,v*.8); tone('sawtooth',1300,600,.55,.55,v*.8); }
+  else if(CFG.snd==='soft'){ tone('sine',660,0,0,.35,v); tone('sine',880,0,.4,.5,v); }
+  else { tone('square',880,0,0,.18,v*.8); tone('square',1175,0,.22,.18,v*.8); tone('square',880,0,.44,.18,v*.8); } }
 function startSound(){ if(beepT) return; unlock(); beep(); beepT=setInterval(function(){ beep(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',audioOk()); },1300);
   titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800); }
 function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle; }
