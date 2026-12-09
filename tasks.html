@@ -366,12 +366,12 @@ if(SR&&!(isIOS()&&IOS_SR_OFF)){
     if(rec){ stopRec(); return; }
     rec=new SR(); rec.lang='he-IL'; rec.interimResults=true; rec.continuous=!isIOS(); recBase=$('tx').value?$('tx').value+' ':'';
     rec.onresult=function(ev){ var s=''; for(var i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; $('tx').value=recBase+s; };
-    rec.onend=function(){ rec=null; $('bMic').classList.remove('rec'); };
+    rec.onend=function(){ rec=null; $('bMic').classList.remove('rec'); $('micHint').style.cssText=''; $('micHint').textContent='🎤 לחצי ודברי. אפשר גם להקליד. Enter שומר.'; $('tx').placeholder='מה צריך לעשות ולמתי?'; };
     rec.onerror=function(ev){
       if(isIOS()&&ev.error!=='no-speech'&&ev.error!=='aborted'){ try{ localStorage.setItem('tasks-ios-sr','0'); }catch(_){} micOff(); $('tx').focus(); toast('באייפון הזה — המיקרופון שבמקלדת'); }
       else { var M={'not-allowed':'צריך לאשר לדפדפן להשתמש במיקרופון (המנעול ליד הכתובת ← מיקרופון ← אפשר)','service-not-allowed':'הדפדפן חוסם את זיהוי הדיבור','audio-capture':'לא נמצא מיקרופון במחשב','network':'זיהוי הדיבור לא זמין כרגע (אין חיבור לשירות)','language-not-supported':'הדפדפן הזה לא מזהה עברית — נסי בכרום'};
         if(ev.error!=='no-speech'&&ev.error!=='aborted'){ window.__micErr=ev.error; toast('🎤 '+(M[ev.error]||('לא הצליח: '+ev.error))); } } };
-    try{ rec.start(); $('bMic').classList.add('rec'); }catch(_){ rec=null; if(isIOS()){ micOff(); $('tx').focus(); } }
+    try{ rec.start(); $('bMic').classList.add('rec'); $('micHint').style.cssText='color:#d92d4a;font-weight:700;font-size:17px'; $('micHint').textContent='🔴 מקשיבה — דברי עכשיו. בסיום לחצי «שמירה».'; $('tx').placeholder='🔴 מקשיבה… דברי עכשיו'; }catch(_){ rec=null; if(isIOS()){ micOff(); $('tx').focus(); } }
   };
 } else $('micHint').textContent='להקלטה: לחצי על המיקרופון 🎤 שבמקלדת ודברי — ואז «שמירה».';
 
