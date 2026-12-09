@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>משימות</title>
+<link rel="manifest" href="tasks.webmanifest">
+<link rel="icon" href="tasks-192.png">
+<link rel="apple-touch-icon" href="tasks-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="משימות">
+<meta name="theme-color" content="#17152b">
+<!--
+  אפליקציית המשימות של איילת (9.12.2026): «רק להקליט את עצמי או לרשום מה אני צריכה ולמתי», «התראה אדומה ומהבהבת על כל המסך,
+  כמו שעון מעורר, עם נודניק». נפרדת מדף הבית ומהוואטסאפ (בחירה שלה). אותן משימות כמו בדף הבית (mc_tasks), בלי האוטומטיות (מייל / תזרים).
+  מתפרסם כ-tasks.html ב-shontal-main (+ tasks-sw.js, tasks.webmanifest, tasks-192/512.png).
+  ענן: cloud/sql/migrations/20261209_tasks_app.sql, cloud/functions/task-in (מבין את המשפט), cloud/functions/mc-push (התראות שחוזרות).
+-->
+<style>
+:root{--bg:#f4f3f8;--card:#fff;--ink:#1c1a2e;--mut:#6a6780;--line:#dddbe8;--pri:#4b3fd6;--pri-ink:#fff;--ok:#12805c;--bad:#c62828;--warn-bg:#fff1f0;--warn-line:#f3b6b1}
+@media (prefers-color-scheme:dark){:root{--bg:#131222;--card:#1e1c33;--ink:#f1f0f8;--mut:#a5a2bd;--line:#34314f;--pri:#8f86ff;--pri-ink:#14122a;--ok:#4fd1a1;--bad:#ff7b72;--warn-bg:#3a1a1c;--warn-line:#7c2d2d}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.45}
+body{padding:calc(12px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));max-width:680px;margin:0 auto}
+.hid{display:none!important}
+h1{font-size:22px;margin:4px 0 12px;display:flex;align-items:center;gap:8px}
+h1 small{font-size:13px;font-weight:400;color:var(--mut);margin-inline-start:auto}
+h2{font-size:15px;margin:22px 0 8px;color:var(--mut);font-weight:600}
+h2.red{color:var(--bad)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;background:var(--pri);color:var(--pri-ink);font-weight:600;min-height:48px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+button.sm{min-height:40px;padding:8px 12px;font-size:15px}
+button:disabled{opacity:.55}
+input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+/* רישום */
+#cap textarea{min-height:92px;resize:vertical;font-size:19px}
+#cap .row{display:flex;gap:8px;margin-top:10px}
+#cap .row #bSend{flex:1;font-size:18px}
+#bMic{background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:22px;min-width:60px}
+#bMic.rec{background:var(--bad);color:#fff;border-color:var(--bad);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.hint{font-size:14px;color:var(--mut);margin-top:8px}
+#out{margin-top:12px;white-space:pre-line}
+#out.ok{border-color:var(--ok)}
+#out.q{border-color:var(--pri)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* רשימה */
+.t{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.t.late{border-color:var(--warn-line);background:var(--warn-bg)}
+.t .b{flex:1;min-width:0}
+.t .ti{font-weight:600;overflow-wrap:anywhere}
+.t .wh{font-size:14px;color:var(--mut)}
+.t.late .wh{color:var(--bad);font-weight:600}
+.t button{min-height:44px;min-width:48px;padding:6px 10px;font-size:19px}
+.t .dn{background:var(--ok);color:#fff}
+.empty{color:var(--mut);text-align:center;padding:18px 8px}
+.banner{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.banner b{display:block;margin-bottom:6px}
+.banner ol{margin:6px 0 10px;padding-inline-start:20px}
+#toast{position:fixed;inset-inline:14px;bottom:calc(18px + env(safe-area-inset-bottom));background:#1c1a2e;color:#fff;padding:12px 16px;border-radius:12px;text-align:center;z-index:40;box-shadow:0 6px 24px #0006}
+/* כניסה */
+#vLogin .card{margin-top:40px}
+#vLogin label{display:block;margin-bottom:10px}
+#vLogin label span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+#vLogin button{width:100%;margin-top:6px}
+#msg{margin-top:10px;font-size:15px;color:var(--mut)}#msg.err{color:var(--bad)}
+/* שעון מעורר */
+#alarm{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));color:#fff;text-align:center;background:#c40000;animation:flash .9s steps(1) infinite;overflow:auto}
+@keyframes flash{0%{background:#d00000}50%{background:#5c0000}}
+@media (prefers-reduced-motion:reduce){#alarm{animation-duration:2.4s}}
+#alarm .bell{font-size:64px;animation:ring .5s infinite alternate}
+@keyframes ring{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+#alTitle{font-size:clamp(28px,7vw,54px);font-weight:800;line-height:1.2;overflow-wrap:anywhere;max-width:900px}
+#alSub{font-size:19px;opacity:.95}
+#alMore{font-size:16px;opacity:.9}
+#alarm button{font-size:22px;min-height:64px;border-radius:16px;background:#fff;color:#8a0000;width:100%;max-width:520px}
+#alarm #alDone{background:#0d7a4f;color:#fff;font-size:26px;min-height:78px;border:3px solid #fff}
+#alarm .sn{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px}
+#alarm .sn button{font-size:19px;min-height:58px}
+#alarm .lbl{font-size:16px;opacity:.95;margin-top:6px}
+#alSound{background:transparent!important;color:#fff!important;border:2px dashed #fff;font-size:17px!important;min-height:48px!important}
+</style>
+</head>
+<body>
+
+<div id="vLogin" class="hid">
+  <div class="card">
+    <h1>✅ משימות</h1>
+    <div id="stEmail">
+      <label><span>מייל</span><input id="em" type="email" dir="ltr" autocomplete="email" placeholder="bills.ayelet@gmail.com"></label>
+      <button id="bSendCode">שלחי לי קוד כניסה</button>
+    </div>
+    <div id="stCode" class="hid">
+      <label><span>הקוד מהמייל</span><input id="cd" inputmode="numeric" dir="ltr" autocomplete="one-time-code"></label>
+      <button id="bVerify">כניסה</button>
+      <button class="ghost" id="bBack">חזרה</button>
+    </div>
+    <div id="stMfa" class="hid">
+      <label><span>הקוד מאפליקציית האימות (6 ספרות)</span><input id="mf" inputmode="numeric" dir="ltr" autocomplete="one-time-code" maxlength="6"></label>
+      <button id="bMfa">אישור</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<div id="vApp" class="hid">
+  <h1>✅ משימות <small id="clock"></small></h1>
+
+  <div id="pushBan" class="banner hid"></div>
+
+  <div id="cap" class="card">
+    <textarea id="tx" placeholder="מה צריך לעשות ולמתי?&#10;למשל: להתקשר לרואה חשבון מחר ב-10" enterkeyhint="send"></textarea>
+    <div class="row">
+      <button id="bMic" class="hid" aria-label="הקלטה">🎤</button>
+      <button id="bSend">שמירה</button>
+    </div>
+    <div class="hint" id="micHint"></div>
+  </div>
+  <div id="out" class="card hid"></div>
+
+  <div id="lists"></div>
+  <p class="hint" style="text-align:center;margin-top:26px"><a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+</div>
+
+<div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
+  <div class="bell">⏰</div>
+  <div id="alTitle"></div>
+  <div id="alSub"></div>
+  <div id="alMore"></div>
+  <button id="alSound" class="hid">🔊 הקישי להפעלת הצלצול</button>
+  <button id="alDone">✓ בוצע</button>
+  <div class="lbl">נודניק — להזכיר לי שוב:</div>
+  <div class="sn" id="alSn"></div>
+</div>
+<div id="toast" class="hid"></div>
+
+<script>
+(function(){
+'use strict';
+var SB='https://mjhywoiwdvuxymuyhhdc.supabase.co';
+var KEY='sb_publishable_c7Y5hKxAqpzIFhhbuhNS2g_u55YKB90';
+var SK='mc-session';            /* אותו חיבור כמו דף הבית (אותו דפדפן = בלי כניסה נוספת) */
+var VAPID_PUB='BMgRzTMXJTFU5j0vGVQpb8WmST_KvnGFjeudyfD4OT_ZoHDo4WBZuJcWihqYr5o2BpULGWEzkF0x11Lw7B3OCDc';
+var AUTO=['מייל','תזרים'];     /* משימות שנוצרות לבד — לא כאן */
+var RING_H=24;                  /* מסך אדום רק למה שהגיע זמנו ב-24 השעות האחרונות; ישן יותר — ברשימה «באיחור» */
+var $=function(i){return document.getElementById(i);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+var toastT=null;
+function toast(t){ var e=$('toast'); e.textContent=t; e.classList.remove('hid'); clearTimeout(toastT); toastT=setTimeout(function(){ e.classList.add('hid'); },3500); }
+
+/* ---------- חיבור ---------- */
+var S=null;
+function loadS(){ try{ S=JSON.parse(localStorage.getItem(SK)||'null'); }catch(_){ S=null; } }
+function saveS(o){ S=o; try{ localStorage.setItem(SK,JSON.stringify(o)); }catch(_){} }
+function clearS(){ S=null; try{ localStorage.removeItem(SK); }catch(_){} }
+loadS();
+function auth(path,body){
+  return fetch(SB+'/auth/v1/'+path,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){ return r.text().then(function(t){ var j={}; try{ j=JSON.parse(t||'{}'); }catch(_){}
+      if(!r.ok){ var e=new Error(j.msg||j.error_description||j.message||('שגיאה '+r.status)); e.status=r.status; throw e; } return j; }); });
+}
+function keep(j){ saveS({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:(j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600)),email:(j.user&&j.user.email)||(S&&S.email)||''}); }
+var _ref=null;
+function fresh(){
+  var mine=S; loadS(); if(!S) S=mine;
+  if(!S) return Promise.reject(new Error('אין חיבור'));
+  if((S.expires_at||0)-Date.now()/1000>120) return Promise.resolve(S);
+  if(!_ref) _ref=auth('token?grant_type=refresh_token',{refresh_token:S.refresh_token})
+    .then(function(j){ keep(j); _ref=null; return S; },function(e){ _ref=null; if(e.status===400||e.status===401){ clearS(); showLogin(); } throw e; });
+  return _ref;
+}
+function hdr(extra){ var h={'apikey':KEY,'Authorization':'Bearer '+(S&&S.access_token||''),'Content-Type':'application/json'}; for(var k in extra||{}) h[k]=extra[k]; return h; }
+function call(url,method,body,extra){
+  return fresh().then(function(){ return fetch(SB+url,{method:method,headers:hdr(extra),body:body==null?undefined:JSON.stringify(body)}); })
+    .then(function(r){ if(r.status===401){ clearS(); showLogin(); throw new Error('נותקת'); }
+      return r.text().then(function(t){ if(!r.ok) throw new Error(t||('שגיאה '+r.status)); return t?JSON.parse(t):null; }); });
+}
+function api(method,q,body,extra){ return call('/rest/v1/'+q,method,body,extra); }
+function rpc(fn,args){ return call('/rest/v1/rpc/'+fn,'POST',args||{}); }
+function jwtOf(){ try{ var p=(S&&S.access_token||'').split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); return JSON.parse(decodeURIComponent(escape(atob(p)))); }catch(_){ return {}; } }
+
+function msg(t,err){ var m=$('msg'); m.textContent=t||''; m.className=err?'err':''; }
+function showLogin(){ $('vApp').classList.add('hid'); $('alarm').classList.add('hid'); stopSound(); $('vLogin').classList.remove('hid');
+  $('stEmail').classList.remove('hid'); $('stCode').classList.add('hid'); $('stMfa').classList.add('hid');
+  try{ $('em').value=localStorage.getItem('mc-email')||''; }catch(_){} }
+$('bSendCode').onclick=function(){
+  var em=($('em').value||'').trim().toLowerCase(), b=this;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ msg('נא להקליד מייל תקין',true); return; }
+  b.disabled=true; msg('שולחת קוד…');
+  auth('otp',{email:em,create_user:false}).then(function(){
+    try{ localStorage.setItem('mc-email',em); }catch(_){}
+    $('stEmail').classList.add('hid'); $('stCode').classList.remove('hid'); msg('שלחתי קוד ל-'+em+'. הוא מגיע תוך דקה.'); $('cd').focus();
+  }).catch(function(e){ msg(e.status===429?'נשלחו יותר מדי קודים. נסי שוב בעוד כמה דקות.':'לא הצלחתי לשלוח קוד: '+e.message,true); })
+  .then(function(){ b.disabled=false; });
+};
+$('bVerify').onclick=function(){
+  var em=($('em').value||'').trim().toLowerCase(), cd=($('cd').value||'').replace(/\s/g,''), b=this;
+  if(!cd){ msg('נא להקליד את הקוד',true); return; }
+  b.disabled=true; msg('בודקת…');
+  auth('verify',{type:'email',email:em,token:cd}).then(function(j){ keep(j); msg(''); enter(); })
+  .catch(function(){ msg('הקוד לא נכון או שפג תוקפו. אפשר לבקש קוד חדש.',true); })
+  .then(function(){ b.disabled=false; });
+};
+$('bBack').onclick=function(){ $('stCode').classList.add('hid'); $('stEmail').classList.remove('hid'); msg(''); };
+$('cd').addEventListener('keydown',function(e){ if(e.key==='Enter') $('bVerify').click(); });
+$('em').addEventListener('keydown',function(e){ if(e.key==='Enter') $('bSendCode').click(); });
+/* אימות דו-שלבי — רק למי שהפעילה אותו (כמו בדף הבית) */
+var mfaFid=null;
+function enter(){
+  if(jwtOf().aal==='aal2'){ start(); return; }
+  call('/auth/v1/user','GET').then(function(u){
+    var v=(u.factors||[]).filter(function(f){ return f.factor_type==='totp'&&f.status==='verified'; });
+    if(!v.length){ start(); return; }
+    mfaFid=v[0].id; $('vApp').classList.add('hid'); $('vLogin').classList.remove('hid');
+    $('stEmail').classList.add('hid'); $('stCode').classList.add('hid'); $('stMfa').classList.remove('hid');
+    msg('פתחי את אפליקציית האימות בטלפון והקלידי את הקוד.'); $('mf').focus();
+  },function(){ if(S) start(); });
+}
+$('bMfa').onclick=function(){
+  var cd=($('mf').value||'').replace(/\s/g,''), b=this;
+  if(!/^\d{6}$/.test(cd)){ msg('נא להקליד את 6 הספרות',true); return; }
+  b.disabled=true;
+  call('/auth/v1/factors/'+mfaFid+'/challenge','POST',{}).then(function(c){ return call('/auth/v1/factors/'+mfaFid+'/verify','POST',{challenge_id:c.id,code:cd}); })
+  .then(function(j){ keep(j); msg(''); start(); })
+  .catch(function(){ msg('הקוד לא נכון או שעבר הזמן שלו. נסי שוב.',true); })
+  .then(function(){ b.disabled=false; });
+};
+$('bOut').onclick=function(e){ e.preventDefault(); clearS(); showLogin(); };
+
+/* ---------- זמן ---------- */
+var DAYS=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+function p2(n){ return (n<10?'0':'')+n; }
+function dayStart(d){ var x=new Date(d); x.setHours(0,0,0,0); return x; }
+function fmtWhen(iso){
+  if(!iso) return ''; var d=new Date(iso), diff=Math.round((dayStart(d)-dayStart(new Date()))/864e5);
+  var day=diff===0?'היום':diff===1?'מחר':diff===-1?'אתמול':('יום '+DAYS[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1));
+  return day+' ב-'+p2(d.getHours())+':'+p2(d.getMinutes());
+}
+function eff(t){ return t.snooze_until||t.remind_at||null; }
+function effMs(t){ var e=eff(t); return e?new Date(e).getTime():null; }
+
+/* ---------- המשימות ---------- */
+var TK=[], loaded=false;
+function load(){
+  return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic&done=eq.false&deleted=eq.false&topic=not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')&order=remind_at.asc.nullslast,id.desc&limit=300')
+    .then(function(r){ TK=r||[]; loaded=true; render(); checkAlarm(); });
+}
+function row(t,late){
+  var e=eff(t), wh=e?fmtWhen(e):(t.due?('עד '+t.due.split('-').reverse().slice(0,2).join('.')):'בלי זמן');
+  return '<div class="t'+(late?' late':'')+'" data-id="'+t.id+'"><div class="b"><div class="ti">'+(t.urgent?'❗ ':'')+esc(t.title)+(t.repeat?' 🔁':'')+'</div>'+
+    '<div class="wh">'+esc(wh)+(t.rest?' · '+esc(t.rest):'')+'</div></div>'+
+    '<button class="ghost" data-sn="'+t.id+'" aria-label="נודניק / שינוי זמן">⏰</button><button class="dn" data-dn="'+t.id+'" aria-label="בוצע">✓</button></div>';
+}
+function render(){
+  var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[]};
+  TK.forEach(function(t){ var m=effMs(t);
+    if(m==null){ if(t.due){ var dm=new Date(t.due+'T09:00').getTime(); (dm<t0?G.late:dm<t1?G.today:G.later).push(t); } else G.none.push(t); return; }
+    (m<=now?G.late:m<t1?G.today:G.later).push(t); });
+  var by=function(a,b){ return (effMs(a)||0)-(effMs(b)||0); }; G.late.sort(by); G.today.sort(by); G.later.sort(by);
+  var h='';
+  if(G.late.length) h+='<h2 class="red">🔴 הגיע הזמן ('+G.late.length+')</h2>'+G.late.map(function(t){ return row(t,true); }).join('');
+  h+='<h2>היום</h2>'+(G.today.length?G.today.map(function(t){ return row(t); }).join(''):'<div class="empty">אין עוד משימות להיום</div>');
+  if(G.later.length) h+='<h2>בהמשך ('+G.later.length+')</h2>'+G.later.map(function(t){ return row(t); }).join('');
+  if(G.none.length) h+='<h2>בלי זמן ('+G.none.length+') — לחצי ⏰ כדי לקבוע</h2>'+G.none.map(function(t){ return row(t); }).join('');
+  $('lists').innerHTML=h;
+  var d=new Date(); $('clock').textContent='יום '+DAYS[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+' · '+p2(d.getHours())+':'+p2(d.getMinutes());
+}
+function find(id){ for(var i=0;i<TK.length;i++) if(String(TK[i].id)===String(id)) return TK[i]; return null; }
+function doDone(id){ var t=find(id); TK=TK.filter(function(x){ return String(x.id)!==String(id); }); render(); checkAlarm();
+  return rpc('task_done',{p_id:Number(id)}).then(function(r){ toast(r||'בוצע'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
+function doSnooze(id,when){ var t=find(id); if(t){ if(t.remind_at) t.snooze_until=when.toISOString(); else t.remind_at=when.toISOString(); } render(); checkAlarm();
+  return rpc('task_snooze',{p_id:Number(id),p_until:when.toISOString()}).then(function(r){ toast(r||'נדחה'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
+/* אפשרויות נודניק — היא בוחרת כל פעם */
+function snoozeOpts(){
+  var n=new Date(), o=[{l:'10 דקות',d:new Date(n.getTime()+10*6e4)},{l:'שעה',d:new Date(n.getTime()+60*6e4)}];
+  var ev=new Date(n); ev.setHours(19,0,0,0); if(ev-n>90*6e4) o.push({l:'הערב ב-19:00',d:ev});
+  var tm=new Date(n); tm.setDate(tm.getDate()+1); tm.setHours(9,0,0,0); o.push({l:'מחר ב-9:00',d:tm});
+  return o;
+}
+$('lists').addEventListener('click',function(e){
+  var d=e.target.closest('[data-dn]'); if(d){ doDone(d.getAttribute('data-dn')); return; }
+  var s=e.target.closest('[data-sn]'); if(!s) return;
+  var id=s.getAttribute('data-sn'), t=find(id); if(!t) return;
+  showOut('q','⏰ מתי להזכיר: «'+t.title+'»?',snoozeOpts().map(function(o){ return {l:o.l,f:function(){ hideOut(); doSnooze(id,o.d); }}; })
+    .concat([{l:'זמן אחר…',f:function(){ hideOut(); $('tx').value='תדחי את «'+t.title+'» ל'; $('tx').focus(); }}]));
+  $('out').scrollIntoView({block:'center',behavior:'smooth'});
+});
+
+/* ---------- רישום ---------- */
+var pending=null;   /* {said, asked} — שאלנו «למתי?» ומחכים לתשובה */
+function showOut(kind,text,chips){
+  var o=$('out'); o.className='card '+kind; o.innerHTML='<div>'+esc(text)+'</div>'+(chips&&chips.length?'<div class="chips"></div>':'');
+  (chips||[]).forEach(function(c){ var b=document.createElement('button'); b.className='ghost sm'; b.textContent=c.l; b.onclick=c.f; o.querySelector('.chips').appendChild(b); });
+}
+function hideOut(){ $('out').className='card hid'; }
+function timeChips(send){ return [{l:'היום בערב',f:function(){ send('היום בערב'); }},{l:'מחר בבוקר',f:function(){ send('מחר בבוקר'); }},{l:'מחר בצהריים',f:function(){ send('מחר בצהריים'); }},
+  {l:'בעוד שעה',f:function(){ send('בעוד שעה'); }},{l:'בלי זמן',f:function(){ send('בלי זמן'); }}]; }
+/* רשת / Claude לא זמינים — המשפט נשמר כמשימה בלי זמן, שלא ילך לאיבוד */
+function saveRaw(text){
+  return api('POST','mc_tasks',{title:text.slice(0,200),detail:text.length>200?text:'',src:'app'},{'Prefer':'return=representation'}).then(function(r){
+    var t=r&&r[0]; pending=null; $('tx').value='';
+    showOut('q','נשמר: «'+text.slice(0,80)+'» — בלי זמן. מתי להזכיר?',t?snoozeOpts().map(function(o){ return {l:o.l,f:function(){ hideOut(); doSnooze(t.id,o.d); }}; }):[]);
+    return load();
+  });
+}
+var busy=false;
+function send(text){
+  text=String(text||'').trim(); if(!text||busy) return;
+  busy=true; $('bSend').disabled=true; $('bSend').textContent='רושמת…';
+  var body={text:text}; if(pending) body.pending=pending;
+  var said=pending?pending.said:text;
+  call('/functions/v1/task-in','POST',body).then(function(r){
+    if(!r||!r.ok||r.none) return saveRaw(pending?(pending.said+' — '+text):text);
+    $('tx').value='';
+    if(r.ask){ pending={said:said,asked:r.ask}; showOut('q',(r.reply?r.reply+'\n\n':'')+r.ask,timeChips(send)); $('tx').placeholder='התשובה שלך…'; }
+    else { pending=null; $('tx').placeholder='מה צריך לעשות ולמתי?'; var ids=r.ids||[];
+      showOut('ok',r.reply||'נרשם',/נרשם/.test(r.reply||'')&&ids.length?[{l:'↩ ביטול',f:function(){ hideOut();
+        Promise.all(ids.map(function(id){ return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}); })).then(function(){ toast('בוטל'); load(); }); }}]:[]); }
+    return load();
+  }).catch(function(){ return saveRaw(pending?(pending.said+' — '+text):text).catch(function(e){ showOut('q','לא נשמר — אין חיבור לרשת. המשפט נשאר בתיבה, נסי שוב.'); }); })
+  .then(function(){ busy=false; $('bSend').disabled=false; $('bSend').textContent='שמירה'; });
+}
+$('bSend').onclick=function(){ stopRec(); send($('tx').value); };
+$('tx').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); $('bSend').click(); } });
+
+/* הקלטה: איפה שהדפדפן יודע (מחשב / אנדרואיד) — כפתור 🎤; באייפון — המיקרופון של המקלדת */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, recBase='';
+function isIOS(){ return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); }
+function standalone(){ return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true; }
+function stopRec(){ if(rec){ try{ rec.stop(); }catch(_){} } }
+if(SR&&!isIOS()){
+  $('bMic').classList.remove('hid'); $('micHint').textContent='🎤 לחצי ודברי. אפשר גם להקליד. Enter שומר.';
+  $('bMic').onclick=function(){
+    if(rec){ stopRec(); return; }
+    rec=new SR(); rec.lang='he-IL'; rec.interimResults=true; rec.continuous=true; recBase=$('tx').value?$('tx').value+' ':'';
+    rec.onresult=function(ev){ var s=''; for(var i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; $('tx').value=recBase+s; };
+    rec.onend=function(){ rec=null; $('bMic').classList.remove('rec'); };
+    rec.onerror=function(ev){ if(ev.error==='not-allowed') toast('צריך לאשר לדפדפן להשתמש במיקרופון'); };
+    try{ rec.start(); $('bMic').classList.add('rec'); }catch(_){ rec=null; }
+  };
+} else $('micHint').textContent='להקלטה: לחצי על המיקרופון 🎤 שבמקלדת ודברי — ואז «שמירה».';
+
+/* ---------- שעון מעורר ---------- */
+var forced=null, curAl=null, actx=null, beepT=null, titleT=null, baseTitle=document.title;
+function ringing(){ var now=Date.now(); return TK.filter(function(t){ var m=effMs(t); return m!=null&&m<=now&&(now-m<RING_H*36e5||String(t.id)===String(forced)); })
+  .sort(function(a,b){ return (String(b.id)===String(forced))-(String(a.id)===String(forced))||effMs(a)-effMs(b); }); }
+function audioOk(){ return actx&&actx.state==='running'; }
+function unlock(){ try{ if(!actx){ var A=window.AudioContext||window.webkitAudioContext; if(A) actx=new A(); } if(actx&&actx.state!=='running') actx.resume(); }catch(_){} }
+document.addEventListener('pointerdown',unlock,true); document.addEventListener('keydown',unlock,true);
+function beep(){ if(!audioOk()) return; var t=actx.currentTime;
+  [0,.22,.44].forEach(function(o){ var osc=actx.createOscillator(), g=actx.createGain(); osc.type='square'; osc.frequency.value=o===.22?1175:880;
+    g.gain.setValueAtTime(.0001,t+o); g.gain.exponentialRampToValueAtTime(.5,t+o+.02); g.gain.exponentialRampToValueAtTime(.0001,t+o+.18);
+    osc.connect(g); g.connect(actx.destination); osc.start(t+o); osc.stop(t+o+.2); }); }
+function startSound(){ if(beepT) return; unlock(); beep(); beepT=setInterval(function(){ beep(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',audioOk()); },1300);
+  titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800); }
+function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle; }
+function checkAlarm(){
+  if(!loaded||$('vApp').classList.contains('hid')) return;
+  var R=ringing();
+  if(!R.length){ curAl=null; $('alarm').classList.add('hid'); stopSound(); return; }
+  var t=R[0]; curAl=t;
+  $('alTitle').textContent=t.title;
+  $('alSub').textContent=[t.rest,'נקבע ל'+fmtWhen(eff(t))].filter(Boolean).join(' · ');
+  $('alMore').textContent=R.length>1?('ועוד '+(R.length-1)+' משימות מחכות'):'';
+  $('alSn').innerHTML=''; snoozeOpts().forEach(function(o){ var b=document.createElement('button'); b.textContent=o.l; b.onclick=function(){ if(String(forced)===String(t.id)) forced=null; doSnooze(t.id,o.d); }; $('alSn').appendChild(b); });
+  $('alarm').classList.remove('hid'); $('alSound').classList.toggle('hid',audioOk()); startSound();
+}
+$('alDone').onclick=function(){ if(curAl){ if(String(forced)===String(curAl.id)) forced=null; doDone(curAl.id); } };
+$('alSound').onclick=function(){ unlock(); beep(); this.classList.add('hid'); };
+
+/* ---------- התראות (tasks-sw.js) ---------- */
+var pushOk=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+function b64u(x){ x=x.replace(/-/g,'+').replace(/_/g,'/'); x+='===='.slice(0,(4-x.length%4)%4); var b=atob(x),u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+function device(){ var u=navigator.userAgent; return (/iPhone/.test(u)?'אייפון':/iPad/.test(u)?'אייפד':/Android/.test(u)?'אנדרואיד':/Windows/.test(u)?'מחשב':/Mac/.test(u)?'מק':'מכשיר')+' · משימות'; }
+function pushSave(sub){ var j=sub.toJSON(); return api('POST','mc_push_subs',{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,device:device(),app:'tasks'},{'Prefer':'resolution=merge-duplicates,return=minimal'}); }
+function pushBanner(){
+  var b=$('pushBan');
+  if(isIOS()&&!standalone()){ b.classList.remove('hid');
+    b.innerHTML='<b>כדי שהתזכורות יקפצו באייפון — צריך להוסיף את «משימות» למסך הבית:</b><ol><li>למטה בספארי: כפתור השיתוף (ריבוע עם חץ למעלה)</li><li>«הוספה למסך הבית» ← «הוספה»</li><li>לפתוח את «משימות» מהאייקון החדש</li></ol>'; return; }
+  if(!pushOk){ b.classList.add('hid'); return; }
+  navigator.serviceWorker.getRegistration('tasks').then(function(r){ return r?r.pushManager.getSubscription():null; }).then(function(sub){
+    if(sub&&Notification.permission==='granted'){ b.classList.add('hid'); pushSave(sub).catch(function(){}); return; }
+    b.classList.remove('hid'); b.innerHTML='<b>התזכורות עוד לא מופעלות במכשיר הזה.</b><button id="bPush">🔔 הפעלת תזכורות</button>';
+    $('bPush').onclick=pushOn;
+  }).catch(function(){});
+}
+function pushOn(){
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted') throw new Error(p==='denied'?'ההתראות חסומות — צריך לאפשר אותן בהגדרות של המכשיר לאתר הזה':'לא אושרו התראות');
+    return navigator.serviceWorker.register('tasks-sw.js',{scope:'tasks'});
+  }).then(function(){ return navigator.serviceWorker.getRegistration('tasks'); }).then(function(r){
+    return new Promise(function(res){ if(r.active) return res(r); var w=r.installing||r.waiting; if(!w) return res(r); w.addEventListener('statechange',function(){ if(w.state==='activated') res(r); }); });
+  }).then(function(r){
+    return r.pushManager.getSubscription().then(function(sub){ return sub||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)}); })
+      .then(pushSave).then(function(){ pushBanner(); toast('התזכורות מופעלות במכשיר הזה');
+        r.showNotification('🔔 התזכורות פועלות',{body:'ככה תקפוץ תזכורת של משימה',icon:'tasks-192.png',dir:'rtl',lang:'he',tag:'task-test'}); });
+  }).catch(function(e){ toast('לא הופעל: '+(e&&e.message||e)); });
+}
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ var d=e.data||{}; if(d.type==='task-open'){ if(d.id) forced=d.id; load().catch(function(){}); } });
+
+/* ---------- הפעלה ---------- */
+var started=false;
+function start(){
+  $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid');
+  var m=/[?&]a=(\d+)/.exec(location.search); if(m){ forced=m[1]; try{ history.replaceState(null,'','tasks.html'); }catch(_){} }
+  load().catch(function(e){ if(S) toast('לא נטען: '+e.message); });
+  pushBanner();
+  if(started) return; started=true;
+  setInterval(function(){ if(loaded){ render(); checkAlarm(); } },15000);
+  setInterval(function(){ if(!document.hidden&&S) load().catch(function(){}); },60000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S) load().catch(function(){}); });
+  window.addEventListener('focus',function(){ if(S) load().catch(function(){}); });
+  if(!/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) $('tx').focus();
+}
+if(S) enter(); else showLogin();
+})();
+</script>
+</body>
+</html>
