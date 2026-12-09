@@ -244,7 +244,7 @@ function effMs(t){ var e=eff(t); return e?new Date(e).getTime():null; }
 /* ---------- המשימות ---------- */
 var TK=[], loaded=false;
 function load(){
-  return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic&done=eq.false&deleted=eq.false&topic=not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')&order=remind_at.asc.nullslast,id.desc&limit=300')
+  return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic&done=eq.false&deleted=eq.false&or=(src.in.(app,claude),and(by_claude.is.false,remind_at.not.is.null,topic.not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')))&order=remind_at.asc.nullslast,id.desc&limit=300')
     .then(function(r){ TK=r||[]; loaded=true; render(); checkAlarm(); });
 }
 function row(t,late){
