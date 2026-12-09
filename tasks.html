@@ -268,8 +268,13 @@ function effMs(t){ var e=eff(t); return e?new Date(e).getTime():null; }
 var TK=[], loaded=false;
 function load(){
   return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic&done=eq.false&deleted=eq.false&or=(src.in.(app,claude),and(by_claude.is.false,remind_at.not.is.null,topic.not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')))&order=remind_at.asc.nullslast,id.desc&limit=300')
-    .then(function(r){ TK=r||[]; loaded=true; render(); checkAlarm(); });
+    .then(function(r){ TK=r||[]; loaded=true; render(); checkAlarm(); clearNotifs(); });
 }
+/* התראה של משימה שכבר טופלה (בוצע / נודניק, גם ממכשיר אחר) — נסגרת, שלא תישאר תלויה על המסך */
+function clearNotifs(){ try{ if(!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.getRegistration('tasks').then(function(reg){ if(!reg||!reg.getNotifications) return;
+    var now=Date.now(), due={}; TK.forEach(function(t){ var m=effMs(t); if(m!=null&&m<=now) due[String(t.id)]=1; });
+    return reg.getNotifications().then(function(ns){ ns.forEach(function(n){ var m=/[?&]a=(\d+)/.exec((n.data&&n.data.url)||''); if(!m||!due[m[1]]) n.close(); }); }); }).catch(function(){}); }catch(_){} }
 function row(t,late){
   var e=eff(t), wh=e?fmtWhen(e):(t.due?('עד '+t.due.split('-').reverse().slice(0,2).join('.')):'בלי זמן');
   return '<div class="t'+(late?' late':'')+'" data-id="'+t.id+'"><div class="b"><div class="ti">'+(t.urgent?'❗ ':'')+esc(t.title)+(t.repeat?' 🔁':'')+'</div>'+
@@ -291,9 +296,9 @@ function render(){
   var d=new Date(); $('clock').textContent='יום '+DAYS[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+' · '+p2(d.getHours())+':'+p2(d.getMinutes());
 }
 function find(id){ for(var i=0;i<TK.length;i++) if(String(TK[i].id)===String(id)) return TK[i]; return null; }
-function doDone(id){ var t=find(id); TK=TK.filter(function(x){ return String(x.id)!==String(id); }); render(); checkAlarm();
+function doDone(id){ var t=find(id); TK=TK.filter(function(x){ return String(x.id)!==String(id); }); render(); checkAlarm(); clearNotifs();
   return rpc('task_done',{p_id:Number(id)}).then(function(r){ toast(r||'בוצע'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
-function doSnooze(id,when){ var t=find(id); if(t){ if(t.remind_at) t.snooze_until=when.toISOString(); else t.remind_at=when.toISOString(); } render(); checkAlarm();
+function doSnooze(id,when){ var t=find(id); if(t){ if(t.remind_at) t.snooze_until=when.toISOString(); else t.remind_at=when.toISOString(); } render(); checkAlarm(); clearNotifs();
   return rpc('task_snooze',{p_id:Number(id),p_until:when.toISOString()}).then(function(r){ toast(r||'נדחה'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
 /* אפשרויות נודניק — היא בוחרת כל פעם */
 function snoozeOpts(){
@@ -442,7 +447,7 @@ function start(){
   pushBanner();
   if(started) return; started=true;
   setInterval(function(){ if(loaded){ render(); checkAlarm(); } },15000);
-  setInterval(function(){ if(!document.hidden&&S) load().catch(function(){}); },60000);
+  setInterval(function(){ if(!document.hidden&&S) load().catch(function(){}); },20000);
   document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S) load().catch(function(){}); });
   window.addEventListener('focus',function(){ if(S) load().catch(function(){}); });
   if(!/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) $('tx').focus();
