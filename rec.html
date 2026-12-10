@@ -137,6 +137,7 @@ body.quick #tx{min-height:64px}
 <div id="vApp" class="hid">
   <h1>✅ משימות <small id="clock"></small></h1>
 
+  <div id="ntBan" class="banner hid" style="cursor:pointer"></div>
   <div id="sndBan" class="banner hid" style="cursor:pointer">🔇 הצלצול עוד לא פעיל בחלון הזה — לחצי כאן פעם אחת</div>
   <div id="pushBan" class="banner hid"></div>
 
@@ -650,6 +651,13 @@ function noteOn(t){ if(!DESK||!('Notification' in window)||Notification.permissi
     alNote.onclick=function(){ try{ window.focus(); }catch(_){} noteOff(); }; }catch(_){ alNote=null; } }
 function notePerm(){ try{ if(DESK&&('Notification' in window)&&Notification.permission==='default') Notification.requestPermission(); }catch(_){} }
 window.addEventListener('focus',noteOff);
+/* 10.12.2026 («היה צליל אבל לא קפץ החלון»): בלי אישור הודעות של Windows אין מה שיקפוץ כשהחלון מוסתר — אומרים לה את זה בגלוי. */
+function ntBan(){ var el=$('ntBan'); if(!DESK||!('Notification' in window)||Notification.permission==='granted'){ el.classList.add('hid'); return; }
+  el.textContent=Notification.permission==='denied'?'🔕 הודעות של Windows חסומות לחלון הזה — לכן כשהחלון מוסתר נשמע רק צליל. לחצי כאן להסבר איך לפתוח':'🔔 כדי שתזכורת תקפוץ גם כשהחלון מוסתר — לחצי כאן ואשרי «אפשר»';
+  el.classList.remove('hid'); }
+$('ntBan').onclick=function(){ if(Notification.permission==='denied'){ alert('ליד שורת הכתובת של החלון (או בשלוש הנקודות למעלה) ← «הגדרות אתר» / סמל המנעול ← «התראות» ← «אפשר». אחר כך לסגור ולפתוח את החלון.'); return; }
+  Notification.requestPermission().then(function(){ ntBan(); if(Notification.permission==='granted'){ try{ var n=new Notification('✅ כך תקפוץ תזכורת',{body:'כשהחלון מוסתר — לחיצה כאן מביאה אותו',icon:'tasks-192.png',dir:'rtl',lang:'he'}); setTimeout(function(){ try{ n.close(); }catch(_){} },6000); }catch(_){} } }); };
+setTimeout(ntBan,800);
 function checkAlarm(){
   if(!loaded||$('vApp').classList.contains('hid')) return;
   var R=ringing();
