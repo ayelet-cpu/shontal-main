@@ -788,9 +788,11 @@ function start(){
     window.addEventListener('blur',function(){ awayAt=Date.now(); });
     document.addEventListener('pointerdown',function(){ downAt=Date.now(); },true);
     window.addEventListener('focus',function(){ var a=awayAt; awayAt=0; if(!a||Date.now()-a<1500) return;
-      setTimeout(function(){ if(Date.now()-downAt<700||document.hidden||!document.hasFocus()) return;
-        if(!$('alarm').classList.contains('hid')||busy||$('tx').value.trim()||!$('vLogin').classList.contains('hid')) return;
-        window.__micErr=null; quickMic(); },350); });
+      setTimeout(function(){ if(Date.now()-downAt<700||!document.hasFocus()) return;
+        if(!$('alarm').classList.contains('hid')||forced||ringing().length||busy||$('tx').value.trim()||!$('vLogin').classList.contains('hid')) return;
+        window.__micErr=null; quickMic();
+        /* חזרה לחלון רק כדי להסתכל: אם לא נאמר כלום תוך 8 שניות — מפסיקים להקשיב */
+        setTimeout(function(){ if(rec&&!$('tx').value.trim()) stopRec(); },8000); },350); });
   }
   setInterval(function(){ if(loaded){ render(); checkAlarm(); } },15000);
   setInterval(function(){ if(S) load().catch(function(){}); },20000);   /* גם כשהחלון ממוזער — משימה שנרשמה מהטלפון צריכה לצלצל גם כאן */
