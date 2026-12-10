@@ -76,8 +76,8 @@ body.dragging #cap{outline:3px dashed var(--pri);outline-offset:2px}
 .banner{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .banner b{display:block;margin-bottom:6px}
 .banner ol{margin:6px 0 10px;padding-inline-start:20px}
-/* חלון «הקלטת משימה» (rec.html) — 10.12.2026: נשאר פתוח, עם רשימת התזכורות והצלצול; בלי הכותרת והקישורים */
-body.quick h1,body.quick #qk,body.quick #sm,body.quick #pushBan,body.quick .fx{display:none!important}
+/* חלון «הקלטת משימה» (rec.html) — 10.12.2026: החלון הראשי שלה במחשב. נשאר פתוח, יש בו הכול; רק בלי הכותרת */
+body.quick h1{display:none!important}
 body.quick #vApp{padding-top:10px}
 body.quick #out{font-weight:600}
 body.quick h2{margin-top:16px}
@@ -92,6 +92,11 @@ body.quick #tx{min-height:64px}
 /* שעון מעורר */
 #alarm{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
   padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));color:#fff;text-align:center;background:#c40000;animation:flash .9s steps(1) infinite;overflow:auto}
+#alarm .man{width:100%;max-width:520px;margin-top:0}
+#alarm .man input{color:#1c1a2e;background:#fff;min-height:52px;font-size:17px}
+#alarm #alOk{width:auto;font-size:18px;min-height:52px}
+#alarm #alDel{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.75);font-size:17px;min-height:48px}
+@media (max-height:780px){#alarm{justify-content:flex-start;gap:9px;padding-top:12px}#alarm .bell{font-size:38px}#alarm button{min-height:52px;font-size:19px}#alarm #alDone{min-height:60px;font-size:22px}#alarm .sn button{min-height:48px;font-size:17px}#alarm .lbl{margin-top:0}}
 @keyframes flash{0%{background:#d00000}50%{background:#5c0000}}
 @media (prefers-reduced-motion:reduce){#alarm{animation-duration:2.4s}}
 #alarm .bell{font-size:64px;animation:ring .5s infinite alternate}
@@ -194,6 +199,8 @@ body.quick #tx{min-height:64px}
   <button id="alDone">✓ בוצע</button>
   <div class="lbl">נודניק — להזכיר לי שוב:</div>
   <div class="sn" id="alSn"></div>
+  <div class="man"><input id="alIn" type="text" autocomplete="off" enterkeyhint="done" placeholder="או מועד אחר: היום 16:30, מחר 9:15" aria-label="מועד אחר"><button id="alOk">קביעה</button></div>
+  <button id="alDel">🗑 לבטל — למחוק את המשימה</button>
 </div>
 <div id="viewer" class="hid"><img id="vwImg" alt=""></div>
 <div id="toast" class="hid"></div>
@@ -572,7 +579,7 @@ function checkAlarm(){
   if(!loaded||$('vApp').classList.contains('hid')) return;
   var R=ringing();
   if(!R.length){ curAl=null; $('alarm').classList.add('hid'); stopSound(); return; }
-  var t=R[0]; curAl=t;
+  var t=R[0]; if(!curAl||String(curAl.id)!==String(t.id)) $('alIn').value=''; curAl=t;
   $('alTitle').textContent=t.title;
   $('alSub').textContent=[t.rest,'נקבע ל'+fmtWhen(eff(t))].filter(Boolean).join(' · ');
   $('alMore').textContent=R.length>1?('ועוד '+(R.length-1)+' משימות מחכות'):'';
@@ -581,6 +588,13 @@ function checkAlarm(){
   $('alarm').classList.remove('hid'); $('alSound').classList.toggle('hid',audioOk()); startSound();
 }
 $('alDone').onclick=function(){ if(curAl){ if(String(forced)===String(curAl.id)) forced=null; doDone(curAl.id); } };
+/* 10.12.2026 (איילת: «נודניק, לדחות למועד מסוים, לבטל»): מועד בהקלדה + ביטול = מחיקת המשימה (נשארת ב«מחוקים» בדף הבית) */
+function alMan(){ if(!curAl) return; var d=parseWhen($('alIn').value); if(!d){ toast('לא הבנתי את הזמן — כתבי למשל: היום 16:30, או: מחר 9:15'); $('alIn').focus(); return; }
+  var id=curAl.id; if(String(forced)===String(id)) forced=null; $('alIn').value=''; doSnooze(id,d); }
+$('alOk').onclick=alMan; $('alIn').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); alMan(); } };
+function doDelete(id){ TK=TK.filter(function(x){ return String(x.id)!==String(id); }); render(); checkAlarm(); clearNotifs();
+  return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}).then(function(){ toast('🗑 המשימה נמחקה'); return load(); },function(e){ toast('לא נמחק: '+e.message); return load(); }); }
+$('alDel').onclick=function(){ if(!curAl) return; var t=curAl; if(!confirm('למחוק את המשימה «'+t.title+'»? היא לא תזכיר יותר.')) return; if(String(forced)===String(t.id)) forced=null; doDelete(t.id); };
 $('alSound').onclick=function(){ unlock(); pump(); this.classList.add('hid'); };
 
 /* ---------- התראות (tasks-sw.js) ---------- */
@@ -588,8 +602,13 @@ var pushOk=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notifica
 function b64u(x){ x=x.replace(/-/g,'+').replace(/_/g,'/'); x+='===='.slice(0,(4-x.length%4)%4); var b=atob(x),u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
 function device(){ var u=navigator.userAgent; return (/iPhone/.test(u)?'אייפון':/iPad/.test(u)?'אייפד':/Android/.test(u)?'אנדרואיד':/Windows/.test(u)?'מחשב':/Mac/.test(u)?'מק':'מכשיר')+' · משימות'; }
 function pushSave(sub){ var j=sub.toJSON(); return api('POST','mc_push_subs',{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,device:device(),app:'tasks'},{'Prefer':'resolution=merge-duplicates,return=minimal'}); }
+/* במחשב — רק המסך האדום בחלון, בלי ההודעה של Windows בפינה (בחירה של איילת, 10.12.2026): לא נרשמים, ומי שכבר רשום — מוסר */
+var DESK=!isIOS()&&!/Mobi|Android/.test(navigator.userAgent);
+function pushOffDesk(){ if(!pushOk) return; navigator.serviceWorker.getRegistration('tasks').then(function(r){ return r?r.pushManager.getSubscription():null; }).then(function(sub){ if(!sub) return;
+  return api('DELETE','mc_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint),null,{'Prefer':'return=minimal'}).then(function(){ return sub.unsubscribe(); }); }).catch(function(){}); }
 function pushBanner(){
   var b=$('pushBan');
+  if(DESK){ b.classList.add('hid'); pushOffDesk(); return; }
   if(isIOS()&&!standalone()){ b.classList.remove('hid');
     b.innerHTML='<b>כדי שהתזכורות יקפצו באייפון — צריך להוסיף את «משימות» למסך הבית:</b><ol><li>למטה בספארי: כפתור השיתוף (ריבוע עם חץ למעלה)</li><li>«הוספה למסך הבית» ← «הוספה»</li><li>לפתוח את «משימות» מהאייקון החדש</li></ol>'; return; }
   if(!pushOk){ b.classList.add('hid'); return; }
