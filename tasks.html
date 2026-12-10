@@ -106,8 +106,11 @@ body.quick #tx{min-height:64px}
 #alMore{font-size:16px;opacity:.9}
 #alarm button{font-size:22px;min-height:64px;border-radius:16px;background:#fff;color:#8a0000;width:100%;max-width:520px}
 #alarm #alDone{background:#0d7a4f;color:#fff;font-size:26px;min-height:78px;border:3px solid #fff}
-#alarm .sn{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px}
-#alarm .sn button{font-size:19px;min-height:58px}
+#alarm .sn{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:100%;max-width:520px}
+#alarm .sn button{font-size:18px;min-height:54px;padding:6px 4px}
+#alarm .pick{position:relative;width:100%;max-width:520px}
+#alarm .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+#alarm #alPickB,#alarm #alOff{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.75);font-size:17px;min-height:48px}
 #alarm .lbl{font-size:16px;opacity:.95;margin-top:6px}
 #alSound{background:transparent!important;color:#fff!important;border:2px dashed #fff;font-size:17px!important;min-height:48px!important}
 </style>
@@ -216,7 +219,9 @@ body.quick #tx{min-height:64px}
   <button id="alDone">✓ בוצע</button>
   <div class="lbl">נודניק — להזכיר לי שוב:</div>
   <div class="sn" id="alSn"></div>
-  <div class="man"><input id="alIn" type="text" autocomplete="off" enterkeyhint="done" placeholder="או מועד אחר: היום 16:30, מחר 9:15" aria-label="מועד אחר"><button id="alOk">קביעה</button></div>
+  <div class="man"><input id="alIn" type="text" autocomplete="off" enterkeyhint="done" placeholder="או: 7 דקות · בעוד 3 ימים · מחר 9:15" aria-label="מועד אחר"><button id="alOk">קביעה</button></div>
+  <div class="pick"><button id="alPickB" tabindex="-1">📅 לבחור תאריך ושעה</button><input id="alPick" type="datetime-local" aria-label="תאריך ושעה"></div>
+  <button id="alOff">🔕 בלי תזכורת — להשאיר ברשימה</button>
   <button id="alDel">🗑 לבטל — למחוק את המשימה</button>
 </div>
 <div id="viewer" class="hid"><img id="vwImg" alt=""></div>
@@ -409,8 +414,9 @@ function doSnooze(id,when){ var t=find(id); if(t){ if(t.remind_at) t.snooze_unti
   return rpc('task_snooze',{p_id:Number(id),p_until:when.toISOString()}).then(function(r){ toast(r||'נדחה'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
 /* אפשרויות נודניק — היא בוחרת כל פעם */
 function snoozeOpts(){
-  var n=new Date(), o=[{l:'10 דקות',d:new Date(n.getTime()+10*6e4)},{l:'שעה',d:new Date(n.getTime()+60*6e4)}];
-  var ev=new Date(n); ev.setHours(19,0,0,0); if(ev-n>90*6e4) o.push({l:'הערב ב-19:00',d:ev});
+  /* 10.12.2026 (איילת: «נודניק כל כמה דקות שארצה, לחזור מחר או עוד כמה ימים») */
+  var n=new Date(), o=[[2,'2 דקות'],[5,'5 דקות'],[10,'10 דקות'],[15,'15 דקות'],[30,'חצי שעה'],[60,'שעה'],[120,'שעתיים']].map(function(x){ return {l:x[1],d:new Date(n.getTime()+x[0]*6e4)}; });
+  var ev=new Date(n); ev.setHours(19,0,0,0); if(ev-n>150*6e4) o.push({l:'הערב ב-19:00',d:ev});
   var tm=new Date(n); tm.setDate(tm.getDate()+1); tm.setHours(9,0,0,0); o.push({l:'מחר ב-9:00',d:tm});
   return o;
 }
@@ -436,7 +442,26 @@ function showOut(kind,text,chips,manual){
 }
 /* זמן שהיא כותבת לבד (10.12.2026, «שורה שארשום בה ידנית, למשל: היום בשעה 10:35») — מובן כאן, בלי Claude.
    יום: היום (ברירת מחדל) / מחר / מחרתיים / יום בשבוע / 12.12 ; שעה: 10:35 / ב-10 / בשעה 10 ; בלי שעה = 9:00. */
+/* 10.12.2026: «7» / «7 דקות» / «בעוד שעתיים» / «בעוד 3 ימים» / «בעוד שבוע» / «בעוד חודש» (ימים ומעלה: 9:00, או השעה שכתובה) */
+function relWhen(str){
+  var s=String(str||'').replace(/[\u200e\u200f]/g,'').trim(), n=new Date(), m;
+  var W={'דקה':[1,'m'],'רבע שעה':[15,'m'],'חצי שעה':[30,'m'],'שעה':[1,'h'],'שעתיים':[2,'h'],'יום':[1,'d'],'יומיים':[2,'d'],'שבוע':[1,'w'],'שבועיים':[2,'w'],'חודש':[1,'M'],'חודשיים':[2,'M']};
+  var U=[[/^(דקות|דקה|דק'?)/,'m'],[/^(שעות|שעה)/,'h'],[/^(ימים|יום)/,'d'],[/^(שבועות|שבוע)/,'w'],[/^(חודשים|חודש)/,'M']];
+  var q=s.replace(/^בעוד\s*/,''), k=null, u=null, rest='';
+  m=q.match(/^(\d{1,3})\s*(.*)$/);
+  if(m){ for(var i=0;i<U.length;i++){ var mm=m[2].match(U[i][0]); if(mm){ k=+m[1]; u=U[i][1]; rest=m[2].slice(mm[0].length); break; } } }
+  else if(/^בעוד/.test(s)||/^(רבע שעה|חצי שעה|שעתיים|יומיים|שבועיים|חודשיים)/.test(q)){
+    var ks=Object.keys(W).sort(function(a,b){ return b.length-a.length; });
+    for(var j=0;j<ks.length;j++) if(q.indexOf(ks[j])===0){ k=W[ks[j]][0]; u=W[ks[j]][1]; rest=q.slice(ks[j].length); break; } }
+  if(!u||!(k>0)) return null;
+  if(u==='m') return new Date(n.getTime()+k*6e4);
+  if(u==='h') return new Date(n.getTime()+k*36e5);
+  var d=new Date(n); if(u==='d') d.setDate(d.getDate()+k); else if(u==='w') d.setDate(d.getDate()+7*k); else d.setMonth(d.getMonth()+k);
+  var t=rest.match(/(\d{1,2})\s*:\s*(\d{2})/)||rest.match(/(?:בשעה|ב-|ב)\s*(\d{1,2})(?!\d)/);
+  var h=t?+t[1]:9, mi=t&&t[2]?+t[2]:0; if(h>23||mi>59) return null; d.setHours(h,mi,0,0); return d;
+}
 function parseWhen(str){
+  var rw=relWhen(str); if(rw) return rw;
   var s=' '+String(str||'').replace(/[\u200e\u200f]/g,'')+' ', n=new Date(), d=new Date(n), dayGiven=false, h=null, mi=0, m;
   m=s.match(/(\d{1,2})\s*:\s*(\d{2})/); if(m){ h=+m[1]; mi=+m[2]; s=s.replace(m[0],' '); }
   m=s.match(/(\d{1,2})\s*[.\/]\s*(\d{1,2})(?:\s*[.\/]\s*(\d{2,4}))?/);
@@ -715,9 +740,17 @@ function checkAlarm(){
 }
 $('alDone').onclick=function(){ if(curAl){ if(String(forced)===String(curAl.id)) forced=null; doDone(curAl.id); } };
 /* 10.12.2026 (איילת: «נודניק, לדחות למועד מסוים, לבטל»): מועד בהקלדה + ביטול = מחיקת המשימה (נשארת ב«מחוקים» בדף הבית) */
-function alMan(){ if(!curAl) return; var d=parseWhen($('alIn').value); if(!d){ toast('לא הבנתי את הזמן — כתבי למשל: היום 16:30, או: מחר 9:15'); $('alIn').focus(); return; }
+function alMan(){ if(!curAl) return; var v=$('alIn').value.replace(/[\u200e\u200f]/g,'').trim();
+  /* במסך האדום מספר לבד = דקות נודניק (7 → בעוד 7 דקות) */
+  var d=/^\d{1,3}$/.test(v)&&+v>0?new Date(Date.now()+(+v)*6e4):parseWhen(v); if(!d){ toast('לא הבנתי את הזמן — כתבי למשל: היום 16:30, או: מחר 9:15'); $('alIn').focus(); return; }
   var id=curAl.id; if(String(forced)===String(id)) forced=null; $('alIn').value=''; doSnooze(id,d); }
 $('alOk').onclick=alMan; $('alIn').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); alMan(); } };
+/* 10.12.2026: בחירת תאריך ושעה בגלגלת, ו«בלי תזכורת» — המשימה נשארת ברשימה (בלי זמן), רק לא מזכירה */
+$('alPick').onchange=function(){ if(!curAl||!this.value) return; var d=new Date(this.value); this.value='';
+  if(isNaN(d.getTime())||d<=new Date()){ toast('צריך לבחור מועד עתידי'); return; } var id=curAl.id; if(String(forced)===String(id)) forced=null; doSnooze(id,d); };
+function doNoRemind(id){ var t=find(id); if(t){ t.remind_at=null; t.snooze_until=null; } render(); checkAlarm(); clearNotifs();
+  return api('PATCH','mc_tasks?id=eq.'+id,{remind_at:null,snooze_until:null},{'Prefer':'return=minimal'}).then(function(){ toast('🔕 בלי תזכורת — המשימה נשארה ברשימה'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
+$('alOff').onclick=function(){ if(!curAl) return; var id=curAl.id; if(String(forced)===String(id)) forced=null; doNoRemind(id); };
 function doDelete(id){ TK=TK.filter(function(x){ return String(x.id)!==String(id); }); render(); checkAlarm(); clearNotifs();
   return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}).then(function(){ toast('🗑 המשימה נמחקה'); return load(); },function(e){ toast('לא נמחק: '+e.message); return load(); }); }
 $('alDel').onclick=function(){ if(!curAl) return; var t=curAl; if(!confirm('למחוק את המשימה «'+t.title+'»? היא לא תזכיר יותר.')) return; if(String(forced)===String(t.id)) forced=null; doDelete(t.id); };
