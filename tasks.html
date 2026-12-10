@@ -780,6 +780,18 @@ function start(){
   load().catch(function(e){ if(S) toast('לא נטען: '+e.message); });
   pushBanner(); setTimeout(sndBan,400);
   if(started) return; started=true;
+  /* 10.12.2026 (איילת: «האייקון האדום לא מתחיל להקשיב לבד»): החלון של rec.html נשאר פתוח, ולחיצה על האייקון בשורת המשימות רק מקפיצה
+     אותו קדימה — הדף לא נטען מחדש ולכן ההקשבה שבטעינה לא רצה. מעכשיו: בכל חזרה לחלון (אחרי שהיה מאחור / ממוזער) מתחילים להקשיב.
+     לא כשהחזרה היא לחיצה בתוך החלון (כדי להקליד), לא כשמצלצל המסך האדום, ולא כשכבר כתוב משהו בתיבה. */
+  if(QUICK&&!isIOS()){
+    var awayAt=0, downAt=0;
+    window.addEventListener('blur',function(){ awayAt=Date.now(); });
+    document.addEventListener('pointerdown',function(){ downAt=Date.now(); },true);
+    window.addEventListener('focus',function(){ var a=awayAt; awayAt=0; if(!a||Date.now()-a<1500) return;
+      setTimeout(function(){ if(Date.now()-downAt<700||document.hidden||!document.hasFocus()) return;
+        if(!$('alarm').classList.contains('hid')||busy||$('tx').value.trim()||!$('vLogin').classList.contains('hid')) return;
+        window.__micErr=null; quickMic(); },350); });
+  }
   setInterval(function(){ if(loaded){ render(); checkAlarm(); } },15000);
   setInterval(function(){ if(S) load().catch(function(){}); },20000);   /* גם כשהחלון ממוזער — משימה שנרשמה מהטלפון צריכה לצלצל גם כאן */
   document.addEventListener('visibilitychange',function(){ if(!document.hidden&&S) load().catch(function(){}); });
