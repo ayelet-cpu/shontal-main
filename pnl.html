@@ -271,6 +271,32 @@ table tr:not(.tot):not(.big):not(.sub):not(.pct) td.neg{color:var(--ink)!importa
   }, true);
 })();
 </script>
+<!-- 📦 ייצוא לאקסל «עם החשבוניות» (איילת 10.12.2026: «דוח האקסל לא יורד עם החשבוניות»): תיבת סימון בחלון הייצוא;
+     כשהיא מסומנת — האקסל יורד עם החשבוניות בתוכו כתמונות (לשוניות «חשבוניות» ו«תמונות חשבוניות»). -->
+<script type="text/plain" id="xdJs">
+(function () {
+  if (!window.__PLC || !window.__PLC.xlsDocs) return;
+  var sel = null;
+  new MutationObserver(function () {
+    var t = document.getElementById('xlsTot'); if (!t || document.getElementById('xlsDocs')) return;
+    var l = document.createElement('label'); l.className = 'small'; l.style.cssText = 'display:block;margin-bottom:8px';
+    l.innerHTML = '<input type="checkbox" id="xlsDocs"> 📎 עם החשבוניות בתוך הקובץ (כל חשבונית כתמונה, עם קישור מהרשימה)';
+    (t.closest('label') || t).after(l);
+    var root = l.parentElement;
+    var upd = function () { var c = root.querySelector('#xlsDocs'); sel = { docs: !!(c && c.checked), ms: [].slice.call(root.querySelectorAll('#xlsMs input')).filter(function (x) { return x.checked; }).map(function (x) { return +x.value; }) }; };
+    root.addEventListener('change', upd); root.addEventListener('click', function () { setTimeout(upd, 0); }, true); upd();
+  }).observe(document.body, { childList: true, subtree: true });
+  var oc = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (sel && sel.docs && /\.xlsx$/i.test(this.download || '')) {
+      var s = sel, nm = this.download; sel = null;
+      fetch(this.href).then(function (r) { return r.arrayBuffer(); }).then(function (b) { window.__PLC.xlsDocs(b, nm, s.ms); });
+      return;
+    }
+    return oc.call(this);
+  };
+})();
+</script>
 <script type="text/plain" id="xhJs">
 (function () {
   var st = document.createElement('style'); st.id = 'xhCss';
@@ -1935,6 +1961,7 @@ function patch(html){
     ' fix(); document.addEventListener("DOMContentLoaded",fix); setTimeout(fix,500); } })();<\/script>';
   if(VIEW) docJs+='<script id="plViewJs">'+$('viewJs').textContent.replace(/<\/script/gi,'<\\/script')+'<\/script>';
   docJs+='<script id="plXhJs">'+$('xhJs').textContent.replace(/<\/script/gi,'<\\/script')+'<\/script>';   /* ✛ הדגשת שורה ועמודה (10.11.2026) */
+  docJs+='<script id="plXdJs">'+$('xdJs').textContent.replace(/<\/script/gi,'<\\/script')+'<\/script>';   /* 📦 אקסל עם חשבוניות (10.12.2026) */
   docJs+='<script id="plHbJs">'+$('hbJs').textContent.replace(/<\/script/gi,'<\\/script')+'<\/script>';   /* 📄 חלון הפירוט לא נעלם (22.11.2026) */
   var be=html.lastIndexOf('</body>'); html=be<0?html+docJs:html.slice(0,be)+docJs+html.slice(be);
   /* «פחות עומס» (05.11.2026) — בסוף הדף, אחרי שהמערכת בנתה את שורת הכפתורים. «🎨» בשורה העליונה מחזיר למראה הקודם */
@@ -1988,6 +2015,142 @@ function openDoc(href){
     })
     .catch(function(e){ v.fail('⚠ החשבונית לא נפתחה: '+e.message); });
 }
+var PL_DOCS=null;
+function loadLib(url,name){ return window[name]?Promise.resolve(window[name]):new Promise(function(res,rej){ var sc=document.createElement('script'); sc.src=url; sc.onload=function(){ res(window[name]); }; sc.onerror=function(){ rej(new Error('אין חיבור לאינטרנט')); }; document.head.appendChild(sc); }); }
+/* 📎 אקסל עם החשבוניות בתוך הקובץ (איילת 10.12.2026: «אני רוצה את החשבוניות בתוך הקובץ עצמו ולא מצורפות»):
+   buf = האקסל שהמערכת הכינה, ms = החודשים שנבחרו (0–11). כל חשבונית נכנסת כתמונה (PDF → תמונה לכל עמוד) ללשונית «תמונות חשבוניות»,
+   ולשונית «חשבוניות» היא הרשימה עם קישור לכל אחת. */
+var PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+function docImgs(b,ext){
+  /* מחזיר [{buf,w,h}] — תמונת JPEG לכל עמוד (עד 4 עמודים) */
+  var toJpg=function(cv){ return new Promise(function(res){ cv.toBlob(function(bl){ bl.arrayBuffer().then(function(a){ res({buf:a,w:cv.width,h:cv.height}); }); },'image/jpeg',0.62); }); };
+  var h=new Uint8Array(b.slice(0,5)), isPdf=h[0]===0x25&&h[1]===0x50&&h[2]===0x44&&h[3]===0x46;   /* לפי התוכן ולא לפי הסיומת — יש תמונות ששמורות בשם .pdf */
+  if(!isPdf&&ext==='.pdf') ext='.jpg';
+  if(isPdf){
+    return pdfjsLib.getDocument({data:new Uint8Array(b),cMapUrl:PDFJS+'cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS+'standard_fonts/'})   /* בלי הגופנים חלק מהמספרים לא מצוירים */.promise.then(function(pdf){
+      var out=[], n=Math.min(pdf.numPages,4), k=1;
+      var next=function(){ if(k>n) return Promise.resolve(out);
+        return pdf.getPage(k++).then(function(pg){ var v0=pg.getViewport({scale:1}), sc=Math.min(1.6,1150/Math.max(v0.width,1)), v=pg.getViewport({scale:sc});
+          var cv=document.createElement('canvas'); cv.width=Math.round(v.width); cv.height=Math.round(v.height); var cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height);
+          return pg.render({canvasContext:cx,viewport:v}).promise.then(function(){ return toJpg(cv); }).then(function(r){ out.push(r); return next(); }); }); };
+      return next();
+    });
+  }
+  return new Promise(function(res,rej){ var u=URL.createObjectURL(new Blob([b],{type:DOC_MIME[ext.slice(1)]||'image/jpeg'})), im=new Image();
+    im.onload=function(){ var sc=Math.min(1,1150/im.naturalWidth), cv=document.createElement('canvas'); cv.width=Math.round(im.naturalWidth*sc); cv.height=Math.round(im.naturalHeight*sc);
+      var cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(im,0,0,cv.width,cv.height); URL.revokeObjectURL(u); toJpg(cv).then(function(r){ res([r]); }); };
+    im.onerror=function(){ URL.revokeObjectURL(u); rej(new Error('img')); }; im.src=u; });
+}
+/* אחרי ExcelJS: (1) קישור על תא עם מספר — בלי להפוך אותו לטקסט; (2) חלון הערה גדול מספיק לכל השורות */
+function fixXlsx(xb,LINKS,NL){
+  return loadLib('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js','JSZip').then(function(){ return JSZip.loadAsync(xb); }).then(function(z){
+    var jobs=[];
+    Object.keys(LINKS).forEach(function(id){ var f='xl/worksheets/sheet'+id+'.xml'; if(!z.file(f)) return;
+      jobs.push(z.file(f).async('string').then(function(x){
+        var esc=function(t){ return t.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); };
+        var hl=LINKS[id].map(function(l){ return '<hyperlink ref="'+l.ref+'" location="'+esc(l.loc)+'" display="לחשבוניות"/>'; }).join('');
+        if(/<hyperlinks>/.test(x)) x=x.replace('</hyperlinks>',hl+'</hyperlinks>');
+        else { var m=x.match(/<(printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|drawing|legacyDrawing|tableParts|extLst)\b/); hl='<hyperlinks>'+hl+'</hyperlinks>'; x=m?x.slice(0,m.index)+hl+x.slice(m.index):x.replace('</worksheet>',hl+'</worksheet>'); }
+        z.file(f,x); }));
+    });
+    /* איזה קובץ הערות שייך לאיזו לשונית — לפי ה-rels של הלשונית */
+    Object.keys(NL).forEach(function(id){ var rf='xl/worksheets/_rels/sheet'+id+'.xml.rels'; if(!z.file(rf)) return;
+      jobs.push(z.file(rf).async('string').then(function(r){ var m=r.match(/Target="\.\.\/drawings\/(vmlDrawing\d+\.vml)"/); if(!m) return; var vp='xl/drawings/'+m[1];
+        return z.file(vp).async('string').then(function(x){
+          x=x.replace(/<v:shape\b[\s\S]*?<\/v:shape>/g,function(sh){ var a=sh.match(/<x:Anchor>([^<]*)<\/x:Anchor>/), rr=sh.match(/<x:Row>(\d+)<\/x:Row>/), cc=sh.match(/<x:Column>(\d+)<\/x:Column>/); if(!a||!rr||!cc) return sh;
+            var n=NL[id][rr[1]+','+cc[1]]||3, v=a[1].split(',').map(function(t){ return parseInt(t,10); });
+            v[4]=v[0]+7; v[5]=0; v[6]=v[2]+Math.min(45,n+2); v[7]=0;
+            return sh.replace(a[0],'<x:Anchor>'+v.join(', ')+'</x:Anchor>').replace(/width:[\d.]+pt;height:[\d.]+pt/,'width:420pt;height:'+Math.min(640,(n+2)*14)+'pt'); });
+          z.file(vp,x); }); }));
+    });
+    return Promise.all(jobs).then(function(){ return z.generateAsync({type:'arraybuffer',compression:'DEFLATE'}); });
+  });
+}
+function xlsDocs(buf,name,ms){
+  var cp=new Uint8Array(buf.byteLength); cp.set(new Uint8Array(buf)); buf=cp.buffer;   /* ה-ArrayBuffer מגיע מה-iframe — עותק כדי ש-ExcelJS יזהה אותו */
+  var MN=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+  var D=((PL_DOCS||{}).data||{}).data||{}, E=((PL_DOCS||{}).ext||{}).data||{}, G=((E.shontal||{}).groups)||[], names={};
+  (D.purchases||[]).forEach(function(c){ (c.groups||[]).forEach(function(g){ Object.keys(g.sides||{}).forEach(function(k){ (g.sides[k]||[]).forEach(function(r){ names['p:'+r.id]=r.name; }); }); }); });
+  (function walk(o){ if(Array.isArray(o)) o.forEach(walk); else if(o&&typeof o==='object'){ if(o.cells&&o.id) names['rep:'+o.id]=o.name||''; Object.keys(o).forEach(function(k){ walk(o[k]); }); } })(D.report);
+  var rows=[], rels={};
+  G.forEach(function(g){ var nn=(g.paths||[]).map(function(p){ return names[p]||names['rep:'+String(p).split(':').pop()]||''; }).filter(Boolean), rn=nn.length?nn.join(' + '):(g.paths||[]).join(' + ');
+    ms.forEach(function(m){ var e=(g.m||{})[String(m)]; if(!e) return; (e[1]||[]).forEach(function(x){
+      var C='מסמכים מהענן/', i=String(x[8]||'').indexOf(C), rel=i<0?null:String(x[8]).slice(i+C.length);
+      if(rel) rels[rel]=1; rows.push({m:m,rn:rn,v:x[0],n:x[1],d:x[2],a:x[3],t:x[4],rel:rel}); }); }); });
+  rows.sort(function(a,b){ return a.m-b.m||(a.rn<b.rn?-1:a.rn>b.rn?1:0)||(a.d<b.d?-1:1); });
+  var list=Object.keys(rels), done=0, IM={};
+  setSt('📎 מכין '+list.length+' חשבוניות לתוך האקסל…','');
+  return Promise.all([loadLib('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js','ExcelJS'),loadLib(PDFJS+'build/pdf.min.js','pdfjsLib')]).then(function(){
+    pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'build/pdf.worker.min.js';
+    var q=list.slice();
+    var one=function(){ var rel=q.shift(); if(!rel) return Promise.resolve(); var ext=((rel.match(/\.[a-z0-9]+$/i)||['.pdf'])[0]).toLowerCase();
+      return fresh().then(function(){ return fetch(SB+'/functions/v1/pl-doc-url',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+S.access_token,'Content-Type':'application/json'},body:JSON.stringify({rest:REST,path:rel})}); })
+        .then(function(r){ return r.json(); }).then(function(j){ if(!j||!j.url) throw new Error('x'); return fetch(j.url); })
+        .then(function(r){ if(!r.ok) throw new Error('x'); return r.arrayBuffer(); }).then(function(b){ return docImgs(b,ext); }).then(function(a){ IM[rel]=a; },function(){ IM[rel]=null; })
+        .then(function(){ done++; if(done%5===0) setSt('📎 חשבוניות: '+done+' מתוך '+list.length+'…',''); return one(); }); };
+    return Promise.all([one(),one(),one(),one()]);
+  }).then(function(){
+    setSt('📎 בונה את האקסל…','');
+    var nf=function(v){ return (v<0?'‎-':'')+'₪'+Math.abs(v).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+    var dmy=function(d){ return d&&d.length>=10?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):(d||''); };
+    var wb=new ExcelJS.Workbook(); return wb.xlsx.load(buf).then(function(){
+      var LS='חשבוניות', PS='תמונות חשבוניות', q2=function(t){ return "'"+t+"'!"; };
+      /* איפה כל שורה וכל חודש בלשוניות «ספקים» ו«רווח והפסד» (לפי השם בעמודה A והחודשים בשורת הכותרת) */
+      var CELLS={}, LINKS={}, NL={};   /* NL[ws.id]['שורה,עמודה'] = מספר השורות בהערה */   /* CELLS['p:x|10'] = [{ws,addr}] ; LINKS[ws.id] = [{ref,loc}] */
+      ['ספקים','רווח והפסד'].forEach(function(sn){ var sh=wb.getWorksheet(sn); if(!sh) return; var mc={}, cnt={}, rowOf={};
+        sh.eachRow(function(row,rn){ var hit=0; row.eachCell(function(c,cn){ var k=MN.indexOf(String(c.value||'').trim()); if(k>=0&&cn>1){ mc[k]=cn; hit++; } }); if(hit>1) return;
+          var nm=String(row.getCell(1).value||'').trim(); if(nm){ cnt[nm]=(cnt[nm]||0)+1; rowOf[nm]=rn; } });
+        Object.keys(names).forEach(function(p){ var nm=String(names[p]||'').trim(); if(!nm||cnt[nm]!==1) return;   /* שם שמופיע פעמיים — לא מסמנים, שלא יוצמד לשורה הלא נכונה */
+          Object.keys(mc).forEach(function(k){ (CELLS[p+'|'+k]=CELLS[p+'|'+k]||[]).push({ws:sh,addr:sh.getCell(rowOf[nm],mc[k]).address}); }); });
+      });
+      var cellsOf=function(p,m){ return CELLS[p+'|'+m]||CELLS['rep:'+String(p).split(':').pop()+'|'+m]||[]; };
+      var ws=wb.addWorksheet(LS,{views:[{rightToLeft:true,state:'frozen',ySplit:1}]});
+      var ps=wb.addWorksheet(PS,{views:[{rightToLeft:true}],pageSetup:{fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});   /* בהדפסה — כל החשבונית ברוחב הדף */
+      for(var c=1;c<=13;c++) ps.getColumn(c).width=12;
+      ws.columns=[{header:'חודש',width:10},{header:'שורה ברווח והפסד',width:34},{header:'ספק',width:30},{header:'מספר',width:16},{header:'תאריך',width:10},{header:'סכום כולל מע"מ',width:15},{header:'סוג',width:16},{header:'חשבונית',width:16}];
+      ws.getRow(1).eachCell(function(c){ c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F8FC8'}}; });
+      /* כרטיס לכל שורה × חודש: כותרת, קיבוע, רשימת החשבוניות (קישור לתמונה), סה"כ — ואחריו התמונות */
+      var at={}, pr=1, cards=[], seen={};
+      G.forEach(function(g){ var nn=(g.paths||[]).map(function(p){ return names[p]||names['rep:'+String(p).split(':').pop()]||''; }).filter(Boolean), rn=nn.length?nn.join(' + '):(g.paths||[]).join(' + ');
+        ms.forEach(function(m){ var e=(g.m||{})[String(m)]; if(!e||!(e[1]||[]).length) return; cards.push({g:g,m:m,rn:rn,e:e}); }); });
+      cards.sort(function(a,b){ return a.m-b.m||(a.rn<b.rn?-1:a.rn>b.rn?1:0); });
+      cards.forEach(function(cd){
+        var g=cd.g, m=cd.m, docs=cd.e[1], tot=docs.reduce(function(t,x){ return t+(+x[3]||0); },0), lk=g.lk&&g.lk[String(m)], top=pr;
+        var h=ps.getCell(pr,1); h.value=cd.rn+' · '+MN[m]; h.font={bold:true,size:14,color:{argb:'FF1F8FC8'}}; pr++;
+        var note=[cd.rn+' · '+MN[m]];
+        if(lk&&lk[0]!=null){ ps.getCell(pr,1).value='🔒 קיבוע שונטל: '+nf(lk[0]); pr++; note.push('🔒 קיבוע שונטל: '+nf(lk[0])); }
+        note.push('חשבוניות בשונטל ('+docs.length+'):');
+        var lines=[];
+        docs.forEach(function(x){ var t='• '+(x[0]||'')+' · '+(x[1]||'')+' · '+dmy(x[2])+' · '+nf(+x[3]||0)+(x[4]&&x[4]!=='חשבונית מס'?' · '+x[4]:''); note.push(t); lines.push({r:pr,x:x,t:t}); pr++; });
+        ps.getCell(pr,1).value='סה"כ חשבוניות: '+nf(tot); ps.getCell(pr,1).font={bold:true}; note.push('סה"כ חשבוניות: '+nf(tot)); pr++;
+        if(lk&&lk[0]!=null&&Math.abs(lk[0]-tot)>1){ ps.getCell(pr,1).value='פער מול הקיבוע: '+nf(tot-lk[0]); ps.getCell(pr,1).font={color:{argb:'FFC00000'}}; note.push('פער מול הקיבוע: '+nf(tot-lk[0])); pr++; }
+        pr++;
+        docs.forEach(function(x,ix){ var C='מסמכים מהענן/', i=String(x[8]||'').indexOf(C), rel=i<0?null:String(x[8]).slice(i+C.length), im=rel?IM[rel]:null;
+          if(im&&im.length&&!at[rel]){ at[rel]=pr; var hh=ps.getCell(pr,1);
+            hh.value={text:(x[0]||'')+' · '+(x[1]||'')+' · '+dmy(x[2])+' · '+nf(+x[3]||0)+'   ↑ חזרה ל'+cd.rn,hyperlink:'#'+q2(PS)+'A'+top}; hh.font={bold:true,color:{argb:'FF0563C1'},underline:true}; pr++;
+            im.forEach(function(pg){ var W=760, H=Math.round(pg.h*W/pg.w), id=wb.addImage({buffer:pg.buf,extension:'jpeg'}); ps.addImage(id,{tl:{col:0,row:pr-1},ext:{width:W,height:H}}); pr+=Math.ceil(H/20)+1; });
+            pr+=2; }
+          var L=lines[ix], c=ps.getCell(L.r,1); c.value=rel&&at[rel]?{text:L.t,hyperlink:'#'+q2(PS)+'A'+at[rel]}:L.t+(rel?'  (לא נמצא בענן)':'  (אין קובץ)'); if(rel&&at[rel]) c.font={color:{argb:'FF0563C1'},underline:true}; });
+        pr+=2;
+        (g.paths||[]).forEach(function(p){ cellsOf(p,m).forEach(function(cl){ var k=cl.ws.id+'|'+cl.addr; if(seen[k]) return; seen[k]={ws:cl.ws,addr:cl.addr,note:note.slice(),top:top}; }); });
+      });
+      /* הערות שכתבנו בתאים במערכת (למשל «מחולק ל-12») — גם בתאים בלי חשבוניות */
+      Object.keys(D.cnote||{}).forEach(function(p){ Object.keys(D.cnote[p]||{}).forEach(function(m){ if(ms.indexOf(+m)<0||!D.cnote[p][m]) return;
+        cellsOf(p,m).forEach(function(cl){ var k=cl.ws.id+'|'+cl.addr; if(!seen[k]) seen[k]={ws:cl.ws,addr:cl.addr,note:[(names[p]||names['rep:'+String(p).split(':').pop()]||'')+' · '+MN[+m]],top:0}; seen[k].note.push('📝 '+D.cnote[p][m]); }); }); });
+      Object.keys(seen).forEach(function(k){ var o=seen[k]; if(o.top) o.note.push('','👆 לחיצה על התא — לחשבוניות');
+        o.ws.getCell(o.addr).note={texts:[{text:o.note.join('\n'),font:{size:10,name:'Arial'}}]};
+        var cc=o.ws.getCell(o.addr); (NL[o.ws.id]=NL[o.ws.id]||{})[(cc.row-1)+','+(cc.col-1)]=o.note.length;
+        if(o.top) (LINKS[o.ws.id]=LINKS[o.ws.id]||[]).push({ref:o.addr,loc:q2(PS)+'A'+o.top}); });
+      rows.forEach(function(r){ var row=ws.addRow([MN[r.m],r.rn,r.v,r.n,dmy(r.d),r.a,r.t,r.rel&&at[r.rel]?{text:'📄 לחשבונית',hyperlink:'#'+q2(PS)+'A'+at[r.rel]}:(r.rel?'לא נמצא בענן':'אין קובץ')]);
+        row.getCell(6).numFmt='#,##0.00'; if(r.rel&&at[r.rel]) row.getCell(8).font={color:{argb:'FF0563C1'},underline:true}; });
+      ws.autoFilter={from:'A1',to:'H'+(rows.length+1)};
+      return wb.xlsx.writeBuffer().then(function(xb){ return fixXlsx(xb,LINKS,NL); });
+    });
+  }).then(function(xb){
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([xb],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); a.download=name.replace(/\.xlsx$/i,'')+' — עם חשבוניות.xlsx'; a.setAttribute('data-pl-final','1'); document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },60000);
+    var nb=list.filter(function(r){ return !IM[r]; }).length; setSt('✓ ירד אקסל עם '+(list.length-nb)+' חשבוניות בתוכו (לשונית «חשבוניות» — לחיצה על «📄 לחשבונית»)'+(nb?' · '+nb+' לא נמצאו בענן':''),'ok');
+  }).catch(function(e){ setSt('⚠ האקסל עם החשבוניות לא ירד: '+e.message,'bad'); });
+}
 var DOC_MIME={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',heic:'image/heic'};
 function docView(name){
   var old=document.getElementById('docView'); if(old) old.remove();
@@ -2021,11 +2184,11 @@ function open(rest){
   return Promise.all([rpc('pl_get',{p_rest:rest}),rpc('pl_list')]).then(function(res){
     var g=res[0], a=res[1]||[];
     if(!g||!g.code) throw new Error('אין במערכת מסעדה כזו: '+rest);
-    var docs=g.docs||{}; BASE=(docs.data||{}).stamp; FILE_NAME=(((docs.data||{}).data||{}).meta||{}).fileName||'';
+    var docs=g.docs||{}; PL_DOCS=docs; BASE=(docs.data||{}).stamp; FILE_NAME=(((docs.data||{}).data||{}).meta||{}).fileName||'';
     PEEK={}; Object.keys(docs).forEach(function(k){ PEEK[k]={stamp:docs[k].stamp}; });
     VIEW=g.can_edit===false;   /* צפייה בלבד (pl_users.can_edit) — השרת כבר שלח את הנתונים במצב «לצפייה בלבד» וחוסם שמירה */
     var html=patch(build(rest==='asa'?asaWords(g.code):g.code,docs));
-    window.__PLC_BRIDGE={handle:makeHandle(),rest:rest,openDoc:openDoc,view:VIEW};
+    window.__PLC_BRIDGE={handle:makeHandle(),rest:rest,openDoc:openDoc,xlsDocs:xlsDocs,view:VIEW};
     if(VIEW) $('back').classList.add('hid');
     document.title=(g.title||'רווח והפסד')+' · ענן';
     $('rsel').innerHTML=a.map(function(x){ return '<option value="'+esc(x.rest)+'"'+(x.rest===rest?' selected':'')+'>'+esc(NAMES[x.rest]||x.rest)+'</option>'; }).join('');
