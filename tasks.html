@@ -647,12 +647,19 @@ document.addEventListener('pointerdown',function(){ notePerm(); setTimeout(sndBa
 /* במחשב חלון לא יכול לקפוץ לבד מעל חלונות אחרים. אם הוא מוסתר כשמגיע הזמן — הודעה אחת של Windows שנשארת עד שלוחצים,
    ולחיצה עליה מביאה את החלון האדום (10.12.2026, «לא קפצה הודעה במחשב»). כשהחלון גלוי — רק המסך האדום, בלי הודעה. */
 var alNote=null, alNoteId=null;
-function noteOff(){ if(alNote){ try{ alNote.close(); }catch(_){} alNote=null; } }
+var swR=null;
+function swReg(){ if(!('serviceWorker' in navigator)) return Promise.resolve(null); if(swR) return swR;
+  swR=navigator.serviceWorker.register('tasks-sw.js',{scope:'tasks'}).then(function(){ return navigator.serviceWorker.getRegistration('tasks'); }).catch(function(){ swR=null; return null; }); return swR; }
+function noteOff(){ if(alNote){ try{ alNote.close(); }catch(_){} alNote=null; } if(alNoteId==null) return; alNoteId=null;
+  swReg().then(function(r){ if(r&&r.getNotifications) return r.getNotifications({tag:'task-alarm'}).then(function(ns){ ns.forEach(function(n){ n.close(); }); }); }).catch(function(){}); }
 function noteOn(t){ if(!DESK||!('Notification' in window)||Notification.permission!=='granted') return;
   if(!document.hidden&&document.hasFocus()){ noteOff(); return; }
-  if(alNote&&alNoteId===String(t.id)) return; noteOff();
-  try{ alNote=new Notification('⏰ '+t.title,{body:'לחצי כאן כדי לפתוח: בוצע / נודניק / מועד אחר / ביטול',requireInteraction:true,tag:'task-alarm',renotify:true,icon:'tasks-192.png',dir:'rtl',lang:'he'}); alNoteId=String(t.id);
-    alNote.onclick=function(){ try{ window.focus(); }catch(_){} noteOff(); }; }catch(_){ alNote=null; } }
+  if(alNoteId===String(t.id)) return; noteOff(); alNoteId=String(t.id);
+  var o={body:'בוצע / נודניק — בכפתורים כאן. לחיצה על ההודעה פותחת את כל האפשרויות',requireInteraction:true,tag:'task-alarm',renotify:true,icon:'tasks-192.png',dir:'rtl',lang:'he'};
+  var plain=function(){ try{ alNote=new Notification('⏰ '+t.title,o); alNote.onclick=function(){ try{ window.focus(); }catch(_){} noteOff(); }; }catch(_){ alNote=null; } };
+  swReg().then(function(r){ if(!r||!r.showNotification){ plain(); return; }
+    var x={}; for(var k in o) x[k]=o[k]; x.actions=[{action:'done',title:'✓ בוצע'},{action:'sn10',title:'נודניק 10 דקות'}]; x.data={url:'tasks.html?a='+t.id};
+    return r.showNotification('⏰ '+t.title,x); }).catch(plain); }
 function notePerm(){ try{ if(DESK&&('Notification' in window)&&Notification.permission==='default') Notification.requestPermission(); }catch(_){} }
 window.addEventListener('focus',noteOff);
 /* 10.12.2026 («היה צליל אבל לא קפץ החלון»): בלי אישור הודעות של Windows אין מה שיקפוץ כשהחלון מוסתר — אומרים לה את זה בגלוי. */
@@ -747,7 +754,9 @@ function pushOn(){
         r.showNotification('🔔 התזכורות פועלות',{body:'ככה תקפוץ תזכורת של משימה',icon:'tasks-192.png',dir:'rtl',lang:'he',tag:'task-test'}); });
   }).catch(function(e){ toast('לא הופעל: '+(e&&e.message||e)); });
 }
-if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ var d=e.data||{}; if(d.type==='task-open'){ if(d.id) forced=d.id; load().catch(function(){}); } });
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ var d=e.data||{}; if(d.type==='task-open'){ if(d.id) forced=d.id; try{ window.focus(); }catch(_){} load().catch(function(){}); }
+  if(d.type==='task-act'&&d.id&&find(d.id)){ if(String(forced)===String(d.id)) forced=null; if(d.act==='done') doDone(d.id); else if(d.act==='sn10') doSnooze(d.id,new Date(Date.now()+6e5)); } });
+if(DESK) swReg();
 
 /* ---------- הפעלה ---------- */
 var started=false;
