@@ -45,6 +45,9 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
 #out.ok{border-color:var(--ok)}
 #out.q{border-color:var(--pri)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.man{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.man input{flex:1;min-width:0;min-height:44px;padding:8px 12px;font:inherit;font-size:16px;border:1px solid #c9c9d6;border-radius:12px;background:#fff;color:inherit}
+body.quick .man{display:none}
 /* רשימה */
 .t{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .t.late{border-color:var(--warn-line);background:var(--warn-bg)}
@@ -351,16 +354,41 @@ $('lists').addEventListener('click',function(e){
   var s=e.target.closest('[data-sn]'); if(!s) return;
   var id=s.getAttribute('data-sn'), t=find(id); if(!t) return;
   showOut('q','⏰ מתי להזכיר: «'+t.title+'»?',snoozeOpts().map(function(o){ return {l:o.l,f:function(){ hideOut(); doSnooze(id,o.d); }}; })
-    .concat([{l:'זמן אחר…',f:function(){ hideOut(); $('tx').value='תדחי את «'+t.title+'» ל'; $('tx').focus(); }}]));
+,manSnooze(id));
   $('out').scrollIntoView({block:'center',behavior:'smooth'});
 });
 
 /* ---------- רישום ---------- */
 var pending=null;   /* {said, asked} — שאלנו «למתי?» ומחכים לתשובה */
-function showOut(kind,text,chips){
-  var o=$('out'); o.className='card '+kind; o.innerHTML='<div>'+esc(text)+'</div>'+(chips&&chips.length?'<div class="chips"></div>':'');
+function showOut(kind,text,chips,manual){
+  var o=$('out'); o.className='card '+kind; o.innerHTML='<div>'+esc(text)+'</div>'+(chips&&chips.length?'<div class="chips"></div>':'')+
+    (manual?'<div class="man"><input id="manIn" type="text" autocomplete="off" enterkeyhint="done" placeholder="או לכתוב לבד: היום בשעה 10:35"><button class="sm" id="manOk">קביעה</button></div>':'');
   (chips||[]).forEach(function(c){ var b=document.createElement('button'); b.className='ghost sm'; b.textContent=c.l; b.onclick=c.f; o.querySelector('.chips').appendChild(b); });
+  if(manual){ var go=function(){ var v=$('manIn').value.trim(); if(!v){ $('manIn').focus(); return; } manual(v); };
+    $('manOk').onclick=go; $('manIn').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } }; }
 }
+/* זמן שהיא כותבת לבד (10.12.2026, «שורה שארשום בה ידנית, למשל: היום בשעה 10:35») — מובן כאן, בלי Claude.
+   יום: היום (ברירת מחדל) / מחר / מחרתיים / יום בשבוע / 12.12 ; שעה: 10:35 / ב-10 / בשעה 10 ; בלי שעה = 9:00. */
+function parseWhen(str){
+  var s=' '+String(str||'').replace(/[\u200e\u200f]/g,'')+' ', n=new Date(), d=new Date(n), dayGiven=false, h=null, mi=0, m;
+  m=s.match(/(\d{1,2})\s*:\s*(\d{2})/); if(m){ h=+m[1]; mi=+m[2]; s=s.replace(m[0],' '); }
+  m=s.match(/(\d{1,2})\s*[.\/]\s*(\d{1,2})(?:\s*[.\/]\s*(\d{2,4}))?/);
+  if(m){ var y=m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):n.getFullYear(); d=new Date(y,+m[2]-1,+m[1]); if(!m[3]&&d<new Date(n.getFullYear(),n.getMonth(),n.getDate())) d.setFullYear(y+1); dayGiven=true; s=s.replace(m[0],' '); }
+  else if(/מחרתיים/.test(s)){ d.setDate(d.getDate()+2); dayGiven=true; }
+  else if(/מחר/.test(s)){ d.setDate(d.getDate()+1); dayGiven=true; }
+  else if(/היום|הערב|הלילה/.test(s)){ dayGiven=true; }
+  else { var W=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת']; for(var i=0;i<7;i++) if(new RegExp('(יום|ביום|ב)\\s*'+W[i]+'|\\s'+W[i]+'\\s').test(s)){ var k=(i-n.getDay()+7)%7||7; d.setDate(d.getDate()+k); dayGiven=true; break; } }
+  if(h===null){ m=s.match(/(?:בשעה|ב-|ב)\s*(\d{1,2})(?!\d)/)||s.match(/(?:^|\s)(\d{1,2})(?=\s)/); if(m) h=+m[1]; }
+  if(h===null){ if(!dayGiven) return null; h=/הערב|בערב/.test(s)?19:/צהריים/.test(s)?13:9; }
+  else if(h<12&&/בערב|הערב|אחה"צ|אחר הצהריים|בלילה/.test(s)&&h>=1) h+=12;
+  if(h>23||mi>59||isNaN(d.getTime())) return null;
+  d.setHours(h,mi,0,0);
+  var isToday=d.toDateString()===n.toDateString();
+  if(d<=n&&isToday){ if(h<12&&new Date(d.getTime()+12*36e5)>n) d=new Date(d.getTime()+12*36e5); else if(!dayGiven) d.setDate(d.getDate()+1); }
+  if(d<=n) return null;
+  return d;
+}
+function manSnooze(id){ return function(v){ var d=parseWhen(v); if(!d){ toast('לא הבנתי את הזמן — כתבי למשל: היום בשעה 10:35, או: מחר 9:00'); return; } hideOut(); doSnooze(id,d); }; }
 function hideOut(){ $('out').className='card hid'; }
 function timeChips(send){ return [{l:'היום בערב',f:function(){ send('היום בערב'); }},{l:'מחר בבוקר',f:function(){ send('מחר בבוקר'); }},{l:'מחר בצהריים',f:function(){ send('מחר בצהריים'); }},
   {l:'בעוד שעה',f:function(){ send('בעוד שעה'); }},{l:'בלי זמן',f:function(){ send('בלי זמן'); }}]; }
@@ -368,7 +396,7 @@ function timeChips(send){ return [{l:'היום בערב',f:function(){ send('ה�
 function saveRaw(text){
   return api('POST','mc_tasks',{title:text.slice(0,200),detail:text.length>200?text:'',src:'app'},{'Prefer':'return=representation'}).then(function(r){
     var t=r&&r[0]; pending=null; $('tx').value='';
-    showOut('q','נשמר: «'+text.slice(0,80)+'» — בלי זמן. מתי להזכיר?',t?snoozeOpts().map(function(o){ return {l:o.l,f:function(){ hideOut(); doSnooze(t.id,o.d); }}; }):[]);
+    showOut('q','נשמר: «'+text.slice(0,80)+'» — בלי זמן. מתי להזכיר?',t?snoozeOpts().map(function(o){ return {l:o.l,f:function(){ hideOut(); doSnooze(t.id,o.d); }}; }):[],t?manSnooze(t.id):null);
     return load();
   });
 }
@@ -384,7 +412,7 @@ function send(text){
   call('/functions/v1/task-in','POST',body).then(function(r){
     if(!r||!r.ok||r.none) return saveRaw(pending?(pending.said+' — '+text):text);
     $('tx').value='';
-    if(r.ask){ pending={said:said,asked:r.ask}; showOut('q',(r.reply?r.reply+'\n\n':'')+r.ask,timeChips(send)); $('tx').placeholder='התשובה שלך…'; if(QUICK) setTimeout(quickMic,700); }
+    if(r.ask){ pending={said:said,asked:r.ask}; showOut('q',(r.reply?r.reply+'\n\n':'')+r.ask,timeChips(send),send); $('tx').placeholder='התשובה שלך…'; if(QUICK) setTimeout(quickMic,700); }
     else { pending=null; $('tx').placeholder='מה צריך לעשות ולמתי?'; var ids=r.ids||[];
       showOut('ok',r.reply||'נרשם',/נרשם/.test(r.reply||'')&&ids.length?[{l:'↩ ביטול',f:function(){ hideOut();
         Promise.all(ids.map(function(id){ return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}); })).then(function(){ toast('בוטל'); load(); }); }}]:[]);
