@@ -138,6 +138,7 @@ body.quick #tx{min-height:64px}
   <h1>✅ משימות <small id="clock"></small></h1>
 
   <div id="ntBan" class="banner hid" style="cursor:pointer"></div>
+  <div id="pipBan" class="banner hid" style="cursor:pointer">📌 הפס שתמיד מעל הכול סגור — לחיצה כאן פותחת אותו</div>
   <div id="sndBan" class="banner hid" style="cursor:pointer">🔇 הצלצול עוד לא פעיל בחלון הזה — לחצי כאן פעם אחת</div>
   <div id="pushBan" class="banner hid"></div>
 
@@ -202,7 +203,7 @@ body.quick #tx{min-height:64px}
     </div>
     <div class="hint">שני הקודים הם אישיים — מדביקים אותם רק כאן, לא בשום שיחה. <a href="#" id="poOff" style="color:inherit">ניתוק</a> (חוזרים להתראות הרגילות).</div>
   </div>
-  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a><span class="fx"> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="#" id="bPo" style="color:inherit">📱 צלצול חזק</a> · <a href="#" id="bSm" style="color:inherit">📩 SMS</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a></span> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a><span class="fx"> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a><span id="pipLk" class="hid"> · <a href="#" id="bPip" style="color:inherit">📌 פס תמיד למעלה</a></span> · <a href="#" id="bPo" style="color:inherit">📱 צלצול חזק</a> · <a href="#" id="bSm" style="color:inherit">📩 SMS</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a></span> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
 </div>
 
 <div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
@@ -658,6 +659,37 @@ function ntBan(){ var el=$('ntBan'); if(!DESK||!('Notification' in window)||Noti
 $('ntBan').onclick=function(){ if(Notification.permission==='denied'){ alert('ליד שורת הכתובת של החלון (או בשלוש הנקודות למעלה) ← «הגדרות אתר» / סמל המנעול ← «התראות» ← «אפשר». אחר כך לסגור ולפתוח את החלון.'); return; }
   Notification.requestPermission().then(function(){ ntBan(); if(Notification.permission==='granted'){ try{ var n=new Notification('✅ כך תקפוץ תזכורת',{body:'כשהחלון מוסתר — לחיצה כאן מביאה אותו',icon:'tasks-192.png',dir:'rtl',lang:'he'}); setTimeout(function(){ try{ n.close(); }catch(_){} },6000); }catch(_){} } }); };
 setTimeout(ntBan,800);
+/* 10.12.2026 (איילת בחרה «שניהם»): פס קטן שנשאר תמיד מעל כל החלונות (Document Picture-in-Picture, Chrome / Edge במחשב).
+   חלון רגיל לא יכול לקפוץ לבד; הפס כבר למעלה — בזמן משימה הוא נהיה אדום ומהבהב עם בוצע / נודניק.
+   הדפדפן מרשה לפתוח אותו רק בלחיצה, לכן: נפתח בלחיצה הראשונה בחלון, ואם נסגר — שורה שמציעה לפתוח. */
+var PIP=DESK&&('documentPictureInPicture' in window), pipW=null, pipSig='', pipTried=false;
+function pipWant(){ try{ return localStorage.getItem('tasks-pip')!=='0'; }catch(_){ return true; } }
+function pipSet(v){ try{ localStorage.setItem('tasks-pip',v?'1':'0'); }catch(_){} }
+function pipBan(){ $('pipLk').classList.toggle('hid',!PIP); $('pipBan').classList.toggle('hid',!(PIP&&pipWant()&&!pipW&&pipTried)); $('bPip').textContent=pipW?'📌 לסגור את הפס':'📌 פס תמיד למעלה'; }
+function pipOpen(){ if(!PIP||pipW) return; pipTried=true;
+  window.documentPictureInPicture.requestWindow({width:340,height:120}).then(function(w){ pipW=w; pipSig=''; pipSet(true);
+    var d=w.document; d.documentElement.dir='rtl'; d.documentElement.lang='he'; d.title='משימות';
+    var st=d.createElement('style'); st.textContent='html,body{margin:0;height:100%}body{font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#16141f;color:#f3f1fa;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 12px;box-sizing:border-box;overflow:hidden}'
+      +'#t{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#s{font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      +'#b{display:flex;gap:6px;flex-wrap:wrap}button{font:inherit;font-size:14px;font-weight:700;border:0;border-radius:10px;padding:7px 10px;cursor:pointer;background:#fff;color:#a30000}button.ok{background:#0b7a35;color:#fff}'
+      +'body.al{background:#c40000;color:#fff;animation:fl .8s steps(1) infinite}body.al #s{opacity:1}@keyframes fl{50%{background:#ff2a2a}}@media(prefers-reduced-motion:reduce){body.al{animation:none}}';
+    d.head.appendChild(st); d.body.innerHTML='<div id="t"></div><div id="s"></div><div id="b"></div>';
+    w.addEventListener('pagehide',function(){ pipW=null; pipBan(); }); pipUp(); pipBan(); },function(){ pipBan(); }); setTimeout(pipBan,1500); }
+function pipUp(){ if(!pipW) return; var d=pipW.document, R=ringing(), now=Date.now(), t=R[0]||null, nx=null;
+  if(!t) TK.forEach(function(x){ var m=effMs(x); if(m!=null&&m>now&&(!nx||m<effMs(nx))) nx=x; });
+  var sig=t?('a'+t.id+'/'+R.length):nx?('n'+nx.id+'/'+eff(nx)):'0'; if(sig===pipSig) return; pipSig=sig;
+  if(t&&$('alarm').classList.contains('hid')) checkAlarm();   /* הצלצול והמסך האדום מתחילים יחד עם הפס */
+  var B=d.getElementById('b'); B.innerHTML=''; d.body.className=t?'al':'';
+  if(!t){ d.getElementById('t').textContent=nx?('⏰ הבא: '+nx.title):'אין תזכורות קרובות'; d.getElementById('s').textContent=nx?fmtWhen(eff(nx)):''; return; }
+  d.getElementById('t').textContent='⏰ '+t.title; d.getElementById('s').textContent=R.length>1?('ועוד '+(R.length-1)+' מחכות'):'הגיע הזמן';
+  var add=function(l,cls,fn){ var x=d.createElement('button'); x.textContent=l; if(cls) x.className=cls; x.onclick=fn; B.appendChild(x); }, id=t.id, un=function(){ if(String(forced)===String(id)) forced=null; };
+  add('✓ בוצע','ok',function(){ un(); doDone(id); pipSig=''; pipUp(); });
+  snoozeOpts().slice(0,2).forEach(function(o,i){ add(o.l,'',function(){ un(); doSnooze(id,snoozeOpts()[i].d); pipSig=''; pipUp(); }); });
+  add('פתיחה','',function(){ try{ window.focus(); }catch(_){} }); }
+$('pipBan').onclick=pipOpen;
+$('bPip').onclick=function(e){ e.preventDefault(); if(pipW){ pipSet(false); try{ pipW.close(); }catch(_){} pipW=null; pipBan(); } else { pipSet(true); pipOpen(); } };
+document.addEventListener('pointerdown',function(e){ if(PIP&&pipWant()&&!pipW&&!pipTried&&!$('vApp').classList.contains('hid')&&!(e.target&&e.target.closest&&e.target.closest('#bPip'))) pipOpen(); },true);
+setInterval(pipUp,1000); setTimeout(pipBan,800);
 function checkAlarm(){
   if(!loaded||$('vApp').classList.contains('hid')) return;
   var R=ringing();
