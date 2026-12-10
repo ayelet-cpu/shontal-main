@@ -299,7 +299,7 @@ $('bMfa').onclick=function(){
 };
 function cfgSave(){ try{ localStorage.setItem('tasks-cfg',JSON.stringify(CFG)); }catch(_){} cfgDraw(); }
 function cfgDraw(){ var box=$('cfgSnd'); box.innerHTML='';
-  [['beep','צפצוף חד'],['bell','פעמון'],['siren','סירנה'],['soft','עדין']].forEach(function(x){ var b=document.createElement('button'); b.className=CFG.snd===x[0]?'sm':'ghost sm'; b.textContent=(CFG.snd===x[0]?'✓ ':'')+x[1];
+  [['marimba','🎵 מרימבה'],['harp','🎶 נבל'],['chimes','🎐 פעמוני רוח'],['box','🎼 תיבת נגינה'],['soft','עדין'],['bell','פעמון'],['beep','צפצוף חד'],['siren','סירנה']].forEach(function(x){ var b=document.createElement('button'); b.className=CFG.snd===x[0]?'sm':'ghost sm'; b.textContent=(CFG.snd===x[0]?'✓ ':'')+x[1];
     b.onclick=function(){ CFG.snd=x[0]; cfgSave(); unlock(); setTimeout(beep,60); }; box.appendChild(b); });
   $('cfgVol').value=CFG.vol; $('cfgVolN').textContent=CFG.vol+'%'; }
 function cfgVol(v){ CFG.vol=Math.max(5,Math.min(100,v)); cfgSave(); unlock(); setTimeout(beep,60); }
@@ -554,20 +554,27 @@ function unlock(){ try{ if(!actx){ var A=window.AudioContext||window.webkitAudio
 document.addEventListener('pointerdown',unlock,true); document.addEventListener('keydown',unlock,true);
 var CFG={snd:'beep',vol:60};
 try{ var c0=JSON.parse(localStorage.getItem('tasks-cfg')||'null'); if(c0){ if(SNDS_OK(c0.snd)) CFG.snd=c0.snd; if(c0.vol>=5&&c0.vol<=100) CFG.vol=c0.vol; } }catch(_){}
-function SNDS_OK(k){ return ['beep','bell','siren','soft'].indexOf(k)>=0; }
+function SNDS_OK(k){ return ['beep','bell','siren','soft','marimba','harp','chimes','box'].indexOf(k)>=0; }
 var bus=null, nextB=0;   /* bus = ערוץ הצלצול של המסך האדום (מנתקים אותו כדי להשתיק מה שכבר תוזמן) */
 function tone(type,f0,f1,at,dur,peak,T0,out){ var t=(T0==null?actx.currentTime:T0)+at, osc=actx.createOscillator(), g=actx.createGain(); osc.type=type;
   osc.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) osc.frequency.linearRampToValueAtTime(f1,t+dur);
   g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(.001,peak),t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   osc.connect(g); g.connect(out||actx.destination); osc.start(t); osc.stop(t+dur+.03); }
+/* צלילים נעימים (10.12.2026, איילת: «צליל יותר מעניין ונעים») — מנגינות קצרות; PER = כל כמה שניות המנגינה חוזרת */
+var PER={marimba:2.4,harp:2.8,chimes:3.2,box:3.4};
+function mel(type,notes,step,dur,v,T0,out,harm){ notes.forEach(function(f,i){ if(!f) return; tone(type,f,0,i*step,dur,v,T0,out); if(harm) tone('sine',f*harm,0,i*step,dur*.5,v*.25,T0,out); }); }
 function beep(T0,out){ if(!audioOk()) return; var v=CFG.vol/100;
+  if(CFG.snd==='marimba'){ mel('triangle',[523,659,784,1047,784,1047],.17,.42,v,T0,out,4); return; }
+  if(CFG.snd==='harp'){ mel('sine',[392,494,587,784,988,1175,988,784],.15,.9,v*.8,T0,out,2); return; }
+  if(CFG.snd==='chimes'){ mel('sine',[1319,1047,1568,1175,1760],.34,1.5,v*.7,T0,out,2.76); return; }
+  if(CFG.snd==='box'){ mel('triangle',[1047,1319,1568,1319,1760,1568,1319,1568],.24,.7,v*.75,T0,out,2); return; }
   if(CFG.snd==='bell'){ tone('sine',1318,0,0,1.1,v,T0,out); tone('sine',2637,0,0,.6,v*.35,T0,out); tone('sine',1047,0,.45,.8,v*.8,T0,out); }
   else if(CFG.snd==='siren'){ tone('sawtooth',600,1300,0,.55,v*.8,T0,out); tone('sawtooth',1300,600,.55,.55,v*.8,T0,out); }
   else if(CFG.snd==='soft'){ tone('sine',660,0,0,.35,v,T0,out); tone('sine',880,0,.4,.5,v,T0,out); }
   else { tone('square',880,0,0,.18,v*.8,T0,out); tone('square',1175,0,.22,.18,v*.8,T0,out); tone('square',880,0,.44,.18,v*.8,T0,out); } }
 /* הצלצול מתוזמן 90 שניות קדימה על השעון של השמע — כך הוא ממשיך גם כשהחלון ממוזער (הדפדפן מאט שם טיימרים לפעם בדקה) */
 function pump(){ unlock(); if(!audioOk()) return; if(!bus){ bus=actx.createGain(); bus.connect(actx.destination); nextB=0; }
-  var now=actx.currentTime; if(nextB<now) nextB=now+.05; while(nextB<now+90){ beep(nextB,bus); nextB+=1.3; } }
+  var now=actx.currentTime; if(nextB<now) nextB=now+.05; while(nextB<now+90){ beep(nextB,bus); nextB+=PER[CFG.snd]||1.3; } }
 function startSound(){ if(beepT) return; pump(); beepT=setInterval(function(){ pump(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',audioOk()); },1300);
   titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800);
   try{ if(navigator.setAppBadge) navigator.setAppBadge(1); }catch(_){} }
