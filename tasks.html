@@ -653,7 +653,7 @@ function swReg(){ if(!('serviceWorker' in navigator)) return Promise.resolve(nul
 function noteOff(){ if(alNote){ try{ alNote.close(); }catch(_){} alNote=null; } if(alNoteId==null) return; alNoteId=null;
   swReg().then(function(r){ if(r&&r.getNotifications) return r.getNotifications({tag:'task-alarm'}).then(function(ns){ ns.forEach(function(n){ n.close(); }); }); }).catch(function(){}); }
 function noteOn(t){ if(!DESK||!('Notification' in window)||Notification.permission!=='granted') return;
-  if(!document.hidden&&document.hasFocus()){ noteOff(); return; }
+  if((!document.hidden&&document.hasFocus())||pipW){ noteOff(); return; }   /* 10.12.2026 איילת («קפץ ב-3-4 מקומות שונים»): מקום אחד בלבד — חלון בחזית = המסך האדום; אחרת הפס; ורק כשאין פס — הודעת Windows */
   if(alNoteId===String(t.id)) return; noteOff(); alNoteId=String(t.id);
   var o={body:'בוצע / נודניק — בכפתורים כאן. לחיצה על ההודעה פותחת את כל האפשרויות',requireInteraction:true,tag:'task-alarm',renotify:true,icon:'tasks-192.png',dir:'rtl',lang:'he'};
   var plain=function(){ try{ alNote=new Notification('⏰ '+t.title,o); alNote.onclick=function(){ try{ window.focus(); }catch(_){} noteOff(); }; }catch(_){ alNote=null; } };
@@ -685,7 +685,8 @@ function pipOpen(){ if(!PIP||pipW) return; pipTried=true;
       +'body.al{background:#c40000;color:#fff;animation:fl .8s steps(1) infinite}body.al #s{opacity:1}@keyframes fl{50%{background:#ff2a2a}}@media(prefers-reduced-motion:reduce){body.al{animation:none}}';
     d.head.appendChild(st); d.body.innerHTML='<div id="t"></div><div id="s"></div><div id="b"></div>';
     w.addEventListener('pagehide',function(){ pipW=null; pipBan(); }); pipUp(); pipBan(); },function(){ pipBan(); }); setTimeout(pipBan,1500); }
-function pipUp(){ if(!pipW) return; var d=pipW.document, R=ringing(), now=Date.now(), t=R[0]||null, nx=null;
+function pipUp(){ if(!pipW) return; var d=pipW.document, R=ringing(), now=Date.now(), front=!document.hidden&&document.hasFocus(), t=front?null:(R[0]||null), nx=null;
+  if(front&&R.length){ if($('alarm').classList.contains('hid')) checkAlarm(); if(pipSig!=='f'){ pipSig='f'; d.body.className=''; d.getElementById('b').innerHTML=''; d.getElementById('t').textContent='⏰ '+R[0].title; d.getElementById('s').textContent='בחלון המשימות'; } return; }
   if(!t) TK.forEach(function(x){ var m=effMs(x); if(m!=null&&m>now&&(!nx||m<effMs(nx))) nx=x; });
   var sig=t?('a'+t.id+'/'+R.length):nx?('n'+nx.id+'/'+eff(nx)):'0'; if(sig===pipSig) return; pipSig=sig;
   if(t&&$('alarm').classList.contains('hid')) checkAlarm();   /* הצלצול והמסך האדום מתחילים יחד עם הפס */
