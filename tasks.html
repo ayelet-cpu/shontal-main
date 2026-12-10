@@ -348,7 +348,10 @@ $('smCopy').onclick=function(){ if(!confirm('ליצור כתובת חדשה ל-S
     prompt('העתיקי את הכתובת:',u); }).catch(function(e){ toast('לא הצליח: '+e.message); }); };
 function poState(){ return rpc('pushover_state',{}).then(function(r){ r=r||{}; $('poSt').textContent=r.set?(r.on?'✅ מחובר — התזכורות מצלצלות דרך Pushover.':'מחובר אבל כבוי.'):'עוד לא מחובר.'; },function(){ $('poSt').textContent=''; }); }
 $('bPo').onclick=function(e){ e.preventDefault(); var c=$('po'); c.classList.toggle('hid'); if(!c.classList.contains('hid')){ poState(); c.scrollIntoView({behavior:'smooth',block:'start'}); } };
-$('poOk').onclick=function(){ var u=$('poU').value.trim(), t=$('poT').value.trim(); if(!u||!t){ toast('צריך להדביק את שני הקודים'); return; }
+$('poOk').onclick=function(){ var cl=function(x){ return String(x||'').replace(/[^A-Za-z0-9]/g,''); }, u=cl($('poU').value), t=cl($('poT').value); if(!u||!t){ toast('צריך להדביק את שני הקודים'); return; }
+  var bad=[]; if(u.length!==30) bad.push('בשדה הראשון (User Key) יש '+u.length+' תווים'); if(t.length!==30) bad.push('בשדה השני (API Token) יש '+t.length+' תווים');
+  if(bad.length){ $('poSt').textContent='⚠ '+bad.join(' · ')+' — צריך בדיוק 30. מחקי את השדה והעתיקי שוב רק את הקוד.'; toast(bad.join(' · ')); return; }
+  if(u===t){ $('poSt').textContent='⚠ אותו קוד הודבק בשני השדות — אלה שני קודים שונים.'; toast('אותו קוד בשני השדות'); return; }
   rpc('pushover_set',{p_user:u,p_token:t}).then(function(m){ toast(String(m||'נשמר')); if(/^נשמר/.test(String(m))){ $('poU').value=''; $('poT').value=''; } poState(); }).catch(function(e){ toast('לא הצליח: '+e.message); }); };
 $('poOff').onclick=function(e){ e.preventDefault(); if(!confirm('לנתק את הצלצול החזק? התזכורות יחזרו להתראה הרגילה.')) return;
   rpc('pushover_set',{p_user:'',p_token:''}).then(function(m){ toast(String(m||'נותק')); poState(); }).catch(function(e){ toast('לא הצליח: '+e.message); }); };
