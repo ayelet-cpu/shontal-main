@@ -47,7 +47,6 @@ input,textarea{font:inherit;width:100%;padding:12px 14px;border-radius:12px;bord
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .man{display:flex;gap:8px;margin-top:10px;align-items:stretch}
 .man input{flex:1;min-width:0;min-height:44px;padding:8px 12px;font:inherit;font-size:16px;border:1px solid #c9c9d6;border-radius:12px;background:#fff;color:inherit}
-body.quick .man{display:none}
 /* רשימה */
 .t{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .t.late{border-color:var(--warn-line);background:var(--warn-bg)}
@@ -57,14 +56,31 @@ body.quick .man{display:none}
 .t.late .wh{color:var(--bad);font-weight:600}
 .t button{min-height:44px;min-width:48px;padding:6px 10px;font-size:19px}
 .t .dn{background:var(--ok);color:#fff}
+/* קבצים מצורפים */
+#att{margin-top:10px}
+.fchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px dashed var(--pri);border-radius:10px;padding:4px 6px 4px 10px;font-size:14px}
+.fchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fchip button{min-height:30px;min-width:30px;padding:0 6px;font-size:14px;background:transparent;color:var(--mut)}
+#bAtt{font-size:20px;min-width:52px;padding:6px 8px}
+body.dragging #cap{outline:3px dashed var(--pri);outline-offset:2px}
+.t.drop{outline:3px dashed var(--pri);outline-offset:1px}
+.t .b{cursor:pointer}
+.t .fl{font-size:15px;min-width:44px;padding:6px 6px}
+.frow{display:flex;gap:8px;margin-top:8px}
+.frow .fo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+#viewer{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:10px;cursor:zoom-out}
+#viewer img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+#alFiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#alFiles button{min-height:40px;padding:6px 12px;font-size:15px;background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.6)}
 .empty{color:var(--mut);text-align:center;padding:18px 8px}
 .banner{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .banner b{display:block;margin-bottom:6px}
 .banner ol{margin:6px 0 10px;padding-inline-start:20px}
-/* חלון ההקלטה המהירה (rec.html): רק מיקרופון ← אישור מה נרשם ← נסגר לבד */
-body.quick h1,body.quick #lists,body.quick #foot,body.quick #cfg,body.quick #qk,body.quick #sm,body.quick #sndBan,body.quick #pushBan{display:none!important}
+/* חלון «הקלטת משימה» (rec.html) — 10.12.2026: נשאר פתוח, עם רשימת התזכורות והצלצול; בלי הכותרת והקישורים */
+body.quick h1,body.quick #qk,body.quick #sm,body.quick #pushBan,body.quick .fx{display:none!important}
 body.quick #vApp{padding-top:10px}
-body.quick #out{font-size:21px;font-weight:700;line-height:1.45;white-space:pre-line}
+body.quick #out{font-weight:600}
+body.quick h2{margin-top:16px}
 body.quick #tx{min-height:64px}
 #toast{position:fixed;inset-inline:14px;bottom:calc(18px + env(safe-area-inset-bottom));background:#1c1a2e;color:#fff;padding:12px 16px;border-radius:12px;text-align:center;z-index:40;box-shadow:0 6px 24px #0006}
 /* כניסה */
@@ -124,7 +140,10 @@ body.quick #tx{min-height:64px}
     <div class="row">
       <button id="bMic" class="hid" aria-label="הקלטה">🎤</button>
       <button id="bSend">שמירה</button>
+      <button id="bAtt" class="ghost" aria-label="צירוף קובץ או תמונה" title="צירוף קובץ או תמונה">📎</button>
+      <input id="fIn" type="file" multiple class="hid">
     </div>
+    <div id="att" class="chips hid"></div>
     <div class="hint" id="micHint"></div>
   </div>
   <div id="out" class="card hid"></div>
@@ -162,7 +181,7 @@ body.quick #tx{min-height:64px}
     <div class="row" style="margin-top:12px"><button id="smCopy">📋 העתקת כתובת חדשה ל-SMS</button></div>
     <div class="hint">הכתובת היא מפתח אישי — לא לשלוח אותה לאף אחד.</div>
   </div>
-  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="#" id="bSm" style="color:inherit">📩 SMS</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a><span class="fx"> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="#" id="bSm" style="color:inherit">📩 SMS</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a></span> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
 </div>
 
 <div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
@@ -170,11 +189,13 @@ body.quick #tx{min-height:64px}
   <div id="alTitle"></div>
   <div id="alSub"></div>
   <div id="alMore"></div>
+  <div id="alFiles"></div>
   <button id="alSound" class="hid">🔊 הקישי להפעלת הצלצול</button>
   <button id="alDone">✓ בוצע</button>
   <div class="lbl">נודניק — להזכיר לי שוב:</div>
   <div class="sn" id="alSn"></div>
 </div>
+<div id="viewer" class="hid"><img id="vwImg" alt=""></div>
 <div id="toast" class="hid"></div>
 
 <script>
@@ -307,10 +328,11 @@ function eff(t){ return t.snooze_until||t.remind_at||null; }
 function effMs(t){ var e=eff(t); return e?new Date(e).getTime():null; }
 
 /* ---------- המשימות ---------- */
-var TK=[], loaded=false;
+var TK=[], loaded=false, FM={};   /* FM = קבצים מצורפים לפי משימה (בלי התוכן) */
 function load(){
   return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic&done=eq.false&deleted=eq.false&or=(src.in.(app,claude),and(by_claude.is.false,remind_at.not.is.null,topic.not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')))&order=remind_at.asc.nullslast,id.desc&limit=300')
-    .then(function(r){ TK=r||[]; loaded=true; render(); checkAlarm(); clearNotifs(); });
+    .then(function(r){ return api('GET','mc_task_files?select=id,task_id,name,mime,bytes&deleted=eq.false&order=id.asc&limit=1000').then(function(f){ return [r,f]; },function(){ return [r,null]; }); })
+    .then(function(a){ TK=a[0]||[]; if(a[1]){ FM={}; a[1].forEach(function(f){ (FM[f.task_id]=FM[f.task_id]||[]).push(f); }); } loaded=true; render(); checkAlarm(); clearNotifs(); });
 }
 /* התראה של משימה שכבר טופלה (בוצע / נודניק, גם ממכשיר אחר) — נסגרת, שלא תישאר תלויה על המסך */
 function clearNotifs(){ try{ if(!('serviceWorker' in navigator)) return;
@@ -321,6 +343,7 @@ function row(t,late){
   var e=eff(t), wh=e?fmtWhen(e):(t.due?('עד '+t.due.split('-').reverse().slice(0,2).join('.')):'בלי זמן');
   return '<div class="t'+(late?' late':'')+'" data-id="'+t.id+'"><div class="b"><div class="ti">'+(t.urgent?'❗ ':'')+esc(t.title)+(t.repeat?' 🔁':'')+'</div>'+
     '<div class="wh">'+esc(wh)+(t.rest?' · '+esc(t.rest):'')+'</div></div>'+
+    ((FM[t.id]||[]).length?'<button class="ghost fl" data-fl="'+t.id+'" aria-label="קבצים מצורפים">📎'+FM[t.id].length+'</button>':'')+
     '<button class="ghost" data-sn="'+t.id+'" aria-label="נודניק / שינוי זמן">⏰</button><button class="dn" data-dn="'+t.id+'" aria-label="בוצע">✓</button></div>';
 }
 function render(){
@@ -351,6 +374,8 @@ function snoozeOpts(){
 }
 $('lists').addEventListener('click',function(e){
   var d=e.target.closest('[data-dn]'); if(d){ doDone(d.getAttribute('data-dn')); return; }
+  var f=e.target.closest('[data-fl]')||(!e.target.closest('button')&&e.target.closest('.t[data-id]'));
+  if(f){ showFiles(f.getAttribute('data-fl')||f.getAttribute('data-id')); $('out').scrollIntoView({block:'center',behavior:'smooth'}); return; }
   var s=e.target.closest('[data-sn]'); if(!s) return;
   var id=s.getAttribute('data-sn'), t=find(id); if(!t) return;
   showOut('q','⏰ מתי להזכיר: «'+t.title+'»?',snoozeOpts().map(function(o){ return {l:o.l,f:function(){ hideOut(); doSnooze(id,o.d); }}; })
@@ -361,7 +386,7 @@ $('lists').addEventListener('click',function(e){
 /* ---------- רישום ---------- */
 var pending=null;   /* {said, asked} — שאלנו «למתי?» ומחכים לתשובה */
 function showOut(kind,text,chips,manual){
-  var o=$('out'); o.className='card '+kind; o.innerHTML='<div>'+esc(text)+'</div>'+(chips&&chips.length?'<div class="chips"></div>':'')+
+  filesFor=null; var o=$('out'); o.className='card '+kind; o.innerHTML='<div>'+esc(text)+'</div>'+(chips&&chips.length?'<div class="chips"></div>':'')+
     (manual?'<div class="man"><input id="manIn" type="text" autocomplete="off" enterkeyhint="done" placeholder="או לכתוב לבד: היום בשעה 10:35"><button class="sm" id="manOk">קביעה</button></div>':'');
   (chips||[]).forEach(function(c){ var b=document.createElement('button'); b.className='ghost sm'; b.textContent=c.l; b.onclick=c.f; o.querySelector('.chips').appendChild(b); });
   if(manual){ var go=function(){ var v=$('manIn').value.trim(); if(!v){ $('manIn').focus(); return; } manual(v); };
@@ -389,39 +414,103 @@ function parseWhen(str){
   return d;
 }
 function manSnooze(id){ return function(v){ var d=parseWhen(v); if(!d){ toast('לא הבנתי את הזמן — כתבי למשל: היום בשעה 10:35, או: מחר 9:00'); return; } hideOut(); doSnooze(id,d); }; }
-function hideOut(){ $('out').className='card hid'; }
+function hideOut(){ filesFor=null; $('out').className='card hid'; }
+
+/* ---------- קבצים ותמונות למשימה (10.12.2026: «לגרור קובץ לשם שיתווסף לתזכורת, או להדביק תמונה») ----------
+   גרירה / הדבקה / 📎: על שורה של משימה — מצורף אליה; בכל מקום אחר — מחכה למשימה שנכתבת עכשיו ומצורף כשהיא נשמרת. */
+var PF=[], filesFor=null, fTarget=null, MAXF=8*1024*1024;
+function appHidden(){ return $('vApp').classList.contains('hid'); }
+function fsize(n){ return n>=1048576?(Math.round(n/104857.6)/10)+'MB':Math.max(1,Math.round(n/1024))+'KB'; }
+function readFile(f){ return new Promise(function(res,rej){
+  if(f.size>MAXF) return rej(new Error('«'+f.name+'» גדול מדי (עד 8MB)'));
+  var nm=f.name||'קובץ', d=new Date();
+  if(/^image\.(png|jpe?g|gif|webp)$/i.test(nm)) nm='תמונה '+d.getDate()+'.'+(d.getMonth()+1)+' '+p2(d.getHours())+'.'+p2(d.getMinutes())+nm.slice(nm.lastIndexOf('.'));
+  var fr=new FileReader(); fr.onerror=function(){ rej(new Error('לא הצלחתי לקרוא את «'+nm+'»')); };
+  fr.onload=function(){ var u=String(fr.result), i=u.indexOf(','); res({name:nm,mime:f.type||'application/octet-stream',bytes:f.size,content:u.slice(i+1)}); };
+  fr.readAsDataURL(f); }); }
+function readAll(files){ return Promise.all(files.map(function(f){ return readFile(f).catch(function(e){ toast(e.message); return null; }); })).then(function(a){ return a.filter(Boolean); }); }
+function drawAtt(){ var a=$('att'); a.innerHTML=''; a.classList.toggle('hid',!PF.length);
+  PF.forEach(function(f,i){ var c=document.createElement('span'); c.className='fchip'; c.innerHTML='<span>📎 '+esc(f.name)+'</span>';
+    var x=document.createElement('button'); x.textContent='✕'; x.setAttribute('aria-label','הסרה'); x.onclick=function(){ PF.splice(i,1); drawAtt(); }; c.appendChild(x); a.appendChild(c); }); }
+function addPending(files){ return readAll(files).then(function(a){ if(!a.length) return; PF=PF.concat(a); drawAtt(); toast('📎 יצורף למשימה כשתשמרי'); $('tx').focus(); }); }
+function upload(id,a){ return Promise.all(a.map(function(f){ return api('POST','mc_task_files',{task_id:Number(id),name:f.name,mime:f.mime,bytes:f.bytes,content:f.content},{'Prefer':'return=minimal'}); })); }
+function attachTo(id,files){ var t=find(id); return readAll(files).then(function(a){ if(!a.length) return;
+  toast('📎 מצרפת…'); return upload(id,a).then(function(){ toast('📎 צורף'+(t?' ל«'+t.title.slice(0,40)+'»':'')); return load(); },function(e){ toast('הקובץ לא נשמר: '+e.message); })
+    .then(function(){ if(filesFor===String(id)) showFiles(id); }); }); }
+/* הקבצים שחיכו — למשימה שנשמרה עכשיו */
+function flush(id){ if(!PF.length||!id) return Promise.resolve(); var a=PF; PF=[]; drawAtt();
+  return upload(id,a).then(function(){ toast('📎 הקובץ צורף למשימה'); },function(e){ PF=a.concat(PF); drawAtt(); toast('הקובץ לא נשמר: '+e.message+' — הוא נשאר כאן, נסי שוב'); }); }
+function openFile(f){ toast('פותחת…');
+  api('GET','mc_task_files?id=eq.'+f.id+'&select=name,mime,content').then(function(r){ var x=r&&r[0]; if(!x) throw new Error('לא נמצא');
+    var b=atob(x.content), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
+    var url=URL.createObjectURL(new Blob([u],{type:x.mime}));
+    if(/^image\//.test(x.mime)){ $('vwImg').src=url; $('viewer').classList.remove('hid'); }
+    else { var a=document.createElement('a'); a.href=url; a.download=x.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); },60000); toast('הקובץ ירד למחשב: '+x.name); }
+  }).catch(function(e){ toast('לא נפתח: '+e.message); }); }
+$('viewer').onclick=function(){ this.classList.add('hid'); try{ URL.revokeObjectURL($('vwImg').src); }catch(_){} $('vwImg').removeAttribute('src'); };
+function showFiles(id){ var t=find(id); if(!t) return; var L=FM[id]||[], o=$('out'); o.className='card q';
+  o.innerHTML='<div><b>'+esc(t.title)+'</b></div>'+(t.detail&&t.detail!==t.title?'<div class="hint">'+esc(t.detail)+'</div>':'')+
+    '<div class="hint">'+(L.length?'קבצים מצורפים — לחיצה פותחת:':'אין קבצים מצורפים. אפשר לגרור לכאן קובץ, להדביק תמונה, או:')+'</div><div id="flist"></div>'+
+    '<div class="chips"><button class="sm" id="flAdd">＋ צירוף קובץ</button><button class="ghost sm" id="flX">סגירה</button></div>';
+  L.forEach(function(f){ var r=document.createElement('div'); r.className='frow';
+    var b=document.createElement('button'); b.className='ghost sm fo'; b.innerHTML='📎 <bdi>'+esc(f.name)+'</bdi> · '+fsize(f.bytes); b.onclick=function(){ openFile(f); };
+    var x=document.createElement('button'); x.className='ghost sm'; x.textContent='✕'; x.setAttribute('aria-label','הסרת הקובץ');
+    x.onclick=function(){ if(!confirm('להסיר את הקובץ «'+f.name+'» מהמשימה?')) return;
+      api('PATCH','mc_task_files?id=eq.'+f.id,{deleted:true},{'Prefer':'return=minimal'}).then(function(){ return load(); }).then(function(){ toast('הוסר'); if(find(id)) showFiles(id); else hideOut(); },function(e){ toast('לא הוסר: '+e.message); }); };
+    r.appendChild(b); r.appendChild(x); $('flist').appendChild(r); });
+  $('flAdd').onclick=function(){ fTarget=String(id); $('fIn').click(); }; $('flX').onclick=hideOut;
+  filesFor=String(id); }
+$('bAtt').onclick=function(){ fTarget=null; $('fIn').click(); };
+$('fIn').onchange=function(){ var fs=[].slice.call(this.files||[]); this.value=''; if(!fs.length) return; if(fTarget) attachTo(fTarget,fs); else addPending(fs); };
+function hasFiles(e){ var t=e.dataTransfer&&e.dataTransfer.types; return !!t&&[].indexOf.call(t,'Files')>=0; }
+var dragRow=null;
+function dragMark(el){ if(dragRow&&dragRow!==el) dragRow.classList.remove('drop'); dragRow=el||null; if(el) el.classList.add('drop'); }
+function dragEnd(){ document.body.classList.remove('dragging'); dragMark(null); }
+document.addEventListener('dragover',function(e){ if(!hasFiles(e)||appHidden()) return; e.preventDefault(); try{ e.dataTransfer.dropEffect='copy'; }catch(_){}
+  var r=e.target.closest?e.target.closest('.t[data-id]'):null; dragMark(r); document.body.classList.toggle('dragging',!r); });
+document.addEventListener('dragleave',function(e){ if(!e.relatedTarget) dragEnd(); });
+document.addEventListener('drop',function(e){ if(!hasFiles(e)||appHidden()) return; e.preventDefault();
+  var el=e.target.closest?e.target:null, r=el&&el.closest('.t[data-id]'), inOut=el&&el.closest('#out'); dragEnd();
+  var fs=[].slice.call(e.dataTransfer.files||[]); if(!fs.length) return;
+  if(r) attachTo(r.getAttribute('data-id'),fs); else if(filesFor&&inOut) attachTo(filesFor,fs); else addPending(fs); });
+/* הדבקת תמונה (צילום מסך) — Ctrl+V בכל מקום בחלון; טקסט רגיל מודבק כרגיל */
+document.addEventListener('paste',function(e){ var cd=e.clipboardData, fs=cd&&cd.files?[].slice.call(cd.files):[]; if(!fs.length||appHidden()) return;
+  e.preventDefault(); if(filesFor&&!$('out').classList.contains('hid')) attachTo(filesFor,fs); else addPending(fs); });
 function timeChips(send){ return [{l:'היום בערב',f:function(){ send('היום בערב'); }},{l:'מחר בבוקר',f:function(){ send('מחר בבוקר'); }},{l:'מחר בצהריים',f:function(){ send('מחר בצהריים'); }},
   {l:'בעוד שעה',f:function(){ send('בעוד שעה'); }},{l:'בלי זמן',f:function(){ send('בלי זמן'); }}]; }
 /* רשת / Claude לא זמינים — המשפט נשמר כמשימה בלי זמן, שלא ילך לאיבוד */
 function saveRaw(text){
   return api('POST','mc_tasks',{title:text.slice(0,200),detail:text.length>200?text:'',src:'app'},{'Prefer':'return=representation'}).then(function(r){
-    var t=r&&r[0]; pending=null; $('tx').value='';
+    var t=r&&r[0]; pending=null; $('tx').value=''; if(t) flush(t.id).then(function(){ load().catch(function(){}); });
     showOut('q','נשמר: «'+text.slice(0,80)+'» — בלי זמן. מתי להזכיר?',t?snoozeOpts().map(function(o){ return {l:o.l,f:function(){ hideOut(); doSnooze(t.id,o.d); }}; }):[],t?manSnooze(t.id):null);
     return load();
   });
 }
 var busy=false;
-var QUICK=/rec\.html$/.test(location.pathname), quickT=null, closeT=null;
+var QUICK=/rec\.html$/.test(location.pathname), quickT=null, spoke=false;
 function quickMic(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); }
-if(QUICK){ document.body.classList.add('quick'); document.addEventListener('pointerdown',function(){ clearTimeout(closeT); },true); }
+if(QUICK) document.body.classList.add('quick');
 function send(text){
   text=String(text||'').trim(); if(!text||busy) return;
   busy=true; $('bSend').disabled=true; $('bSend').textContent='רושמת…';
   var body={text:text}; if(pending) body.pending=pending;
-  var said=pending?pending.said:text;
+  var said=pending?pending.said:text, bySpeech=spoke; spoke=false;
   call('/functions/v1/task-in','POST',body).then(function(r){
     if(!r||!r.ok||r.none) return saveRaw(pending?(pending.said+' — '+text):text);
     $('tx').value='';
-    if(r.ask){ pending={said:said,asked:r.ask}; showOut('q',(r.reply?r.reply+'\n\n':'')+r.ask,timeChips(send),send); $('tx').placeholder='התשובה שלך…'; if(QUICK) setTimeout(quickMic,700); }
+    if(r.ask){ pending={said:said,asked:r.ask}; showOut('q',(r.reply?r.reply+'\n\n':'')+r.ask,timeChips(send),send); $('tx').placeholder='התשובה שלך…'; if(QUICK&&bySpeech) setTimeout(quickMic,700); }
     else { pending=null; $('tx').placeholder='מה צריך לעשות ולמתי?'; var ids=r.ids||[];
       showOut('ok',r.reply||'נרשם',/נרשם/.test(r.reply||'')&&ids.length?[{l:'↩ ביטול',f:function(){ hideOut();
         Promise.all(ids.map(function(id){ return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}); })).then(function(){ toast('בוטל'); load(); }); }}]:[]);
-      if(QUICK){ $('cap').classList.add('hid'); window.scrollTo(0,0); clearTimeout(closeT); closeT=setTimeout(function(){ try{ window.close(); }catch(_){} },6000); } }
+      if(ids.length&&PF.length) return flush(ids[0]).then(load); }
     return load();
   }).catch(function(){ return saveRaw(pending?(pending.said+' — '+text):text).catch(function(e){ showOut('q','לא נשמר — אין חיבור לרשת. המשפט נשאר בתיבה, נסי שוב.'); }); })
   .then(function(){ busy=false; $('bSend').disabled=false; $('bSend').textContent='שמירה'; });
 }
-$('bSend').onclick=function(){ stopRec(); send($('tx').value); };
+$('bSend').onclick=function(){ stopRec(); clearTimeout(quickT); var v=$('tx').value.trim();
+  /* רק קובץ, בלי מילים — המשימה נקראת על שם הקובץ */
+  if(!v&&PF.length&&!busy){ saveRaw(PF[0].name.replace(/\.[a-z0-9]{2,5}$/i,'')).catch(function(){ toast('לא נשמר — אין חיבור לרשת'); }); return; }
+  send(v); };
 $('tx').addEventListener('keydown',function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); $('bSend').click(); } });
 
 /* הקלטה: איפה שהדפדפן יודע (מחשב / אנדרואיד) — כפתור 🎤; באייפון — המיקרופון של המקלדת */
@@ -436,7 +525,7 @@ if(SR&&!(isIOS()&&IOS_SR_OFF)){
   $('bMic').onclick=function(){
     if(rec){ stopRec(); return; }
     rec=new SR(); rec.lang='he-IL'; rec.interimResults=true; rec.continuous=!isIOS(); recBase=$('tx').value?$('tx').value+' ':'';
-    rec.onresult=function(ev){ var s=''; for(var i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; $('tx').value=recBase+s;
+    rec.onresult=function(ev){ var s=''; for(var i=0;i<ev.results.length;i++) s+=ev.results[i][0].transcript; $('tx').value=recBase+s; spoke=true;
       /* הקלטה מהירה: שתיקה של שתי שניות = סיימתי, נשמר לבד */
       if(QUICK){ clearTimeout(quickT); quickT=setTimeout(function(){ if($('tx').value.trim()) $('bSend').click(); },2000); } };
     rec.onend=function(){ rec=null; $('bMic').classList.remove('rec'); $('micHint').style.cssText=''; $('micHint').textContent='🎤 לחצי ודברי. אפשר גם להקליד. Enter שומר.'; $('tx').placeholder='מה צריך לעשות ולמתי?'; };
@@ -476,11 +565,10 @@ function startSound(){ if(beepT) return; pump(); beepT=setInterval(function(){ p
   try{ if(navigator.setAppBadge) navigator.setAppBadge(1); }catch(_){} }
 function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle;
   if(bus){ try{ bus.disconnect(); }catch(_){} bus=null; } try{ if(navigator.clearAppBadge) navigator.clearAppBadge(); }catch(_){} }
-function sndBan(){ if(QUICK) return; unlock(); $('sndBan').classList.toggle('hid',audioOk()); }
+function sndBan(){ unlock(); $('sndBan').classList.toggle('hid',audioOk()); }
 $('sndBan').onclick=function(){ unlock(); setTimeout(function(){ beep(); sndBan(); },80); };
 document.addEventListener('pointerdown',function(){ setTimeout(sndBan,150); },true);
 function checkAlarm(){
-  if(QUICK){ $('alarm').classList.add('hid'); return; }   /* חלון ההקלטה לא מצלצל — זה התפקיד של «משימות» */
   if(!loaded||$('vApp').classList.contains('hid')) return;
   var R=ringing();
   if(!R.length){ curAl=null; $('alarm').classList.add('hid'); stopSound(); return; }
@@ -488,6 +576,7 @@ function checkAlarm(){
   $('alTitle').textContent=t.title;
   $('alSub').textContent=[t.rest,'נקבע ל'+fmtWhen(eff(t))].filter(Boolean).join(' · ');
   $('alMore').textContent=R.length>1?('ועוד '+(R.length-1)+' משימות מחכות'):'';
+  $('alFiles').innerHTML=''; (FM[t.id]||[]).forEach(function(f){ var b=document.createElement('button'); b.textContent='📎 '+f.name; b.onclick=function(){ openFile(f); }; $('alFiles').appendChild(b); });
   $('alSn').innerHTML=''; snoozeOpts().forEach(function(o){ var b=document.createElement('button'); b.textContent=o.l; b.onclick=function(){ if(String(forced)===String(t.id)) forced=null; doSnooze(t.id,o.d); }; $('alSn').appendChild(b); });
   $('alarm').classList.remove('hid'); $('alSound').classList.toggle('hid',audioOk()); startSound();
 }
@@ -532,7 +621,7 @@ function start(){
   /* קיצור «🎤 הקלטת משימה»: האייקון הנפרד (rec.html) או ‎?mic=1 — נפתח ישר על המיקרופון */
   if(/rec\.html$/.test(location.pathname)||/[?&]mic=1/.test(location.search)){
     if(/[?&]mic=1/.test(location.search)){ try{ history.replaceState(null,'',location.pathname); }catch(_){} }
-    if(QUICK&&!isIOS()){ try{ var w=430,h=330; window.resizeTo(w,h); window.moveTo(screen.availWidth-w-16,screen.availHeight-h-16); }catch(_){} }
+    if(QUICK&&!isIOS()){ try{ var w=430,h=Math.min(700,screen.availHeight-60); window.resizeTo(w,h); window.moveTo(screen.availWidth-w-16,screen.availHeight-h-16); }catch(_){} }
     var micGo=function(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); };
     var micOv=function(txt){ if(document.getElementById('recOv')) return; var ov=document.createElement('button'); ov.id='recOv'; ov.textContent=txt;
       ov.style.cssText='position:fixed;inset:0;z-index:30;border-radius:0;font-size:34px;font-weight:700;background:#4f3fd6;color:#fff;width:100%;height:100%';
