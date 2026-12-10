@@ -190,7 +190,18 @@ body.quick #tx{min-height:64px}
     <div class="row" style="margin-top:12px"><button id="smCopy">📋 העתקת כתובת חדשה ל-SMS</button></div>
     <div class="hint">הכתובת היא מפתח אישי — לא לשלוח אותה לאף אחד.</div>
   </div>
-  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a><span class="fx"> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="#" id="bSm" style="color:inherit">📩 SMS</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a></span> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
+  <div id="po" class="card hid" style="margin-top:18px">
+    <b>📱 צלצול חזק באייפון (Pushover)</b>
+    <div class="hint" id="poSt">בודקת…</div>
+    <div class="hint">כשזה מחובר: בזמן המשימה האייפון מצלצל שוב ושוב, כל חצי דקה, עד שלוחצים — גם כשהוא נעול. בוצע או נודניק כאן באפליקציה עוצרים את הצלצול.</div>
+    <div style="margin-top:12px;display:grid;gap:8px">
+      <input id="poU" type="password" autocomplete="off" dir="ltr" placeholder="User Key" aria-label="User Key" style="padding:12px;border-radius:12px;border:1px solid #8884;background:transparent;color:inherit;font-size:16px">
+      <input id="poT" type="password" autocomplete="off" dir="ltr" placeholder="API Token" aria-label="API Token" style="padding:12px;border-radius:12px;border:1px solid #8884;background:transparent;color:inherit;font-size:16px">
+      <div class="row"><button id="poOk">שמירה ובדיקה</button></div>
+    </div>
+    <div class="hint">שני הקודים הם אישיים — מדביקים אותם רק כאן, לא בשום שיחה. <a href="#" id="poOff" style="color:inherit">ניתוק</a> (חוזרים להתראות הרגילות).</div>
+  </div>
+  <p class="hint" id="foot" style="text-align:center;margin-top:26px"><a href="#" id="bCfg" style="color:inherit">⚙ הגדרות צלצול</a><span class="fx"> · <a href="#" id="bQk" style="color:inherit">🎤 לחיצה אחת באייפון</a> · <a href="#" id="bPo" style="color:inherit">📱 צלצול חזק</a> · <a href="#" id="bSm" style="color:inherit">📩 SMS</a> · <a href="mission.html" style="color:inherit">לדף הבית המלא</a></span> · <a href="#" id="bOut" style="color:inherit">יציאה</a></p>
 </div>
 
 <div id="alarm" class="hid" role="alertdialog" aria-live="assertive">
@@ -333,6 +344,12 @@ $('smCopy').onclick=function(){ if(!confirm('ליצור כתובת חדשה ל-S
     var done=function(){ toast('הכתובת ל-SMS הועתקה'); };
     if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(u).then(done,function(){ prompt('העתיקי את הכתובת:',u); });
     prompt('העתיקי את הכתובת:',u); }).catch(function(e){ toast('לא הצליח: '+e.message); }); };
+function poState(){ return rpc('pushover_state',{}).then(function(r){ r=r||{}; $('poSt').textContent=r.set?(r.on?'✅ מחובר — התזכורות מצלצלות דרך Pushover.':'מחובר אבל כבוי.'):'עוד לא מחובר.'; },function(){ $('poSt').textContent=''; }); }
+$('bPo').onclick=function(e){ e.preventDefault(); var c=$('po'); c.classList.toggle('hid'); if(!c.classList.contains('hid')){ poState(); c.scrollIntoView({behavior:'smooth',block:'start'}); } };
+$('poOk').onclick=function(){ var u=$('poU').value.trim(), t=$('poT').value.trim(); if(!u||!t){ toast('צריך להדביק את שני הקודים'); return; }
+  rpc('pushover_set',{p_user:u,p_token:t}).then(function(m){ toast(String(m||'נשמר')); if(/^נשמר/.test(String(m))){ $('poU').value=''; $('poT').value=''; } poState(); }).catch(function(e){ toast('לא הצליח: '+e.message); }); };
+$('poOff').onclick=function(e){ e.preventDefault(); if(!confirm('לנתק את הצלצול החזק? התזכורות יחזרו להתראה הרגילה.')) return;
+  rpc('pushover_set',{p_user:'',p_token:''}).then(function(m){ toast(String(m||'נותק')); poState(); }).catch(function(e){ toast('לא הצליח: '+e.message); }); };
 $('bOut').onclick=function(e){ e.preventDefault(); clearS(); showLogin(); };
 
 /* ---------- זמן ---------- */
