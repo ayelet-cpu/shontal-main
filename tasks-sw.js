@@ -9,20 +9,29 @@ self.addEventListener('fetch', function (e) {
 });
 function isApp(u) { return /\/(tasks|rec)\.html/.test(u || ''); }
 function taskId(url) { var m = /[?&]a=(\d+)/.exec(url || ''); return m ? m[1] : null; }
+/* 11.12.2026 (איילת: «במחשב לא קפץ כלום… רק כשפתחתי את האפליקציה»; «במחשב לא צריך צליל ארוך»): גם המחשב מקבל מהענן.
+   במחשב: אם חלון «משימות» פתוח — הוא מטפל (מסך אדום / פס / הודעה שלו, מקום אחד בלבד), וההודעה של כאן נסגרת מיד.
+   אם החלון סגור — הודעת Windows רגילה (צליל קצר של Windows) עם «בוצע» / «נודניק 10 דקות». באייפון — בלי שינוי. */
+var DESK = !/iPhone|iPad|Mobi|Android/.test(self.navigator.userAgent);
 self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
   var url = d.url || 'tasks.html';
-  e.waitUntil(Promise.all([
-    self.registration.showNotification(d.title || 'משימות', {
-      body: d.body || '', tag: d.tag || 'task', renotify: true, requireInteraction: true,
-      icon: 'tasks-192.png', badge: 'tasks-192.png', dir: 'rtl', lang: 'he', vibrate: [400, 150, 400, 150, 400], data: { url: url }
-    }),
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
+    var apps = cs.filter(function (c) { return isApp(c.url); });
     /* אם האפליקציה פתוחה — המסך האדום עולה מיד, בלי ללחוץ על ההתראה */
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
-      cs.forEach(function (c) { if (isApp(c.url)) c.postMessage({ type: 'task-open', id: d.task ? taskId(url) : null }); });
-    })
-  ]));
+    apps.forEach(function (c) { c.postMessage({ type: 'task-open', id: d.task ? taskId(url) : null }); });
+    if (DESK && d.task && apps.length) {
+      return self.registration.showNotification(d.title || 'משימות', { tag: 'task-push', silent: true, body: '' })
+        .then(function () { return self.registration.getNotifications({ tag: 'task-push' }); })
+        .then(function (ns) { ns.forEach(function (n) { n.close(); }); });
+    }
+    var o = { body: d.body || '', tag: d.tag || 'task', renotify: true, requireInteraction: true,
+      icon: 'tasks-192.png', badge: 'tasks-192.png', dir: 'rtl', lang: 'he', data: { url: url } };
+    if (DESK) { if (d.task) { o.tag = 'task-alarm'; o.actions = [{ action: 'done', title: '✓ בוצע' }, { action: 'sn10', title: 'נודניק 10 דקות' }]; } }
+    else o.vibrate = [400, 150, 400, 150, 400];
+    return self.registration.showNotification(d.title || 'משימות', o);
+  }));
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
