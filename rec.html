@@ -391,7 +391,7 @@ function row(t,late){
   return '<div class="t'+(late?' late':'')+'" data-id="'+t.id+'"><div class="b"><div class="ti">'+(t.urgent?'❗ ':'')+esc(t.title)+(t.repeat?' 🔁':'')+'</div>'+
     '<div class="wh">'+esc(wh)+(t.rest?' · '+esc(t.rest):'')+'</div></div>'+
     ((FM[t.id]||[]).length?'<button class="ghost fl" data-fl="'+t.id+'" aria-label="קבצים מצורפים">📎'+FM[t.id].length+'</button>':'')+
-    '<button class="ghost" data-sn="'+t.id+'" aria-label="נודניק / שינוי זמן">⏰</button><button class="dn" data-dn="'+t.id+'" aria-label="בוצע">✓</button></div>';
+    '<button class="ghost" data-ed="'+t.id+'" aria-label="עריכה">✏️</button><button class="ghost" data-sn="'+t.id+'" aria-label="נודניק / שינוי זמן">⏰</button><button class="dn" data-dn="'+t.id+'" aria-label="בוצע">✓</button></div>';
 }
 function render(){
   var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[]};
@@ -422,6 +422,7 @@ function snoozeOpts(){
 }
 $('lists').addEventListener('click',function(e){
   var d=e.target.closest('[data-dn]'); if(d){ doDone(d.getAttribute('data-dn')); return; }
+  var ed=e.target.closest('[data-ed]'); if(ed){ showEdit(ed.getAttribute('data-ed')); $('out').scrollIntoView({block:'center',behavior:'smooth'}); return; }
   var f=e.target.closest('[data-fl]')||(!e.target.closest('button')&&e.target.closest('.t[data-id]'));
   if(f){ showFiles(f.getAttribute('data-fl')||f.getAttribute('data-id')); $('out').scrollIntoView({block:'center',behavior:'smooth'}); return; }
   var s=e.target.closest('[data-sn]'); if(!s) return;
@@ -431,6 +432,19 @@ $('lists').addEventListener('click',function(e){
   $('out').scrollIntoView({block:'center',behavior:'smooth'});
 });
 
+/* 11.12.2026 (איילת: «תן לי אפשרות לערוך משימה לאחר שנשמרה»): ✏️ בשורה — שם המשימה והפרטים; הזמן — ב-⏰ כמו קודם. */
+function showEdit(id){ var t=find(id); if(!t) return; filesFor=null; var o=$('out'); o.className='card q';
+  o.innerHTML='<div>✏️ עריכת משימה</div><input id="edT" type="text" autocomplete="off" style="width:100%;margin-top:8px">'+
+    '<textarea id="edD" rows="3" placeholder="פרטים (לא חובה)" style="width:100%;margin-top:8px"></textarea>'+
+    '<div class="chips"><button class="sm" id="edOk">שמירה</button><button class="ghost sm" id="edTime">⏰ שינוי זמן</button><button class="ghost sm" id="edX">ביטול</button></div>';
+  $('edT').value=t.title||''; $('edD').value=t.detail||''; $('edT').focus();
+  $('edX').onclick=hideOut;
+  $('edTime').onclick=function(){ showOut('q','⏰ מתי להזכיר: «'+t.title+'»?',snoozeOpts().map(function(x){ return {l:x.l,f:function(){ hideOut(); doSnooze(id,x.d); }}; }),manSnooze(id)); };
+  var go=function(){ var ti=$('edT').value.trim(), de=$('edD').value.trim(); if(!ti){ $('edT').focus(); return; }
+    hideOut(); t.title=ti; t.detail=de; render();
+    api('PATCH','mc_tasks?id=eq.'+id,{title:ti.slice(0,200),detail:de},{'Prefer':'return=minimal'}).then(function(){ toast('נשמר'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); };
+  $('edOk').onclick=go; $('edT').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } };
+}
 /* ---------- רישום ---------- */
 var pending=null;   /* {said, asked} — שאלנו «למתי?» ומחכים לתשובה */
 function showOut(kind,text,chips,manual){
