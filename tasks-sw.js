@@ -42,7 +42,7 @@ self.addEventListener('notificationclick', function (e) {
     var act = e.action;
     e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
       var hit = cs.filter(function (c) { return isApp(c.url); });
-      if (!hit.length) return self.clients.openWindow(url);
+      if (!hit.length) return self.clients.openWindow(url + (url.indexOf('?') < 0 ? '?' : '&') + 'act=' + act);   /* 11.12: החלון סגור — הפעולה עוברת בכתובת ומתבצעת כשהדף עולה */
       hit[0].postMessage({ type: 'task-act', act: act, id: id });
     }));
     return;
