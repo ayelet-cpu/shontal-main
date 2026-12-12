@@ -571,6 +571,11 @@ var busy=false;
 var QUICK=/rec\.html$/.test(location.pathname), quickT=null, spoke=false;
 function quickMic(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); }
 if(QUICK) document.body.classList.add('quick');
+/* 12.12.2026 (איילת: «כן, תוסיף»): באייפון — משימה חדשה עם זמן מפעילה מיד את הקיצור «משיכת משימות»,
+   שיוצר ממנה תזכורת «דחופה» (מצלצלת כמו שעון). המסך קופץ לשנייה ל«קיצורים». */
+function phonePull(ids){ try{ if(!isIOS()||!ids||!ids.length) return; var now=Date.now();
+  var has=ids.some(function(id){ var t=find(id); var w=t&&Date.parse(t.snooze_until||t.remind_at||''); return w&&w>now; });
+  if(has) setTimeout(function(){ location.href='shortcuts://run-shortcut?name='+encodeURIComponent('משיכת משימות'); },900); }catch(e){} }
 function send(text){
   text=String(text||'').trim(); if(!text||busy) return;
   busy=true; $('bSend').disabled=true; $('bSend').textContent='רושמת…';
@@ -583,7 +588,7 @@ function send(text){
     else { pending=null; $('tx').placeholder='מה צריך לעשות ולמתי?'; var ids=r.ids||[];
       showOut('ok',r.reply||'נרשם',/נרשם/.test(r.reply||'')&&ids.length?[{l:'↩ ביטול',f:function(){ hideOut();
         Promise.all(ids.map(function(id){ return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}); })).then(function(){ toast('בוטל'); load(); }); }}]:[]);
-      if(ids.length&&PF.length) return flush(ids[0]).then(load); }
+      if(ids.length&&PF.length) return flush(ids[0]).then(load).then(function(){ phonePull(ids); }); return load().then(function(){ phonePull(ids); }); }
     return load();
   }).catch(function(){ return saveRaw(pending?(pending.said+' — '+text):text).catch(function(e){ showOut('q','לא נשמר — אין חיבור לרשת. המשפט נשאר בתיבה, נסי שוב.'); }); })
   .then(function(){ busy=false; $('bSend').disabled=false; $('bSend').textContent='שמירה'; });
