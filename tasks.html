@@ -113,6 +113,7 @@ body.quick #tx{min-height:64px}
 #alarm #alPickB,#alarm #alOff{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.75);font-size:17px;min-height:48px}
 #alarm .lbl{font-size:16px;opacity:.95;margin-top:6px}
 #alSound{background:transparent!important;color:#fff!important;border:2px dashed #fff;font-size:17px!important;min-height:48px!important}
+.ring{display:block;margin-top:12px;padding:16px;border-radius:14px;background:#d93025;color:#fff;font-size:20px;font-weight:700;text-align:center;text-decoration:none}
 </style>
 </head>
 <body>
@@ -571,11 +572,16 @@ var busy=false;
 var QUICK=/rec\.html$/.test(location.pathname), quickT=null, spoke=false;
 function quickMic(){ var b=$('bMic'); if(b&&!b.classList.contains('hid')){ if(!b.classList.contains('rec')) b.click(); } else $('tx').focus(); }
 if(QUICK) document.body.classList.add('quick');
-/* 12.12.2026 (איילת: «כן, תוסיף»): באייפון — משימה חדשה עם זמן מפעילה מיד את הקיצור «משיכת משימות»,
-   שיוצר ממנה תזכורת «דחופה» (מצלצלת כמו שעון). המסך קופץ לשנייה ל«קיצורים». */
+/* 12.12.2026 (איילת: «כן, תוסיף»; אחר כך «כן» לכפתור): באייפון — משימה חדשה עם זמן מציגה כפתור «🔔 לצלצול בטלפון».
+   האייפון לא מרשה לדף לפתוח את «קיצורים» לבד (נבדק 12.12 — רק בלחיצת אצבע), לכן כפתור. הוא מריץ את «משיכת משימות»,
+   שיוצר תזכורת «דחופה» (מצלצלת כמו שעון). בלי לחיצה — המשימה תגיע בפתיחת וואטסאפ הבאה. */
 function phonePull(ids){ try{ if(!isIOS()||!ids||!ids.length) return; var now=Date.now();
   var has=ids.some(function(id){ var t=find(id); var w=t&&Date.parse(t.snooze_until||t.remind_at||''); return w&&w>now; });
-  if(has) setTimeout(function(){ location.href='shortcuts://run-shortcut?name='+encodeURIComponent('משיכת משימות'); },900); }catch(e){} }
+  var o=$('out'); if(!has||!o||o.querySelector('.ring')) return;
+  var a=document.createElement('a'); a.className='ring'; a.textContent='🔔 לצלצול בטלפון';
+  a.href='shortcuts://run-shortcut?name='+encodeURIComponent('משיכת משימות');
+  a.onclick=function(){ setTimeout(function(){ a.remove(); },1500); };
+  o.appendChild(a); }catch(e){} }
 function send(text){
   text=String(text||'').trim(); if(!text||busy) return;
   busy=true; $('bSend').disabled=true; $('bSend').textContent='רושמת…';
