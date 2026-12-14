@@ -203,7 +203,7 @@ body.quick #tx{min-height:64px}
   <div id="tbar"></div>
   <div id="tman" class="card hid" style="margin-top:10px">
     <b>🏷 הנושאים שלי</b>
-    <div class="hint">אותה רשימה בטלפון, במחשב ובדף הבית. לחיצה על העיגול מחליפה צבע. «דחוף תמיד» = כל משימה חדשה בנושא מצלצלת כמו שעון. קישור = כפתור ↗ בכל משימה של הנושא (למשל לבקרת השכר).</div>
+    <div class="hint">אותה רשימה בטלפון, במחשב ובדף הבית. לחיצה על העיגול מחליפה צבע. «אסור לפספס» = כל משימה חדשה בנושא מצלצלת כמו שעון וחוזרת כל חצי שעה עד שמסמנים בוצע. קישור = כפתור ↗ בכל משימה של הנושא (למשל לבקרת השכר).</div>
     <div id="tmList"></div>
     <div class="man"><input id="tmNew" type="text" autocomplete="off" placeholder="נושא חדש, למשל: שכר אסא" enterkeyhint="done"><button class="sm" id="tmAdd">＋ הוספה</button></div>
     <div class="row" style="display:flex;gap:8px;margin-top:12px"><button id="tmSave" style="flex:1">שמירה</button><button id="tmX" class="ghost">סגירה</button></div>
@@ -503,7 +503,7 @@ function tmOpen(){ TMW=TOP.map(function(n){ var c=tCfg(n); return {o:n,n:n,c:c.c
 function tmDraw(){ var box=$('tmList'); box.innerHTML='';
   TMW.forEach(function(x,i){ var r=document.createElement('div'); r.className='tr';
     r.innerHTML='<button class="dot" style="background:'+x.c+'" aria-label="צבע"></button><input type="text" autocomplete="off"><button class="ghost" aria-label="למעלה">↑</button><button class="ghost" aria-label="מחיקה">🗑</button>'+
-      '<div class="ex"><label><input type="checkbox"'+(x.urg?' checked':'')+'> דחוף תמיד</label><input type="url" dir="ltr" placeholder="קישור (לא חובה)"></div>';
+      '<div class="ex"><label><input type="checkbox"'+(x.urg?' checked':'')+'> ❗ אסור לפספס</label><input type="url" dir="ltr" placeholder="קישור (לא חובה)"></div>';
     var q=r.querySelectorAll('input'), bs=r.querySelectorAll('button');
     q[0].value=x.n; q[0].oninput=function(){ x.n=this.value; }; q[1].onchange=function(){ x.urg=this.checked; }; q[2].value=x.url; q[2].oninput=function(){ x.url=this.value.trim(); };
     bs[0].onclick=function(){ var k=PAL.indexOf(x.c); x.c=PAL[(k+1)%PAL.length]; this.style.background=x.c; };
@@ -656,14 +656,15 @@ $('lists').addEventListener('click',function(e){
 function showEdit(id){ var t=find(id); if(!t) return; filesFor=null; var o=$('out'); o.className='card q';
   o.innerHTML='<div>✏️ עריכת משימה</div><input id="edT" type="text" autocomplete="off" style="width:100%;margin-top:8px">'+
     '<textarea id="edD" rows="3" placeholder="פרטים (לא חובה)" style="width:100%;margin-top:8px"></textarea>'+
+    '<label class="note" style="display:flex;gap:8px;align-items:center;font-weight:600"><input id="edU" type="checkbox" style="width:22px;height:22px"'+(t.urgent?' checked':'')+'> ❗ אסור לפספס — מצלצל כמו שעון וחוזר כל חצי שעה עד שמסמנים בוצע</label>'+
     '<select id="edTp" class="sel" aria-label="נושא"><option value="">🏷 בלי נושא</option>'+TOP.concat(t.topic&&TOP.indexOf(t.topic)<0?[t.topic]:[]).map(function(n){ return '<option'+(n===t.topic?' selected':'')+'>'+esc(n)+'</option>'; }).join('')+'</select>'+
     '<div class="chips"><button class="sm" id="edOk">שמירה</button><button class="ghost sm" id="edTime">⏰ שינוי זמן</button><button class="ghost sm" id="edX">ביטול</button></div>';
   $('edT').value=t.title||''; $('edD').value=t.detail||''; $('edT').focus();
   $('edX').onclick=hideOut;
   $('edTime').onclick=function(){ showOut('q','⏰ מתי להזכיר: «'+t.title+'»?',snoozeOpts().map(function(x){ return {l:x.l,f:function(){ hideOut(); doSnooze(id,x.d); }}; }),manSnooze(id)); };
-  var go=function(){ var ti=$('edT').value.trim(), de=$('edD').value.trim(), tp=$('edTp').value; if(!ti){ $('edT').focus(); return; }
-    hideOut(); t.title=ti; t.detail=de; t.topic=tp; render();
-    api('PATCH','mc_tasks?id=eq.'+id,{title:ti.slice(0,200),detail:de,topic:tp},{'Prefer':'return=minimal'}).then(function(){ toast('נשמר'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); };
+  var go=function(){ var ti=$('edT').value.trim(), de=$('edD').value.trim(), tp=$('edTp').value, ug=$('edU').checked; if(!ti){ $('edT').focus(); return; }
+    hideOut(); t.title=ti; t.detail=de; t.topic=tp; t.urgent=ug; render();
+    api('PATCH','mc_tasks?id=eq.'+id,{title:ti.slice(0,200),detail:de,topic:tp,urgent:ug},{'Prefer':'return=minimal'}).then(function(){ toast('נשמר'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); };
   $('edOk').onclick=go; $('edT').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } };
 }
 /* ---------- רישום ---------- */
@@ -852,7 +853,7 @@ if(SR&&!(isIOS()&&IOS_SR_OFF)){
 /* ---------- שעון מעורר ---------- */
 var DESK=!isIOS()&&!/Mobi|Android/.test(navigator.userAgent);
 var forced=null, curAl=null, actx=null, beepT=null, titleT=null, baseTitle=document.title;
-function ringing(){ var now=Date.now(); return TK.filter(function(t){ var m=effMs(t); return m!=null&&m<=now&&(now-m<RING_H*36e5||String(t.id)===String(forced)); })
+function ringing(){ var now=Date.now(); return TK.filter(function(t){ var m=effMs(t); return m!=null&&m<=now&&(now-m<RING_H*36e5||(t.urgent&&now-m<7*864e5)||String(t.id)===String(forced)); })
   .sort(function(a,b){ return (String(b.id)===String(forced))-(String(a.id)===String(forced))||effMs(a)-effMs(b); }); }
 function audioOk(){ return actx&&actx.state==='running'; }
 function unlock(){ try{ if(!actx){ var A=window.AudioContext||window.webkitAudioContext; if(A) actx=new A(); } if(actx&&actx.state!=='running') actx.resume(); ownLoad(); }catch(_){} }
