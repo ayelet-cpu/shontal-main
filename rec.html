@@ -311,6 +311,12 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 #cap:focus-within::before{animation:edge 3s linear infinite}
 @keyframes edge{50%{opacity:.35}}
 #out:not(.hid){animation:rise .45s var(--ez)}
+#out{position:relative;padding-inline-end:48px}
+#out .oX{position:absolute;top:8px;inset-inline-end:8px;width:34px;min-width:34px;min-height:34px;padding:0;border-radius:50%;font-size:20px;line-height:1;background:var(--panel2);color:var(--mut);border:1px solid var(--line);display:grid;place-items:center;transition:color .2s,border-color .2s,transform .2s}
+#out .oX:hover{color:var(--ink);border-color:var(--pri);transform:rotate(90deg)}
+#out .oBar{position:absolute;bottom:0;inset-inline:14px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--pri2),var(--pri));transform-origin:right;animation:oBar 12s linear forwards}
+#out.hold .oBar{animation-play-state:paused}
+@keyframes oBar{to{transform:scaleX(0)}}
 /* גרירה ומחיקה */
 .t .grip{flex:none;display:grid;place-items:center;width:28px;height:40px;margin-inline-start:-4px;color:var(--mut);opacity:.55;cursor:grab;touch-action:none;border-radius:8px}
 .t .grip svg{width:16px;height:16px}
@@ -1027,6 +1033,7 @@ function showOut(kind,text,chips,manual){
   filesFor=null; var o=$('out'); o.className='card '+kind; o.innerHTML='<div>'+esc(text)+'</div>'+(chips&&chips.length?'<div class="chips"></div>':'')+
     (manual?'<div class="man"><input id="manIn" type="text" autocomplete="off" enterkeyhint="done" placeholder="או לכתוב לבד: היום בשעה 10:35"><button class="sm" id="manOk">קביעה</button></div>':'');
   (chips||[]).forEach(function(c){ var b=document.createElement('button'); b.className='ghost sm'; b.textContent=c.l; b.onclick=c.f; o.querySelector('.chips').appendChild(b); });
+  outClose(kind==='ok');
   if(manual){ var go=function(){ var v=$('manIn').value.trim(); if(!v){ $('manIn').focus(); return; } manual(v); };
     $('manOk').onclick=go; $('manIn').onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } }; }
 }
@@ -1071,7 +1078,16 @@ function parseWhen(str){
   return d;
 }
 function manSnooze(id){ return function(v){ var d=parseWhen(v); if(!d){ toast('לא הבנתי את הזמן — כתבי למשל: היום בשעה 10:35, או: מחר 9:00'); return; } hideOut(); doSnooze(id,d); }; }
-function hideOut(){ filesFor=null; $('out').className='card hid'; }
+function hideOut(){ filesFor=null; clearTimeout(outT); $('out').className='card hid'; }
+/* 14.12.2026 (איילת: «אין כפתור שמירה והוא פשוט נתקע למעלה»): בכל חלון הודעה — כפתור × לסגירה; «נרשם» נסגר לבד אחרי 12 שניות
+   (פס שמתקצר מראה כמה זמן נשאר; עצירה כשהעכבר / האצבע על החלון — כדי שאפשר יהיה לבחור נושא) */
+var outT=null;
+function outClose(auto){ var o=$('out'), x=document.createElement('button'); x.className='oX'; x.setAttribute('aria-label','סגירה'); x.title='סגירה'; x.textContent='×';
+  x.onclick=function(){ hideOut(); }; o.appendChild(x); clearTimeout(outT); var old=o.querySelector('.oBar'); if(old) old.remove();
+  if(!auto) return; var bar=document.createElement('i'); bar.className='oBar'; o.appendChild(bar); var stamp=o.__stamp=Date.now();
+  var arm=function(ms){ clearTimeout(outT); outT=setTimeout(function(){ if(o.__stamp===stamp&&!o.matches(':hover')&&!o.contains(document.activeElement)) hideOut(); else arm(3000); },ms); };
+  o.onpointerenter=function(){ o.classList.add('hold'); }; o.onpointerleave=function(){ o.classList.remove('hold'); };
+  arm(12000); }
 
 /* ---------- קבצים ותמונות למשימה (10.12.2026: «לגרור קובץ לשם שיתווסף לתזכורת, או להדביק תמונה») ----------
    גרירה / הדבקה / 📎: על שורה של משימה — מצורף אליה; בכל מקום אחר — מחכה למשימה שנכתבת עכשיו ומצורף כשהיא נשמרת. */
