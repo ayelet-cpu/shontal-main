@@ -236,7 +236,8 @@ body.quick #top h1{font-size:20px}
 .t.must{border-color:color-mix(in srgb,var(--hot) 60%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--hot) 25%,transparent),0 14px 30px -18px var(--hot)}
 #lists.anim .t{animation:rise .55s var(--ez) both}
 @keyframes rise{from{opacity:0;transform:translateY(10px);filter:blur(3px)}}
-.t .hd{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer}
+.t .hd{display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;-webkit-touch-callout:none}
+#lists .t[data-g] .hd{cursor:grab;-webkit-user-select:none;user-select:none}
 .t .chk{flex:none;width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border-radius:50%;border:2px solid #4a4390;background:transparent;display:grid;place-items:center;transition:border-color .25s,background .25s}
 .t .chk svg{width:15px;height:15px;opacity:0;color:var(--ok);transition:opacity .2s}
 .t .chk:hover{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}.t .chk:hover svg{opacity:1}
@@ -273,6 +274,43 @@ body.quick #top h1{font-size:20px}
 .ev{border-color:var(--line);border-inline-start-color:var(--ok);background:color-mix(in srgb,var(--card) 60%,transparent)}
 .cnav button{background:var(--panel2);border:1px solid var(--line);color:var(--ink)}
 .h{border-color:var(--line)}
+/* אנימציות (14.12.2026, «מה עם אנימציות?») */
+html{background:radial-gradient(700px 380px at 100% 0%,rgba(139,123,255,.16),transparent 70%),var(--bg) fixed}
+body{background:transparent}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;opacity:.55;
+  background:radial-gradient(40% 35% at 70% 20%,rgba(139,123,255,.22),transparent 70%),radial-gradient(35% 30% at 20% 80%,rgba(94,224,255,.12),transparent 70%),radial-gradient(30% 25% at 85% 85%,rgba(255,92,138,.10),transparent 70%);
+  animation:aurora 26s ease-in-out infinite alternate}
+@keyframes aurora{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(-4%,3%) rotate(6deg)}100%{transform:translate(3%,-3%) rotate(-5deg)}}
+#ttl.swap{animation:ttlIn .5s var(--ez)}
+@keyframes ttlIn{from{opacity:0;transform:translateX(-14px);filter:blur(4px)}}
+.t{transition:border-color .3s,box-shadow .3s,transform .3s var(--ez)}
+.t:hover{transform:translateY(-2px);box-shadow:0 16px 30px -18px rgba(139,123,255,.55)}
+.t.drag:hover{transform:none}
+.t .chk:active{transform:scale(.88)}
+.t.fresh{animation:fresh 2.2s var(--ez)}
+@keyframes fresh{0%{box-shadow:0 0 0 0 rgba(94,224,255,.0);border-color:var(--pri2);transform:scale(.97)}15%{box-shadow:0 0 0 6px rgba(94,224,255,.25);transform:none}100%{box-shadow:0 0 0 0 rgba(94,224,255,0)}}
+/* בוצע: העיגול מתמלא, הכותרת נמחקת בקו, הכרטיס נאסף */
+.t.leave-done .chk{border-color:var(--ok);background:var(--ok);animation:pop .38s var(--ez)}
+.t.leave-done .chk svg{opacity:1;color:#06231a}
+.t.leave-done .ti{text-decoration:line-through;text-decoration-color:var(--ok);color:var(--mut);transition:color .3s}
+@keyframes pop{40%{transform:scale(1.25)}}
+.t.leave-done.leave-go{opacity:0;transform:translateX(30px) scale(.97)}
+.t.leave-snz.leave-go{opacity:0;transform:translateX(-60px)}
+.t.leave-del{border-color:var(--hot)}
+.t.leave-del.leave-go{opacity:0;transform:scale(.9);filter:blur(3px)}
+.t.leave-go{height:0!important;margin-bottom:0;padding:0;border-width:0;overflow:hidden;
+  transition:opacity .3s,transform .35s var(--ez),filter .3s,height .38s var(--ez) .08s,margin .38s var(--ez) .08s,border-width .38s .08s}
+#tlist button .dot{transition:transform .3s var(--ez)}
+#tlist button:hover .dot,#tlist button.on .dot{transform:scale(1.35)}
+#tlist button.drop .dot{animation:pop .5s var(--ez) infinite}
+#cap .row #bSend{position:relative;overflow:hidden}
+#cap .row #bSend::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(120%);transition:transform .7s var(--ez)}
+#cap .row #bSend:hover::after{transform:translateX(-120%)}
+#bMic.rec{animation:none;box-shadow:0 0 0 0 rgba(255,92,138,.6);animation:micRing 1.3s ease-out infinite}
+@keyframes micRing{to{box-shadow:0 0 0 14px rgba(255,92,138,0)}}
+#cap:focus-within::before{animation:edge 3s linear infinite}
+@keyframes edge{50%{opacity:.35}}
+#out:not(.hid){animation:rise .45s var(--ez)}
 /* גרירה ומחיקה */
 .t .grip{flex:none;display:grid;place-items:center;width:28px;height:40px;margin-inline-start:-4px;color:var(--mut);opacity:.55;cursor:grab;touch-action:none;border-radius:8px}
 .t .grip svg{width:16px;height:16px}
@@ -306,7 +344,7 @@ body.quick #top h1{font-size:20px}
   #tabs button{font-size:13.5px;gap:4px}
   #tabs button svg{display:none}
 }
-@media (prefers-reduced-motion:reduce){#tbar *,#cap *,#tabs *,#lists *,#tind,#tpill{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){body::before,#cap::before,#bMic.rec,#tlist button.drop .dot{animation:none!important}#lists.anim .t{animation-duration:.25s!important}}
 </style>
 </head>
 <body>
@@ -633,7 +671,7 @@ function row(t,late,g){
 /* כתיבה לרשימה רק כשמשהו השתנה — שכרטיס פתוח לא ייסגר ולא יהבהב ברענון של כל 15 שניות */
 var LISTH=null, animT=null;
 function setLists(h){ if(h===LISTH) return false; LISTH=h; var l=$('lists'); l.innerHTML=h;
-  [].forEach.call(l.querySelectorAll('.t'),function(el,i){ el.style.animationDelay=Math.min(i,12)*35+'ms'; }); return true; }
+  [].forEach.call(l.querySelectorAll('.t'),function(el,i){ el.style.animationDelay=Math.min(i,12)*35+'ms'; }); markNew(); return true; }
 function animList(){ var l=$('lists'); l.classList.remove('anim'); void l.offsetWidth; l.classList.add('anim'); clearTimeout(animT); animT=setTimeout(function(){ l.classList.remove('anim'); },1100); }
 function toggleOpen(id){ var was=String(OPEN)===String(id); OPEN=was?null:id;
   [].forEach.call(document.querySelectorAll('#lists .t.open'),function(el){ el.classList.remove('open'); });
@@ -691,7 +729,8 @@ function drawTbar(){
   h+='<button data-tm="1" class="gear" aria-label="עריכת הנושאים">'+IC.gear+'<span class="nm">נושאים</span></button>';
   if(h!==TBH){ TBH=h; $('tlist').innerHTML=h; }
   placeInd();
-  $('ttl').textContent=VIEW==='hist'?'משימות קודמות':(TF===''?(VIEW==='cal'?'יומן':'כל המשימות'):TF==='-'?'בלי נושא':TF);
+  var nt=VIEW==='hist'?'משימות קודמות':(TF===''?(VIEW==='cal'?'יומן':'כל המשימות'):TF==='-'?'בלי נושא':TF), te=$('ttl');
+  if(te.textContent!==nt){ te.textContent=nt; te.classList.remove('swap'); void te.offsetWidth; te.classList.add('swap'); }
   drawTpSel();
   $('tx').placeholder=pending?'התשובה שלך…':'מה צריך לעשות ולמתי?\nלמשל: להתקשר לרואה חשבון מחר ב-10'; }
 $('tbar').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return;
@@ -874,9 +913,9 @@ $('lists').addEventListener('click',function(e){
   var cn=e.target.closest('[data-cn]'); if(cn){ var v=+cn.getAttribute('data-cn'); calOff=v===0?0:calOff+v; render(); return; }
   var rs=e.target.closest('[data-rs]'); if(rs){ doRestore(rs.getAttribute('data-rs')); return; }
   if(e.target.closest('a')) return;
-  var d=e.target.closest('[data-dn]'); if(d){ if(String(OPEN)===d.getAttribute('data-dn')) OPEN=null; doDone(d.getAttribute('data-dn')); return; }
+  var d=e.target.closest('[data-dn]'); if(d){ var did=d.getAttribute('data-dn'); if(String(OPEN)===did) OPEN=null; leave(did,'done',function(){ doDone(did); }); return; }
   var ed=e.target.closest('[data-ed]'); if(ed){ showEdit(ed.getAttribute('data-ed')); $('out').scrollIntoView({block:'center',behavior:'smooth'}); return; }
-  var sq=e.target.closest('[data-sq]'); if(sq){ var q=sq.getAttribute('data-sq').split(':'); OPEN=null; doSnooze(q[1],sqDate(q[0])); return; }
+  var sq=e.target.closest('[data-sq]'); if(sq){ var q=sq.getAttribute('data-sq').split(':'); OPEN=null; leave(q[1],'snz',function(){ doSnooze(q[1],sqDate(q[0])); }); return; }
   var pk=e.target.closest('.pk'); if(pk){ var pi=pk.querySelector('input'); try{ if(pi&&pi.showPicker) pi.showPicker(); }catch(_){} return; }
   var f=e.target.closest('[data-fl]');
   if(f){ showFiles(f.getAttribute('data-fl')); $('out').scrollIntoView({block:'center',behavior:'smooth'}); return; }
@@ -892,10 +931,32 @@ $('lists').addEventListener('change',function(e){ var p=e.target.closest&&e.targ
   var d=new Date(p.value); if(isNaN(d)) return; OPEN=null; doSnooze(p.getAttribute('data-pk'),d); });
 /* 14.12.2026 (איילת: «תן לי אפשרות לגרור ולהזיז מיקום של משימה»): גוררים בנקודות שבצד הכרטיס, בתוך אותה קבוצה (באיחור / היום / בהמשך / בלי זמן).
    הסדר נשמר בענן (mc_kv task_order — אותו סדר בטלפון ובמחשב). משימה בלי מקום שמור — אחרי המסודרות, לפי הזמן. */
+/* 14.12.2026 (איילת: «מה עם אנימציות?»): משימה שבוצעה — העיגול מתמלא ירוק והכרטיס נאסף; נודניק — מחליק הצידה; מחיקה — מתכווץ ונעלם.
+   משימה חדשה שנכנסת לרשימה — הבזק סגול קצר. */
+function leave(id,kind,fn){ var el=document.querySelector('#lists .t[data-id="'+id+'"]');
+  if(!el){ fn(); return; }
+  if(el.__leaving) return; el.__leaving=1; el.style.height=el.offsetHeight+'px'; void el.offsetHeight; el.classList.add('leave-'+kind);
+  setTimeout(function(){ el.classList.add('leave-go'); },kind==='done'?380:60); setTimeout(fn,kind==='done'?760:440); }
+var SEEN=null;
+function markNew(){ var ids={}; [].forEach.call(document.querySelectorAll('#lists .t[data-id]'),function(el){ var id=el.getAttribute('data-id'); ids[id]=1;
+    if(SEEN&&!SEEN[id]&&VIEW==='list'){ el.classList.add('fresh'); setTimeout(function(){ el.classList.remove('fresh'); },2200); } });
+  if(VIEW==='list') SEEN=ids; }
 var DRG=null;
-$('lists').addEventListener('pointerdown',function(e){ var gp=e.target.closest('.grip'); if(!gp||VIEW!=='list') return; e.preventDefault(); e.stopPropagation();
-  var el=gp.closest('.t'), r=el.getBoundingClientRect(); DRG={el:el,g:el.getAttribute('data-g'),dy:e.clientY-r.top,moved:false};
-  el.classList.add('drag'); $('lists').classList.add('dragging'); try{ gp.setPointerCapture(e.pointerId); }catch(_){} });
+/* 14.12.2026 (איילת: «אי אפשר לגרור»): גוררים את הכרטיס עצמו — בעכבר: לוחצים ומזיזים; בטלפון: לוחצים חצי שנייה ואז מזיזים. הנקודות ⠿ — גרירה מיד. */
+var ARM=null, dragNoClick=0;
+function dragStart(el,y){ var r=el.getBoundingClientRect(); DRG={el:el,g:el.getAttribute('data-g'),dy:y-r.top,moved:false};
+  el.classList.add('drag'); $('lists').classList.add('dragging'); if(navigator.vibrate) try{ navigator.vibrate(15); }catch(_){} }
+$('lists').addEventListener('pointerdown',function(e){ if(VIEW!=='list'||e.button>0) return; var el=e.target.closest('.t[data-g]'); if(!el) return;
+  var gp=e.target.closest('.grip');
+  if(gp){ e.preventDefault(); e.stopPropagation(); dragStart(el,e.clientY); try{ gp.setPointerCapture(e.pointerId); }catch(_){} return; }
+  if(!e.target.closest('.hd')||e.target.closest('button,a,input,label')) return;
+  ARM={el:el,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};
+  if(ARM.touch) ARM.timer=setTimeout(function(){ if(ARM&&!ARM.dead){ var a=ARM; ARM=null; dragStart(a.el,a.y); } },450); });
+document.addEventListener('pointermove',function(e){ if(!ARM||DRG) return; var d=Math.abs(e.clientX-ARM.x)+Math.abs(e.clientY-ARM.y);
+  if(ARM.touch){ if(d>8){ ARM.dead=true; clearTimeout(ARM.timer); ARM=null; } return; }
+  if(d>6){ var a=ARM; ARM=null; dragStart(a.el,a.y); } },true);
+document.addEventListener('pointerup',function(){ if(ARM){ clearTimeout(ARM.timer); ARM=null; } },true);
+$('lists').addEventListener('click',function(e){ if(Date.now()-dragNoClick<400){ e.stopPropagation(); e.preventDefault(); } },true);
 function railHit(x,y){ var r=$('tbar').getBoundingClientRect(); if(x<r.left||x>r.right) return null;
   var h=document.elementFromPoint(x,y), b=h&&h.closest&&h.closest('#tlist button[data-tf]'); return b&&b.getAttribute('data-tf')!==''?b:null; }
 function railMark(b){ [].forEach.call(document.querySelectorAll('#tlist button.drop'),function(x){ if(x!==b) x.classList.remove('drop'); }); if(b) b.classList.add('drop'); }
@@ -908,7 +969,7 @@ document.addEventListener('pointermove',function(e){ if(!DRG) return; e.preventD
     if(!before&&y>mid){ sib[i].parentNode.insertBefore(el,sib[i].nextSibling); DRG.moved=true; } }
   var r=el.getBoundingClientRect(); el.style.transform='translateY('+(y-DRG.dy-r.top)+'px)';
   if(y<70) window.scrollBy(0,-12); else if(y>window.innerHeight-70) window.scrollBy(0,12); },{passive:false});
-function dragEndT(){ if(!DRG) return; var d=DRG; DRG=null; d.el.classList.remove('drag','torail'); d.el.style.transform=''; $('lists').classList.remove('dragging'); railMark(null);
+function dragEndT(){ if(!DRG) return; var d=DRG; DRG=null; dragNoClick=Date.now(); d.el.classList.remove('drag','torail'); d.el.style.transform=''; $('lists').classList.remove('dragging'); railMark(null);
   if(d.rail){ var tp=d.rail.getAttribute('data-tf'); tp=tp==='-'?'':tp; var id=d.el.getAttribute('data-id'), t=find(id);
     if(t&&(t.topic||'')!==tp){ setTopic([id],tp); } return; }
   if(!d.moved) return;
@@ -944,7 +1005,7 @@ document.addEventListener('pointerup',tdrEnd); document.addEventListener('pointe
 $('tbar').addEventListener('click',function(e){ if(Date.now()-tdrNoClick<400){ e.stopPropagation(); e.preventDefault(); } },true);
 /* 14.12.2026 (איילת: «תן אפשרות למחוק»): מחיקה = נשמרת ב«קודמות» ואפשר להחזיר */
 $('lists').addEventListener('click',function(e){ var d=e.target.closest('[data-del]'); if(!d) return; e.stopPropagation(); var id=d.getAttribute('data-del'), t=find(id); if(!t) return;
-  if(!confirm('למחוק את המשימה «'+t.title+'»?\nאפשר להחזיר אותה מ«קודמות».')) return; if(String(OPEN)===String(id)) OPEN=null; doDelete(id); },true);
+  if(!confirm('למחוק את המשימה «'+t.title+'»?\nאפשר להחזיר אותה מ«קודמות».')) return; if(String(OPEN)===String(id)) OPEN=null; leave(id,'del',function(){ doDelete(id); }); },true);
 /* 11.12.2026 (איילת: «תן לי אפשרות לערוך משימה לאחר שנשמרה»): ✏️ בשורה — שם המשימה והפרטים; הזמן — ב-⏰ כמו קודם. */
 function showEdit(id){ var t=find(id); if(!t) return; filesFor=null; var o=$('out'); o.className='card q';
   o.innerHTML='<div>✏️ עריכת משימה</div><input id="edT" type="text" autocomplete="off" style="width:100%;margin-top:8px">'+
