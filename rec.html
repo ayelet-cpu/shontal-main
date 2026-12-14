@@ -317,6 +317,43 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 #out .oBar{position:absolute;bottom:0;inset-inline:14px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--pri2),var(--pri));transform-origin:right;animation:oBar 12s linear forwards}
 #out.hold .oBar{animation-play-state:paused}
 @keyframes oBar{to{transform:scaleX(0)}}
+
+/* הגור (14.12.2026, איילת: «דמות מלאה של כלב חמוד» — גור זכוכית עם אוזניים נופלות, «בלי הב») */
+#pup{direction:ltr;position:fixed;left:18px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+#pup .dog{width:118px;height:142px;pointer-events:auto;cursor:pointer;background:none;border:0;padding:0;min-height:0;filter:drop-shadow(0 0 22px rgba(185,166,255,.55));animation:pupIn .9s var(--ez) both}
+#pup .dog svg{width:100%;height:100%;overflow:visible}
+#pup .dog:focus-visible{outline:2px solid var(--pri2);outline-offset:4px;border-radius:20px}
+@keyframes pupIn{from{opacity:0;transform:translateY(40px) scale(.8)}}
+#pup .body{transform-origin:100px 200px;animation:pupBr 3.2s ease-in-out infinite}
+@keyframes pupBr{50%{transform:scale(1.025,.985)}}
+#pup .head{transform-origin:100px 130px;animation:pupHd 6s ease-in-out infinite}
+@keyframes pupHd{0%,100%{transform:rotate(0)}30%{transform:rotate(-4deg)}60%{transform:rotate(3deg)}}
+#pup .tail{transform-origin:152px 190px;animation:pupTl 1.6s ease-in-out infinite}
+@keyframes pupTl{50%{transform:rotate(-16deg)}}
+#pup .eyes{transform-origin:100px 79px;animation:pupBl 5s infinite}
+@keyframes pupBl{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+#pup .earL{transform-origin:62px 60px}#pup .earR{transform-origin:138px 60px}
+#pup.talk .tail{animation-duration:.35s}
+#pup.talk .mouth{transform-origin:100px 108px;animation:pupMo .28s ease-in-out infinite alternate}
+@keyframes pupMo{to{transform:scaleY(1.35) translateY(1px)}}
+#pup.listen .earL{animation:pupEl .5s ease-in-out infinite alternate}#pup.listen .earR{animation:pupEr .5s ease-in-out infinite alternate}
+@keyframes pupEl{to{transform:rotate(14deg)}}@keyframes pupEr{to{transform:rotate(-14deg)}}
+#pup.listen .dog{filter:drop-shadow(0 0 26px rgba(94,224,255,.8))}
+#pup.joy .dog{animation:pupJoy .9s var(--ez)}
+@keyframes pupJoy{0%,100%{transform:none}30%{transform:translateY(-34px) rotate(-6deg)}55%{transform:translateY(0) scale(1.05,.92)}75%{transform:translateY(-10px)}}
+#pup.joy .tail{animation-duration:.2s}
+#pup .bub{direction:rtl;text-align:right;pointer-events:auto;max-width:min(320px,calc(100vw - 170px));margin-bottom:96px;padding:12px 16px 12px 36px;border-radius:20px 20px 20px 6px;position:relative;
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.8);color:var(--ink);font-size:16px;line-height:1.45;white-space:pre-line;transform-origin:0 100%;animation:pupBub .45s var(--ez)}
+#pup .bub.hid{display:none}
+@keyframes pupBub{from{opacity:0;transform:scale(.6) translateY(10px)}}
+#pup .bub .x{position:absolute;top:6px;left:8px;width:24px;height:24px;min-height:0;min-width:0;padding:0;border-radius:50%;background:none;border:0;color:var(--mut);font-size:17px;line-height:1;cursor:pointer}
+#pup .bub .x:hover{color:var(--ink)}
+  background:rgba(13,11,31,.75);border:1px solid var(--line);color:var(--mut);cursor:pointer}
+body.quick #pup{display:none}
+#vApp.hid~#pup,#pup.gone{display:none}
+@media (max-width:760px){#pup{left:6px;bottom:calc(8px + env(safe-area-inset-bottom))}#pup .dog{width:74px;height:90px}#pup .bub{margin-bottom:62px;font-size:15px;max-width:calc(100vw - 150px)}}
+@media (prefers-reduced-motion:reduce){#pup *,#pup .dog{animation:none!important}}
 /* גרירה ומחיקה */
 .t .grip{flex:none;display:grid;place-items:center;width:28px;height:40px;margin-inline-start:-4px;color:var(--mut);opacity:.55;cursor:grab;touch-action:none;border-radius:8px}
 .t .grip svg{width:16px;height:16px}
@@ -958,7 +995,7 @@ $('lists').addEventListener('pointerdown',function(e){ if(VIEW!=='list'||e.butto
   if(!e.target.closest('.hd')||e.target.closest('button,a,input,label')) return;
   ARM={el:el,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'};
   if(ARM.touch) ARM.timer=setTimeout(function(){ if(ARM&&!ARM.dead){ var a=ARM; ARM=null; dragStart(a.el,a.y); } },450); });
-document.addEventListener('pointermove',function(e){ if(!ARM||DRG) return; var d=Math.abs(e.clientX-ARM.x)+Math.abs(e.clientY-ARM.y);
+document.addEventListener('pointermove',function(e){ if(!ARM||DRG) return; if(e.pointerType==='mouse'&&!(e.buttons&1)){ ARM=null; return; } var d=Math.abs(e.clientX-ARM.x)+Math.abs(e.clientY-ARM.y);
   if(ARM.touch){ if(d>8){ ARM.dead=true; clearTimeout(ARM.timer); ARM=null; } return; }
   if(d>6){ var a=ARM; ARM=null; dragStart(a.el,a.y); } },true);
 document.addEventListener('pointerup',function(){ if(ARM){ clearTimeout(ARM.timer); ARM=null; } },true);
@@ -966,7 +1003,7 @@ $('lists').addEventListener('click',function(e){ if(Date.now()-dragNoClick<400){
 function railHit(x,y){ var r=$('tbar').getBoundingClientRect(); if(x<r.left||x>r.right) return null;
   var h=document.elementFromPoint(x,y), b=h&&h.closest&&h.closest('#tlist button[data-tf]'); return b&&b.getAttribute('data-tf')!==''?b:null; }
 function railMark(b){ [].forEach.call(document.querySelectorAll('#tlist button.drop'),function(x){ if(x!==b) x.classList.remove('drop'); }); if(b) b.classList.add('drop'); }
-document.addEventListener('pointermove',function(e){ if(!DRG) return; e.preventDefault(); var el=DRG.el, y=e.clientY;
+document.addEventListener('pointermove',function(e){ if(!DRG) return; if(e.pointerType==='mouse'&&!(e.buttons&1)){ dragEndT(); return; } e.preventDefault(); var el=DRG.el, y=e.clientY;
   var rb=railHit(e.clientX,y); DRG.rail=rb; railMark(rb); el.classList.toggle('torail',!!rb);
   if(rb) return;
   el.style.transform=''; var sib=[].filter.call($('lists').querySelectorAll('.t[data-g="'+DRG.g+'"]'),function(x){ return x!==el; });
@@ -1458,6 +1495,67 @@ function start(){
   if(!/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) $('tx').focus();
 }
 if(S) enter(); else showLogin();
+/* ---------- הגור (14.12.2026, איילת: «דמות שתדבר איתי» → «כלב חמוד», גור עם אוזניים נופלות, «בלי הב»)
+   מזכיר בבועה כשמגיע זמן משימה, מגיב ומעודד כשמסיימים, ואפשר לדבר איתו: לוחצים עליו ומדברים.
+   «מה יש לי היום» / «מה דחוף» / «מה באיחור» — עונה מהרשימה; כל משפט אחר נרשם כמשימה (כמו שמירה רגילה). ---------- */
+(function(){
+  if(QUICK) return;
+  var SVGD='<svg viewBox="0 0 200 240" aria-hidden="true"><defs><linearGradient id="pB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9a6ff" stop-opacity=".78"/><stop offset="1" stop-color="#ffd9b0" stop-opacity=".38"/></linearGradient><linearGradient id="pE" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9b0" stop-opacity=".88"/><stop offset="1" stop-color="#b9a6ff" stop-opacity=".5"/></linearGradient><radialGradient id="pH" cx=".35" cy=".25" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><g class="tail"><path d="M150 190 C178 176 182 150 170 140" fill="none" stroke="url(#pE)" stroke-width="14" stroke-linecap="round"/></g><g class="body"><ellipse cx="100" cy="176" rx="52" ry="50" fill="url(#pB)" stroke="rgba(255,255,255,.45)"/><ellipse cx="100" cy="182" rx="26" ry="30" fill="rgba(255,255,255,.22)"/></g><ellipse cx="74" cy="222" rx="18" ry="11" fill="url(#pE)" stroke="rgba(255,255,255,.45)"/><ellipse cx="126" cy="222" rx="18" ry="11" fill="url(#pE)" stroke="rgba(255,255,255,.45)"/><g class="head"><g class="earL"><path d="M62 58 C40 52 30 82 40 108 C48 120 62 112 64 96 Z" fill="url(#pE)" stroke="rgba(255,255,255,.45)"/></g><g class="earR"><path d="M138 58 C160 52 170 82 160 108 C152 120 138 112 136 96 Z" fill="url(#pE)" stroke="rgba(255,255,255,.45)"/></g><circle cx="100" cy="84" r="48" fill="url(#pB)" stroke="rgba(255,255,255,.5)"/><ellipse cx="100" cy="102" rx="24" ry="17" fill="rgba(255,255,255,.3)"/><ellipse cx="100" cy="94" rx="9" ry="6.5" fill="#2b2150"/><g class="mouth"><path d="M92 106 Q100 114 108 106" fill="none" stroke="#2b2150" stroke-width="3" stroke-linecap="round"/><path class="tongue" d="M97 110 Q100 124 104 110 Z" fill="#ff7fa4"/></g><g class="eyes"><ellipse cx="80" cy="78" rx="6.5" ry="8.5" fill="#fff"/><ellipse cx="120" cy="78" rx="6.5" ry="8.5" fill="#fff"/><circle cx="82" cy="80" r="3.4" fill="#2b2150"/><circle cx="122" cy="80" r="3.4" fill="#2b2150"/></g><ellipse cx="70" cy="98" rx="8" ry="4" fill="#ff5c8a" opacity=".5"/><ellipse cx="130" cy="98" rx="8" ry="4" fill="#ff5c8a" opacity=".5"/><ellipse cx="86" cy="60" rx="26" ry="14" fill="url(#pH)"/></g><path d="M66 132 Q100 146 134 132" fill="none" stroke="#b9a6ff" stroke-width="7" stroke-linecap="round" opacity=".9"/><circle class="tag" cx="100" cy="142" r="7" fill="#ffd27a" stroke="#fff" stroke-opacity=".6"/></svg>';
+  var w=document.createElement('div'); w.id='pup';
+  w.innerHTML='<button class="dog" type="button" aria-label="הגור — לחצי ודברי איתו" title="לחצי ודברי איתי">'+SVGD+'</button>'+
+    '<div class="bub hid" role="status" aria-live="polite"><button class="x" type="button" aria-label="סגירה">×</button><span></span></div>';
+  document.body.appendChild(w);
+  var bub=w.querySelector('.bub'), btx=bub.querySelector('span'), bubT=null;
+  /* 14.12.2026 (איילת: «אני לא צריכה שהוא ידבר»): בלי קול — רק בועה */
+  function speak(){}
+  function show(t,ms){ btx.textContent=t; bub.classList.remove('hid'); bub.style.animation='none'; void bub.offsetWidth; bub.style.animation='';
+    clearTimeout(bubT); if(ms!==0) bubT=setTimeout(function(){ bub.classList.add('hid'); },ms||9000); }
+  function say(t,ms){ show(t,ms); speak(t); }
+  function joy(){ w.classList.remove('joy'); void w.offsetWidth; w.classList.add('joy'); setTimeout(function(){ w.classList.remove('joy'); },950); }
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function groups(){ var now=Date.now(), t1=dayStart(new Date()).getTime()+864e5, G={late:[],today:[],must:[]};
+    TK.forEach(function(t){ var m=effMs(t); if(m==null&&t.due) m=new Date(t.due+'T09:00').getTime(); if(m!=null&&m<=now) G.late.push(t); else if(m!=null&&m<t1) G.today.push(t); if(t.urgent) G.must.push(t); }); return G; }
+  function names(L){ return L.slice(0,3).map(function(t){ return '«'+t.title+'»'; }).join(', ')+(L.length>3?' ועוד '+(L.length-3):''); }
+  function summary(){ var G=groups(), h=new Date().getHours(), hi=h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב', a=[];
+    if(G.late.length) a.push(G.late.length===1?'משימה אחת מחכה לך':G.late.length+' משימות מחכות לך');
+    a.push(G.today.length?(G.today.length===1?'עוד משימה אחת להיום':'עוד '+G.today.length+' משימות להיום'):'אין עוד משימות להיום');
+    if(G.must.length) a.push(G.must.length===1?'ואחת מהן אסור לפספס':'ו-'+G.must.length+' מהן אסור לפספס');
+    return hi+' איילת! '+a.join(', ')+'.'; }
+  /* ברכה פעם ביום, אחרי שהרשימה נטענה */
+  var greeted=false;
+  function greet(){ if(greeted||!loaded) return; greeted=true; var k=new Date().toDateString(), last=''; try{ last=localStorage.getItem('tasks-pup-day')||''; }catch(_){}
+    if(last===k){ show('לחצי עליי כדי לדבר איתי',5000); return; } try{ localStorage.setItem('tasks-pup-day',k); }catch(_){} say(summary(),12000); }
+  /* תזכורת בקול — פעם אחת לכל משימה שהגיע זמנה */
+  var said={}; try{ said=JSON.parse(sessionStorage.getItem('tasks-pup-said')||'{}'); }catch(_){}
+  var _ca=checkAlarm; checkAlarm=function(){ _ca.apply(this,arguments); greet(); var t=curAl; if(!t) return; var k=t.id+'@'+eff(t); if(said[k]) return; said[k]=1;
+    try{ sessionStorage.setItem('tasks-pup-said',JSON.stringify(said)); }catch(_){} say((t.urgent?'איילת, זה חשוב: ':'הגיע הזמן: ')+t.title,14000); };
+  /* עידוד כשמסיימים */
+  var CHEER=['כל הכבוד!','יופי, עוד אחת נסגרה!','מעולה, את אלופה!','נהדר! ממשיכים?','איזה כיף, פחות דבר אחד לזכור'];
+  var _dd=doDone; doDone=function(id){ var r=_dd.apply(this,arguments); joy(); var G=groups();
+    say(!G.late.length&&!G.today.length?'סיימת את כל מה שהיה להיום! כל הכבוד איילת':pick(CHEER),6000); return r; };
+  /* לדבר איתו */
+  var lis=null;
+  function answer(q){ var s=q.replace(/[?.!,]/g,' ').trim(), G=groups();
+    if(/^(תודה|יופי|מעולה|אחלה)/.test(s)){ joy(); say(pick(['בכיף!','תמיד בשבילך','בשמחה'])); return; }
+    if(/^(היי|שלום|הי|בוקר טוב|ערב טוב)/.test(s)&&s.length<16){ joy(); say(summary()); return; }
+    if(/דחוף|אסור לפספס|חשוב/.test(s)&&/מה|יש|איזה/.test(s)){ say(G.must.length?'אסור לפספס: '+names(G.must):'אין כרגע משימה שאסור לפספס'); return; }
+    if(/באיחור|מחכה|פספסתי/.test(s)&&/מה|יש|איזה/.test(s)){ say(G.late.length?'מחכות לך: '+names(G.late):'אין שום דבר באיחור, כל הכבוד'); return; }
+    if(/(מה|איזה).{0,12}(היום|יש לי|עכשיו|לעשות)/.test(s)){ var L=G.late.concat(G.today); say(L.length?summary()+'\n'+names(L):'אין לך עוד משימות להיום. תנוחי קצת'); return; }
+    if(/(מה|איזה).{0,8}מחר/.test(s)){ var t0=dayStart(new Date()).getTime()+864e5, M=TK.filter(function(t){ var m=effMs(t); return m!=null&&m>=t0&&m<t0+864e5; }); say(M.length?'מחר: '+names(M):'מחר עוד ריק'); return; }
+    /* כל השאר — משימה חדשה, דרך השמירה הרגילה */
+    show('רושם: «'+q+'»',4000); $('tx').value=q; spoke=true; $('bSend').click(); }
+  function listen(){ var S=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(lis){ try{ lis.stop(); }catch(_){} return; }
+    if(!S||(isIOS()&&IOS_SR_OFF)){ say('תכתבי לי בתיבה למעלה, או דברי במיקרופון של המקלדת',7000); try{ $('tx').focus(); }catch(_){} return; }
+    var heard=''; lis=new S(); lis.lang='he-IL'; lis.interimResults=true; lis.continuous=false;
+    lis.onresult=function(ev){ heard=''; for(var i=0;i<ev.results.length;i++) heard+=ev.results[i][0].transcript; show('«'+heard+'»',0); };
+    lis.onerror=function(ev){ if(ev.error==='not-allowed') say('צריך לאשר לדפדפן את המיקרופון',7000); };
+    lis.onend=function(){ lis=null; w.classList.remove('listen'); if(heard.trim()) answer(heard.trim()); else show('לא שמעתי. לחצי עליי ונסי שוב',4500); };
+    try{ lis.start(); w.classList.add('listen'); show(pick(['אני מקשיב…','כן איילת?','מה תרצי?']),0); }catch(_){ lis=null; } }
+  w.querySelector('.dog').onclick=function(){ listen(); };
+  window.__pup={say:say,answer:answer,summary:summary};
+})();
+
 })();
 </script>
 </body>
