@@ -1312,14 +1312,15 @@ function ownLoad(){ if(ownTried||!actx) return; ownTried=true;
     actx.decodeAudioData(r.buf.slice(0),function(b){ OWN=b; if(bus){ try{ bus.disconnect(); }catch(_){} bus=null; if(beepT) pump(); } },function(){}); }; }).catch(function(){}); }
 function testStop(){ if(tb){ try{ tb.disconnect(); }catch(_){} tb=null; } }
 function testPlay(){ unlock(); setTimeout(function(){ if(!audioOk()) return; testStop(); tb=actx.createGain(); tb.connect(fx()); beep(null,tb); },60); }
-function pump(){ unlock(); if(!audioOk()) return; if(!bus){ bus=actx.createGain(); bus.connect(fx()); nextB=0; }
+/* 15.12.2026 איילת: «אני לא רוצה צליל בתזכורות במחשב — מספיק שקופצת הודעה. ושיש צליל בטלפון» */
+function pump(){ if(DESK) return; unlock(); if(!audioOk()) return; if(!bus){ bus=actx.createGain(); bus.connect(fx()); nextB=0; }
   var now=actx.currentTime; if(nextB<now) nextB=now+.05; while(nextB<now+90){ beep(nextB,bus); nextB+=period(); } }
-function startSound(){ if(beepT) return; pump(); beepT=setInterval(function(){ pump(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',audioOk()); },1300);
+function startSound(){ if(beepT) return; pump(); beepT=setInterval(function(){ pump(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',DESK||audioOk()); },1300);
   titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800);
   try{ if(navigator.setAppBadge) navigator.setAppBadge(1); }catch(_){} }
 function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle;
   if(bus){ try{ bus.disconnect(); }catch(_){} bus=null; } try{ if(navigator.clearAppBadge) navigator.clearAppBadge(); }catch(_){} }
-function sndBan(){ unlock(); $('sndBan').classList.toggle('hid',audioOk()); }
+function sndBan(){ unlock(); $('sndBan').classList.toggle('hid',DESK||audioOk()); }
 $('sndBan').onclick=function(){ notePerm(); testPlay(); setTimeout(sndBan,120); };
 document.addEventListener('pointerdown',function(){ notePerm(); setTimeout(sndBan,150); },true);
 /* במחשב חלון לא יכול לקפוץ לבד מעל חלונות אחרים. אם הוא מוסתר כשמגיע הזמן — הודעה אחת של Windows שנשארת עד שלוחצים,
@@ -1333,7 +1334,7 @@ function noteOff(){ if(alNote){ try{ alNote.close(); }catch(_){} alNote=null; } 
 function noteOn(t){ if(!DESK||!('Notification' in window)||Notification.permission!=='granted') return;
   if((!document.hidden&&document.hasFocus())||pipW){ noteOff(); return; }   /* 10.12.2026 איילת («קפץ ב-3-4 מקומות שונים»): מקום אחד בלבד — חלון בחזית = המסך האדום; אחרת הפס; ורק כשאין פס — הודעת Windows */
   if(alNoteId===String(t.id)) return; noteOff(); alNoteId=String(t.id);
-  var o={body:'בוצע / נודניק — בכפתורים כאן. לחיצה על ההודעה פותחת את כל האפשרויות',requireInteraction:true,tag:'task-alarm',renotify:true,icon:'tasks-192.png',dir:'rtl',lang:'he'};
+  var o={body:'בוצע / נודניק — בכפתורים כאן. לחיצה על ההודעה פותחת את כל האפשרויות',requireInteraction:true,silent:true,tag:'task-alarm',renotify:true,icon:'tasks-192.png',dir:'rtl',lang:'he'};
   var plain=function(){ try{ alNote=new Notification('⏰ '+t.title,o); alNote.onclick=function(){ try{ window.focus(); }catch(_){} noteOff(); }; }catch(_){ alNote=null; } };
   swReg().then(function(r){ if(!r||!r.showNotification){ plain(); return; }
     var x={}; for(var k in o) x[k]=o[k]; x.actions=[{action:'done',title:'✓ בוצע'},{action:'sn10',title:'נודניק 10 דקות'}]; x.data={url:'tasks.html?a='+t.id};
@@ -1389,7 +1390,7 @@ function checkAlarm(){
   $('alMore').textContent=R.length>1?('ועוד '+(R.length-1)+' משימות מחכות'):'';
   $('alFiles').innerHTML=''; (FM[t.id]||[]).forEach(function(f){ var b=document.createElement('button'); b.textContent='📎 '+f.name; b.onclick=function(){ openFile(f); }; $('alFiles').appendChild(b); });
   $('alSn').innerHTML=''; snoozeOpts().forEach(function(o){ var b=document.createElement('button'); b.textContent=o.l; b.onclick=function(){ if(String(forced)===String(t.id)) forced=null; doSnooze(t.id,o.d); }; $('alSn').appendChild(b); });
-  $('alarm').classList.remove('hid'); $('alSound').classList.toggle('hid',audioOk()); startSound(); noteOn(t);
+  $('alarm').classList.remove('hid'); $('alSound').classList.toggle('hid',DESK||audioOk()); startSound(); noteOn(t);
 }
 $('alDone').onclick=function(){ if(curAl){ if(String(forced)===String(curAl.id)) forced=null; doDone(curAl.id); } };
 /* 10.12.2026 (איילת: «נודניק, לדחות למועד מסוים, לבטל»): מועד בהקלדה + ביטול = מחיקת המשימה (נשארת ב«מחוקים» בדף הבית) */

@@ -28,7 +28,8 @@ self.addEventListener('push', function (e) {
     }
     var o = { body: d.body || '', tag: d.tag || 'task', renotify: true, requireInteraction: true,
       icon: 'tasks-192.png', badge: 'tasks-192.png', dir: 'rtl', lang: 'he', data: { url: url } };
-    if (DESK) { if (d.task) { o.tag = 'task-alarm'; o.actions = [{ action: 'done', title: '✓ בוצע' }, { action: 'sn10', title: 'נודניק 10 דקות' }]; } }
+    if (DESK) { o.silent = true;   /* במחשב בלי צליל (איילת 15.12.2026) */
+      if (d.task) { o.tag = 'task-alarm'; o.actions = [{ action: 'done', title: '✓ בוצע' }, { action: 'sn10', title: 'נודניק 10 דקות' }]; } }
     else o.vibrate = [400, 150, 400, 150, 400];
     return self.registration.showNotification(d.title || 'משימות', o);
   }));
