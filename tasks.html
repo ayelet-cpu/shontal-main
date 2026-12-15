@@ -939,7 +939,8 @@ $('bNow').onclick=function(){ var now=Date.now(), t1=dayStart(new Date()).getTim
   showOut('q',txt,L.map(function(t){ return {l:'✓ '+t.title.slice(0,30),f:function(){ hideOut(); doDone(t.id); }}; }));
   $('out').scrollIntoView({block:'center',behavior:'smooth'}); };
 function find(id){ for(var i=0;i<TK.length;i++) if(String(TK[i].id)===String(id)) return TK[i]; return null; }
-function doDone(id){ var t=find(id); TK=TK.filter(function(x){ return String(x.id)!==String(id); }); render(); checkAlarm(); clearNotifs();
+var DBUSY={};
+function doDone(id){ if(DBUSY[id]) return Promise.resolve(); DBUSY[id]=1; setTimeout(function(){ delete DBUSY[id]; },8000); var t=find(id); TK=TK.filter(function(x){ return String(x.id)!==String(id); }); render(); checkAlarm(); clearNotifs();
   return rpc('task_done',{p_id:Number(id)}).then(function(r){ toast(r||'בוצע'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
 function doSnooze(id,when){ var t=find(id); if(t){ if(t.remind_at) t.snooze_until=when.toISOString(); else t.remind_at=when.toISOString(); } render(); checkAlarm(); clearNotifs();
   return rpc('task_snooze',{p_id:Number(id),p_until:when.toISOString()}).then(function(r){ toast(r||'נדחה'); return load(); },function(e){ toast('לא נשמר: '+e.message); return load(); }); }
