@@ -387,6 +387,21 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
   #tabs button svg{display:none}
 }
 @media (prefers-reduced-motion:reduce){body::before,#cap::before,#bMic.rec,#tlist button.drop .dot{animation:none!important}#lists.anim .t{animation-duration:.25s!important}}
+/* 15.12.2026 פגישות + ממתין לתשובה */
+.t.mtg{background:linear-gradient(90deg,color-mix(in srgb,var(--pri2,#5ee0ff) 14%,var(--card)),var(--card) 70%);border-color:color-mix(in srgb,var(--pri2,#5ee0ff) 45%,var(--line));border-inline-start:4px solid var(--pri2,#5ee0ff)}
+.mtgT{flex:none;width:62px;min-height:54px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:color-mix(in srgb,var(--pri2,#5ee0ff) 18%,transparent);border:1px solid color-mix(in srgb,var(--pri2,#5ee0ff) 50%,transparent);color:var(--pri2,#0369a1);font-weight:800;font-size:18px;line-height:1.05}
+.mtgT small{font-size:11px;font-weight:700;opacity:.85;margin-bottom:2px}
+.mtgK{display:inline-flex;align-items:center;gap:4px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:800;background:var(--pri2,#0369a1);color:#0d0b1f}
+.mtgK svg,.mtgB svg,.wtK svg{width:13px;height:13px}
+.mtgB{display:inline-flex;align-items:center;gap:4px}
+.t.wt{border-style:dashed}
+.wtK{display:inline-flex;align-items:center;gap:4px;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:800;background:color-mix(in srgb,#ffb347 22%,transparent);color:#ffb347;border:1px solid color-mix(in srgb,#ffb347 55%,transparent)}
+.kf{display:flex;gap:4px;padding:4px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);width:max-content;margin:0 0 10px}
+.kf button{min-height:34px;padding:4px 16px;border-radius:999px;border:0;background:transparent;color:var(--mut);font-size:14px;font-weight:700}
+.kf button.on{background:var(--pri);color:var(--pri-ink)}
+.mtsel{min-height:40px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:13.5px;padding:0 8px}
+.mtsel option{color:#111}
+.ugsw.mt.on{color:var(--pri2,#0369a1)}.ugsw.mt.on i{background:var(--pri2,#0369a1)}
 </style>
 </head>
 <body>
@@ -424,6 +439,8 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
     <div class="row">
       <div class="tsel" id="tpSel"><button type="button" id="tpBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="נושא למשימה החדשה"></button><div class="tmenu" id="tpMenu" role="listbox" aria-label="נושאים"></div></div>
       <button type="button" id="ugSw" class="ugsw" role="switch" aria-checked="false"><i></i><b>אסור לפספס</b></button>
+      <button type="button" id="mtSw" class="ugsw mt" role="switch" aria-checked="false"><i></i><b>פגישה</b></button>
+      <select id="mtLead" class="mtsel hid" aria-label="מתי להזכיר לפני הפגישה"><option value="0">תזכורת בזמן הפגישה</option><option value="15">תזכורת 15 דק׳ לפני</option><option value="60">תזכורת שעה לפני</option><option value="120" selected>תזכורת שעתיים לפני</option><option value="1440">תזכורת יום לפני</option></select>
       <span class="gap"></span>
       <button id="bMic" class="hid" aria-label="הקלטה" title="הקלטה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button id="bAtt" class="ghost" aria-label="צירוף קובץ או תמונה" title="צירוף קובץ או תמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5 12.6 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
@@ -668,10 +685,10 @@ function effMs(t){ var e=eff(t); return e?new Date(e).getTime():null; }
 /* ---------- המשימות ---------- */
 var TK=[], loaded=false, FM={};   /* FM = קבצים מצורפים לפי משימה (בלי התוכן) */
 function load(){
-  return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic&done=eq.false&deleted=eq.false&or=(src.in.(app,claude),topic.eq.מהבעלים,and(by_claude.is.false,remind_at.not.is.null,topic.not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')))&order=remind_at.asc.nullslast,id.desc&limit=300')
+  return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic,kind,meet_lead,wait_since&done=eq.false&deleted=eq.false&or=(src.in.(app,claude),topic.eq.מהבעלים,and(by_claude.is.false,remind_at.not.is.null,topic.not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')))&order=remind_at.asc.nullslast,id.desc&limit=300')
     .then(function(r){ return api('GET','mc_task_files?select=id,task_id,name,mime,bytes&deleted=eq.false&order=id.asc&limit=1000').then(function(f){ return [r,f]; },function(){ return [r,null]; }); })
     .then(function(a){ var w=[]; if(!kvLoaded) w.push(kvLoad()); if(!calAt||Date.now()-calAt>5*6e4){ calAt=Date.now(); w.push(calLoad()); } return Promise.all(w).then(function(){ return a; }); })
-    .then(function(a){ TK=a[0]||[]; if(a[1]){ FM={}; a[1].forEach(function(f){ (FM[f.task_id]=FM[f.task_id]||[]).push(f); }); } var first=!loaded; loaded=true; render(); if(first) animList(); checkAlarm(); clearNotifs(); });
+    .then(function(a){ TK=a[0]||[]; if(a[1]){ FM={}; a[1].forEach(function(f){ (FM[f.task_id]=FM[f.task_id]||[]).push(f); }); } var first=!loaded; loaded=true; render(); if(first) animList(); checkAlarm(); clearNotifs(); meetAuto(); });
 }
 var calAt=0;
 /* התראה של משימה שכבר טופלה (בוצע / נודניק, גם ממכשיר אחר) — נסגרת, שלא תישאר תלויה על המסך */
@@ -683,10 +700,35 @@ var IC={chk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
   warn:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 1 21h22L12 2zm1 15h-2v2h2v-2zm0-8h-2v6h2V9z"/></svg>',
   grip:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+  hour:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>'};
 var ORD=[], OPEN=null, RPT={daily:'כל יום',weekly:'כל שבוע',monthly:'כל חודש',yearly:'כל שנה'};
 /* משימה מהוואטסאפ (מהבעלים): בסוף הפרטים יש סימון [וואטסאפ:…] למניעת כפילות — לא מוצג, רק «מוואטסאפ» */
 function isWa(t){ return /\[וואטסאפ:[^\]]*\]/.test(t.detail||''); }
+/* 15.12.2026 פגישה: שעת הפגישה = remind_at + meet_lead (התזכורת לפני). ממתין לתשובה: wait_since. */
+var KF=''; try{ KF=localStorage.getItem('tasks-kf')||''; }catch(_){}
+function isMeet(t){ return t&&t.kind==='meet'; }
+function isWait(t){ return t&&!!t.wait_since; }
+function meetMs(t){ return t.remind_at?new Date(t.remind_at).getTime()+(t.meet_lead||0)*6e4:null; }
+function hmOf(ms){ var d=new Date(ms); return p2(d.getHours())+':'+p2(d.getMinutes()); }
+function kMatch(t){ return !KF||(KF==='m'?isMeet(t):!isMeet(t)); }
+var MAUTO={};
+/* פגישה שעברה (שעה אחרי) — נסגרת לבד; חוזרת — עוברת לפעם הבאה */
+function meetAuto(){ var now=Date.now(), L=TK.filter(function(t){ var m=isMeet(t)?meetMs(t):null; return m!=null&&m<now-36e5&&!MAUTO[t.id]; });
+  if(!L.length) return; L.forEach(function(t){ MAUTO[t.id]=1; });
+  Promise.all(L.map(function(t){ return rpc('task_done',{p_id:Number(t.id)}).catch(function(){}); })).then(function(){ load(); }); }
+function patchT(id,o){ var t=find(id); if(t) for(var k in o) t[k]=o[k]; LISTH=null; render();
+  return api('PATCH','mc_tasks?id=eq.'+id,o,{'Prefer':'return=minimal'}).catch(function(e){ toast('לא נשמר: '+e.message); return load(); }); }
+function toMeet(id){ var t=find(id); if(!t) return;
+  var r=t.remind_at?new Date(t.remind_at):null, m=/(\d{1,2})[:.](\d{2})/.exec(t.title||''), def=m?p2(+m[1])+':'+m[2]:(r?hmOf(r.getTime()):'10:00');
+  var v=prompt('באיזו שעה הפגישה? (התזכורת נשארת '+(r?'ב-'+hmOf(r.getTime()):'בלי זמן')+')',def); if(v==null) return;
+  var q=/^\s*(\d{1,2})(?:[:.](\d{2}))?\s*$/.exec(v); if(!q){ toast('לא הבנתי את השעה'); return; }
+  var o={kind:'meet'};
+  if(!r){ var d=new Date(); if(t.due) d=new Date(t.due+'T00:00'); d.setHours(+q[1],+(q[2]||0),0,0); o.remind_at=d.toISOString(); o.meet_lead=0; }
+  else { var md=new Date(r); md.setHours(+q[1],+(q[2]||0),0,0); var lead=Math.round((md-r)/6e4); if(lead<0){ o.remind_at=md.toISOString(); lead=0; } o.meet_lead=lead; }
+  patchT(id,o).then(function(){ toast('סומן כפגישה'); }); }
 function detTxt(t){ return String(t.detail||'').replace(/\s*\[וואטסאפ:[^\]]*\]\s*/g,' ').trim(); }
 function sqDate(k){ var n=new Date(), d=new Date(n);
   if(k==='m15') return new Date(n.getTime()+15*6e4); if(k==='m60') return new Date(n.getTime()+36e5);
@@ -696,15 +738,21 @@ function row(t,late,g){
   var e=eff(t), wh=e?fmtWhen(e):(t.due?('עד '+t.due.split('-').reverse().slice(0,2).join('.')):'בלי זמן');
   var tc=t.topic?tCfg(t.topic):null, id=t.id, fl=(FM[id]||[]).length, det=detTxt(t), n=new Date();
   var sq=[['m15','עוד 15 דק׳'],['m60','עוד שעה']]; if(n.getHours()<17||(n.getHours()===17&&n.getMinutes()<30)) sq.push(['ev','הערב 19:00']); sq.push(['tm','מחר 09:00'],['wk','בעוד שבוע']);
-  return '<div class="t'+(late?' late':'')+(t.urgent?' must':'')+(String(OPEN)===String(id)?' open':'')+'" data-id="'+id+'"'+(g?' data-g="'+g+'"':'')+'>'+
-    '<div class="hd" data-op="'+id+'"><button class="chk" data-dn="'+id+'" aria-label="בוצע" title="בוצע">'+IC.chk+'</button>'+
-    '<div class="b"><div class="ti">'+esc(t.title)+'</div><div class="meta"><span class="tm">'+esc(wh)+'</span>'+
+  if(isMeet(t)){ var mm=meetMs(t), md=mm?new Date(mm):null, ddf=md?Math.round((dayStart(md)-dayStart(new Date()))/864e5):0;
+    wh=md?((ddf===0?'היום':ddf===1?'מחר':'יום '+DAYS[md.getDay()]+' '+md.getDate()+'.'+(md.getMonth()+1))+' · '+hmOf(mm)):wh; }
+  return '<div class="t'+(late?' late':'')+(t.urgent?' must':'')+(isMeet(t)?' mtg':'')+(isWait(t)?' wt':'')+(String(OPEN)===String(id)?' open':'')+'" data-id="'+id+'"'+(g?' data-g="'+g+'"':'')+'>'+
+    '<div class="hd" data-op="'+id+'">'+(isMeet(t)&&meetMs(t)?'<div class="mtgT"><small>'+esc(fmtWhen(new Date(meetMs(t)).toISOString()).split(' ב-')[0].replace(/^יום /,'').split(' ')[0])+'</small>'+hmOf(meetMs(t))+'</div>':'<button class="chk" data-dn="'+id+'" aria-label="בוצע" title="בוצע">'+IC.chk+'</button>')+
+    '<div class="b"><div class="ti">'+esc(t.title)+'</div><div class="meta">'+(isMeet(t)?'<span class="mtgK">'+IC.cal+'פגישה</span>':'')+(isWait(t)?'<span class="wtK">'+IC.hour+'ממתין לתשובה'+(t.wait_since?' מ-'+new Date(t.wait_since).getDate()+'.'+(new Date(t.wait_since).getMonth()+1):'')+'</span>':'')+'<span class="tm">'+esc(wh)+'</span>'+
+      (isMeet(t)&&t.remind_at?'<span class="mtgB">'+IC.bell+(t.meet_lead?'תזכורת ב-'+hmOf(new Date(eff(t)).getTime()):'תזכורת בזמן הפגישה')+'</span>':'')+
       (t.topic?'<span class="tg" style="--c:'+tColor(t.topic)+'">'+esc(t.topic)+'</span>':'')+(t.rest?'<span>'+esc(t.rest)+'</span>':'')+
       (t.repeat?'<span class="rp">'+IC.rep+esc(RPT[t.repeat]||'חוזרת')+'</span>':'')+(t.urgent?'<span class="mst">'+IC.warn+'אסור לפספס</span>':'')+
       (isWa(t)?'<span class="bot">'+IC.bot+'מוואטסאפ</span>':'')+(fl?'<span class="flc">'+IC.clip+fl+'</span>':'')+'</div></div>'+IC.arw+
     (g?'<span class="grip" role="button" tabindex="-1" aria-label="גרירה לשינוי המקום" title="לגרור כדי לשנות מקום">'+IC.grip+'</span>':'')+'</div>'+
     '<div class="x"><div><div class="xin">'+(det?'<div class="det">'+esc(det)+'</div>':'')+
-      '<div class="acts"><button class="ok" data-dn="'+id+'">'+IC.chk+'בוצע</button><button data-sn="'+id+'">'+IC.alarm+'נודניק</button><button data-ed="'+id+'">'+IC.pen+'עריכה</button><button class="del" data-del="'+id+'">'+IC.del+'מחיקה</button>'+
+      '<div class="acts"><button class="ok" data-dn="'+id+'">'+IC.chk+(isMeet(t)?'הפגישה הסתיימה':'בוצע')+'</button><button data-sn="'+id+'">'+IC.alarm+'נודניק</button>'+
+      (isMeet(t)?'':'<button data-wt="'+id+'">'+IC.hour+(isWait(t)?'קיבלתי תשובה':'ממתין לתשובה')+'</button>')+
+      '<button data-mk="'+id+'">'+IC.cal+(isMeet(t)?'זו משימה, לא פגישה':'זו פגישה')+'</button>'+
+      '<button data-ed="'+id+'">'+IC.pen+'עריכה</button><button class="del" data-del="'+id+'">'+IC.del+'מחיקה</button>'+
       (fl?'<button data-fl="'+id+'">'+IC.clip+'קבצים ('+fl+')</button>':'')+(tc&&tc.url?'<a href="'+esc(tc.url)+'" target="_blank" rel="noopener">'+IC.ext+'פתיחת הקישור</a>':'')+'</div>'+
       '<div class="snz">'+sq.map(function(x){ return '<button data-sq="'+x[0]+':'+id+'">'+x[1]+'</button>'; }).join('')+
       '<label class="pk">תאריך ושעה…<input type="datetime-local" data-pk="'+id+'" aria-label="תאריך ושעה"></label></div>'+
@@ -727,18 +775,21 @@ function render(){
   setLists(listHtml());
 }
 function listHtml(){
-  var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[]};
-  TK.filter(tMatch).forEach(function(t){ var m=effMs(t);
+  var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[],wait:[]};
+  TK.filter(tMatch).filter(kMatch).forEach(function(t){ var m=effMs(t);
+    if(isWait(t)){ G.wait.push(t); return; }
+    if(isMeet(t)&&meetMs(t)!=null){ var mm=meetMs(t); (mm<t1?G.today:G.later).push(t); return; }
     if(m==null){ if(t.due){ var dm=new Date(t.due+'T09:00').getTime(); (dm<t0?G.late:dm<t1?G.today:G.later).push(t); } else G.none.push(t); return; }
     (m<=now?G.late:m<t1?G.today:G.later).push(t); });
   var by=function(a,b){ var ia=ORD.indexOf(Number(a.id)), ib=ORD.indexOf(Number(b.id));
     if(ia>=0&&ib>=0) return ia-ib; if(ia>=0) return -1; if(ib>=0) return 1; return (effMs(a)||0)-(effMs(b)||0); };
-  G.late.sort(by); G.today.sort(by); G.later.sort(by); G.none.sort(by);
-  var h='';
+  G.late.sort(by); G.today.sort(by); G.later.sort(by); G.none.sort(by); G.wait.sort(by);
+  var h='<div class="kf" role="tablist" aria-label="מה להציג">'+[['','הכל'],['t','משימות'],['m','פגישות']].map(function(x){ return '<button type="button" data-kf="'+x[0]+'" class="'+(KF===x[0]?'on':'')+'">'+x[1]+'</button>'; }).join('')+'</div>';
   if(G.late.length) h+='<h2 class="red">הגיע הזמן / באיחור · '+G.late.length+'</h2>'+G.late.map(function(t){ return row(t,true,'late'); }).join('');
-  h+='<h2>היום</h2>'+(G.today.length?G.today.map(function(t){ return row(t,false,'today'); }).join(''):'<div class="empty">אין עוד משימות להיום</div>');
+  h+='<h2>היום</h2>'+(G.today.length?G.today.map(function(t){ return row(t,false,'today'); }).join(''):'<div class="empty">'+(KF==='m'?'אין עוד פגישות היום':'אין עוד משימות להיום')+'</div>');
   if(G.later.length) h+='<h2>בהמשך · '+G.later.length+'</h2>'+G.later.map(function(t){ return row(t,false,'later'); }).join('');
   if(G.none.length) h+='<h2>בלי זמן · '+G.none.length+'</h2>'+G.none.map(function(t){ return row(t,false,'none'); }).join('');
+  if(G.wait.length) h+='<h2>ממתין לתשובה · '+G.wait.length+'</h2>'+G.wait.map(function(t){ return row(t,false,'wait'); }).join('');
   return h;
 }
 
@@ -804,7 +855,15 @@ document.addEventListener('click',function(e){ if(!e.target.closest||!e.target.c
 document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeTp(); });
 function drawUg(){ var b=$('ugSw'); b.classList.toggle('on',ADDURG); b.setAttribute('aria-checked',String(ADDURG)); }
 $('ugSw').onclick=function(){ ADDURG=!ADDURG; drawUg(); };
-function resetAdd(){ ADDTP=null; ADDURG=false; drawUg(); drawTpSel(); }
+var ADDMT=false, MTHAND=false;
+function drawMt(){ var b=$('mtSw'); b.classList.toggle('on',ADDMT); b.setAttribute('aria-checked',String(ADDMT)); $('mtLead').classList.toggle('hid',!ADDMT); }
+$('mtSw').onclick=function(){ ADDMT=!ADDMT; MTHAND=true; drawMt(); };
+$('tx').addEventListener('input',function(){ if(MTHAND) return; var on=/^\s*(פגישה|פגישת|שיחה עם|שיחת|זום|מפגש)/.test($('tx').value); if(on!==ADDMT){ ADDMT=on; drawMt(); } });
+/* אחרי שמירה של פגישה: השעה שנרשמה = שעת הפגישה; התזכורת זזה אחורה לפי הבחירה */
+function mtApply(ids,lead){ return Promise.all(ids.map(function(id){ var t=find(id); if(!t) return null;
+    var o={kind:'meet',meet_lead:0}; if(t.remind_at&&lead>0){ o.meet_lead=lead; o.remind_at=new Date(new Date(t.remind_at).getTime()-lead*6e4).toISOString(); }
+    for(var k in o) t[k]=o[k]; return api('PATCH','mc_tasks?id=eq.'+id,o,{'Prefer':'return=minimal'}).catch(function(){}); })).then(function(){ return load(); }); }
+function resetAdd(){ ADDTP=null; ADDURG=false; drawUg(); ADDMT=false; MTHAND=false; drawMt(); drawTpSel(); }
 function setUrg(ids){ ids.forEach(function(id){ var t=find(id); if(t) t.urgent=true;
   api('PATCH','mc_tasks?id=eq.'+id,{urgent:true},{'Prefer':'return=minimal'}).catch(function(e){ toast('«אסור לפספס» לא נשמר: '+e.message); }); }); }
 
@@ -956,6 +1015,10 @@ $('lists').addEventListener('click',function(e){
   var cn=e.target.closest('[data-cn]'); if(cn){ var v=+cn.getAttribute('data-cn'); calOff=v===0?0:calOff+v; render(); return; }
   var rs=e.target.closest('[data-rs]'); if(rs){ doRestore(rs.getAttribute('data-rs')); return; }
   if(e.target.closest('a')) return;
+  var kf=e.target.closest('[data-kf]'); if(kf){ KF=kf.getAttribute('data-kf'); try{ localStorage.setItem('tasks-kf',KF); }catch(_){} LISTH=null; render(); return; }
+  var wt=e.target.closest('[data-wt]'); if(wt){ var wid=wt.getAttribute('data-wt'), wtt=find(wid); if(wtt){ OPEN=null; patchT(wid,{wait_since:isWait(wtt)?null:new Date().toISOString()}).then(function(){ toast(isWait(find(wid)||{})?'סומן: ממתין לתשובה':'חזר לרשימה'); }); } return; }
+  var mk=e.target.closest('[data-mk]'); if(mk){ var mid=mk.getAttribute('data-mk'), mkt=find(mid); if(!mkt) return; OPEN=null;
+    if(isMeet(mkt)){ var o={kind:'',meet_lead:0}; if(mkt.meet_lead&&mkt.remind_at) o.remind_at=new Date(meetMs(mkt)).toISOString(); patchT(mid,o); } else toMeet(mid); return; }
   var d=e.target.closest('[data-dn]'); if(d){ var did=d.getAttribute('data-dn'); if(String(OPEN)===did) OPEN=null; leave(did,'done',function(){ doDone(did); }); return; }
   var ed=e.target.closest('[data-ed]'); if(ed){ showEdit(ed.getAttribute('data-ed')); $('out').scrollIntoView({block:'center',behavior:'smooth'}); return; }
   var sq=e.target.closest('[data-sq]'); if(sq){ var q=sq.getAttribute('data-sq').split(':'); OPEN=null; leave(q[1],'snz',function(){ doSnooze(q[1],sqDate(q[0])); }); return; }
@@ -1214,7 +1277,7 @@ function send(text){
   text=String(text||'').trim(); if(!text||busy) return;
   busy=true; $('bSend').disabled=true; $('bSend').textContent='רושמת…';
   var body={text:text}; if(pending) body.pending=pending;
-  var said=pending?pending.said:text, bySpeech=spoke, tpAt=addTp(), ugAt=ADDURG; spoke=false;
+  var said=pending?pending.said:text, bySpeech=spoke, tpAt=addTp(), ugAt=ADDURG, mtAt=ADDMT?+$('mtLead').value:-1; spoke=false;
   call('/functions/v1/task-in','POST',body).then(function(r){
     if(!r||!r.ok||r.none) return saveRaw(pending?(pending.said+' — '+text):text);
     $('tx').value='';
@@ -1222,7 +1285,8 @@ function send(text){
     else { pending=null; $('tx').placeholder='מה צריך לעשות ולמתי?'; var ids=r.ids||[]; resetAdd();
       showOut('ok',r.reply||'נרשם',/נרשם/.test(r.reply||'')&&ids.length?[{l:'↩ ביטול',f:function(){ hideOut();
         Promise.all(ids.map(function(id){ return api('PATCH','mc_tasks?id=eq.'+id,{deleted:true},{'Prefer':'return=minimal'}); })).then(function(){ toast('בוטל'); load(); }); }}]:[]);
-      var after=function(){ phonePull(ids); if(ugAt&&ids.length) setUrg(ids); postSave(ids,tpAt); };
+      var after=function(){ var go=function(){ phonePull(ids); if(ugAt&&ids.length) setUrg(ids); postSave(ids,tpAt); };
+        if(mtAt>=0&&ids.length) return mtApply(ids,mtAt).then(go); go(); };
       if(ids.length&&PF.length) return flush(ids[0]).then(load).then(after); return load().then(after); }
     return load();
   }).catch(function(){ return saveRaw(pending?(pending.said+' — '+text):text).catch(function(e){ showOut('q','לא נשמר — אין חיבור לרשת. המשפט נשאר בתיבה, נסי שוב.'); }); })
@@ -1261,7 +1325,7 @@ if(SR&&!(isIOS()&&IOS_SR_OFF)){
 /* ---------- שעון מעורר ---------- */
 var DESK=!isIOS()&&!/Mobi|Android/.test(navigator.userAgent);
 var forced=null, curAl=null, actx=null, beepT=null, titleT=null, baseTitle=document.title;
-function ringing(){ var now=Date.now(); return TK.filter(function(t){ var m=effMs(t); return m!=null&&m<=now&&(now-m<RING_H*36e5||(t.urgent&&now-m<7*864e5)||String(t.id)===String(forced)); })
+function ringing(){ var now=Date.now(); return TK.filter(function(t){ var m=effMs(t); if(String(t.id)!==String(forced)&&(isWait(t)||(isMeet(t)&&meetMs(t)!=null&&meetMs(t)<=now))) return false; return m!=null&&m<=now&&(now-m<RING_H*36e5||(t.urgent&&now-m<7*864e5)||String(t.id)===String(forced)); })
   .sort(function(a,b){ return (String(b.id)===String(forced))-(String(a.id)===String(forced))||effMs(a)-effMs(b); }); }
 function audioOk(){ return actx&&actx.state==='running'; }
 function unlock(){ try{ if(!actx){ var A=window.AudioContext||window.webkitAudioContext; if(A) actx=new A(); } if(actx&&actx.state!=='running') actx.resume(); ownLoad(); }catch(_){} }
@@ -1514,7 +1578,7 @@ if(S) enter(); else showLogin();
   function joy(){ w.classList.remove('joy'); void w.offsetWidth; w.classList.add('joy'); setTimeout(function(){ w.classList.remove('joy'); },950); }
   function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
   function groups(){ var now=Date.now(), t1=dayStart(new Date()).getTime()+864e5, G={late:[],today:[],must:[]};
-    TK.forEach(function(t){ var m=effMs(t); if(m==null&&t.due) m=new Date(t.due+'T09:00').getTime(); if(m!=null&&m<=now) G.late.push(t); else if(m!=null&&m<t1) G.today.push(t); if(t.urgent) G.must.push(t); }); return G; }
+    TK.forEach(function(t){ if(isWait(t)) return; var m=isMeet(t)?meetMs(t):effMs(t); if(m==null&&t.due) m=new Date(t.due+'T09:00').getTime(); if(m!=null&&m<=now&&!isMeet(t)) G.late.push(t); else if(m!=null&&m<t1) G.today.push(t); if(t.urgent) G.must.push(t); }); return G; }
   function names(L){ return L.slice(0,3).map(function(t){ return '«'+t.title+'»'; }).join(', ')+(L.length>3?' ועוד '+(L.length-3):''); }
   function summary(){ var G=groups(), h=new Date().getHours(), hi=h<5?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב', a=[];
     if(G.late.length) a.push(G.late.length===1?'משימה אחת מחכה לך':G.late.length+' משימות מחכות לך');
