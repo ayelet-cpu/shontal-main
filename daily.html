@@ -905,7 +905,14 @@ function kitchenHtml(K){
         (hasSl?'<td>'+(sl.pay?n0(sl.pay):'—')+'</td>':'')+
         (hasMp?'<td>'+(m.mp?n0(m.mp)+(m.mp_est?' <span class="mute">(אומדן)</span>':''):'—')+'</td>'+(hasSl?(function(){ var w=(+m.mp||0)+(+sl.pay||0); return '<td><b>'+(w?n0(w):'—')+'</b></td><td><b>'+(w&&m.sales?p1(w/m.sales):'—')+'</b></td>'; })():'')+'<td><b>'+(tot?n0(tot):'—')+'</b></td><td><b>'+(tot&&m.sales?p1(tot/m.sales):'—')+'</b></td>':'')+'</tr>';
     });
-    h+='</tbody></table></div>';
+    h+='</tbody></table>';
+    /* «ביחד»: כוח האדם של כל צ'אקולי — מסעדה + קיוסק, בלי ועם מע״מ (איילת 17.12) */
+    if(REST==='chakoli'&&!UNIT&&hasMp){ var HM={}; (HIST||[]).forEach(function(x){ HM[x.m]=x; });
+      var mr=ms.filter(function(m){ return HM[m.m]&&HM[m.m].mp; });
+      if(mr.length){ h+='<div style="height:14px"></div><table style="table-layout:fixed;width:100%"><thead><tr><th colspan="5" style="text-align:center;font-size:15px;background:rgba(109,76,160,.10)">כוח אדם קובי — כל צ\'אקולי (מסעדה + קיוסק)</th></tr><tr><th>חודש</th><th>מסעדה<br>(בלי מע״מ)</th><th>קיוסק<br>(בלי מע״מ)</th><th>סה"כ<br>בלי מע״מ</th><th>סה"כ<br>עם מע״מ</th></tr></thead><tbody>';
+        mr.forEach(function(m){ var all=+HM[m.m].mp, r=+m.mp||0; h+='<tr><td>'+monLabel(m.m)+'</td><td>'+n0(r)+'</td><td>'+n0(all-r)+'</td><td><b>'+n0(all)+'</b></td><td><b>'+n0(all*1.18)+'</b></td></tr>'; });
+        h+='</tbody></table>'; } }
+    h+='</div>';
   }
   var rows=K.rows, kavg=K.kavg||0, flags=[];
   rows.forEach(function(r){
