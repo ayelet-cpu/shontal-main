@@ -880,7 +880,7 @@ function incomeHtml(L){
 /* מטבח + שטיפה לפי עובד (איילת 2.12) */
 function kitchenHtml(K){
   if(!K||!K.rows||!K.rows.length) return '';
-  var h='<div class="ksec"><h2>מטבח ושטיפה — לפי עובד · '+monLabel(cur)+'</h2>';
+  var h='<div class="ksec"><h2>מטבח ושטיפה במסעדה — לפי עובד · '+monLabel(cur)+'</h2>'+(REST==='chakoli'&&UNIT!=='r'?'<div class="sub" style="font-weight:700;color:#6b4a0a">הטבלה הזו היא תמיד של המטבח והשטיפה של המסעדה, ולכן היא לא משתנה כשבוחרים קיוסק או ביחד.</div>':'');
   var ms=K.months||[];
   if(ms.length){
     h+='<div data-ks="cmp"><div class="sub">השוואה לחודשים הקודמים · שעות משיפט · עלות = בקרת השכר, מחלקת מטבח (בלי כוח האדם של קובי)</div>'+
