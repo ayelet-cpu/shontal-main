@@ -210,7 +210,7 @@ var CNTR={'מנהלי משמרת':1};
 function rwLbl(rw){ return CNTR[rw]?rw+' <span class="mute">(מספר מנהלים)</span>':rw; }
 function cntNote(){ return ROWS.indexOf('מנהלי משמרת')>=0?' · מנהלי משמרת — במספר מנהלים ביום, לא נכללים בסה"כ':''; }
 /* מסעדה / קיוסק בנפרד לגמרי (איילת 8.12: «חייבים לפצל מסעדה וקיוסק לגמרי») — רק בצ'אקולי. r = מסעדה (ברירת מחדל), k = קיוסק. «ביחד» ירד: «אלה 2 מקומות שונים לגמרי… לא מעניין אותנו ביחד» */
-var UNIT=(function(){ var u=new URLSearchParams(location.search).get('u'); return u==='k'?'k':'r'; })(), LYRAW=null;
+var UNIT=(function(){ var u=new URLSearchParams(location.search).get('u'); return u==='k'?'k':(u==='a'?'':'r'); })(), LYRAW=null;
 function uOn(){ return !!UNIT && REST==='chakoli'; }
 function uRow(r){ return (/קיוסק/.test(r))===(UNIT==='k'); }
 function uDay(d){ var k=UNIT==='k', o={}; for(var x in d) o[x]=d[x]; o.sr=k?0:(d.sr||0); o.sk=k?(d.sk||0):0; o.dep={}; for(var p in (d.dep||{})) if((p==='קיוסק')===k) o.dep[p]=d.dep[p]; o.ext_c=0; o.ext_h=0; o.grp_h=0; o.new_h=0; return o; }
@@ -222,7 +222,7 @@ function uLY(L){ if(!L) return L; var k=UNIT==='k', f=function(a){ return a?a.ma
 function uEmps(E){ if(!E||!E.emps) return E; var o={}; for(var z in E) o[z]=E[z]; o.emps=E.emps.filter(function(e){ return (e.dept==='קיוסק')===(UNIT==='k'); }); return o; }
 var ROWS_BY={chakoli:ROWS, asa:['מנהלי משמרת','מטבח','בלת"מ','שטיפה','מלצרים','התלמדות והדרכות','ברמנים','הייבול','סומלייה','מארחות','הזמנות','צ\'קרים']};
 ROWS=ROWS_BY[REST];
-function qs(){ return '?m='+cur+(REST!=='chakoli'?'&r='+REST:'')+(uOn()&&UNIT==='k'?'&u=k':'')+(SHARE?'&k='+encodeURIComponent(SHARE):''); }
+function qs(){ return '?m='+cur+(REST!=='chakoli'?'&r='+REST:'')+(uOn()&&UNIT==='k'?'&u=k':'')+(REST==='chakoli'&&!UNIT?'&u=a':'')+(SHARE?'&k='+encodeURIComponent(SHARE):''); }
 
 /* החודש הקודם — כדי להשוות לאותם ימי שבוע (איילת 5.12: «בסופ"ש יש הכנסות גבוהות יותר») */
 function loadPrev(){
@@ -362,7 +362,7 @@ function render0(R){
   var h='<div class="top"><div><h1>בקרת שעות ושכר · '+esc(RNAME)+'</h1><div class="asof">'+
     'שעות משיפט נכון ל-'+(R&&R.shift_asof?new Date(R.shift_asof).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'—')+
     ' · עלות לשעה לפי בקרת השכר של '+(rm?monLabel(rm):'—')+'</div></div>'+
-    '<div class="r">'+(REST!=='chakoli'?'':'<span class="subtabs" style="margin:0">'+[['r','מסעדה'],['k','קיוסק']].map(function(x){ return '<button class="'+(UNIT===x[0]?'':'ghost')+'" data-unit="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</span> ')+(SHARE?'':'<select id="rSel">'+Object.keys(RESTS).map(function(k){ return '<option value="'+k+'"'+(k===REST?' selected':'')+'>'+esc(RESTS[k])+'</option>'; }).join('')+'</select>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
+    '<div class="r">'+(REST!=='chakoli'?'':'<span class="subtabs" style="margin:0">'+[['r','מסעדה'],['k','קיוסק'],['','ביחד']].map(function(x){ return '<button class="'+(UNIT===x[0]?'':'ghost')+'" data-unit="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</span> ')+(SHARE?'':'<select id="rSel">'+Object.keys(RESTS).map(function(k){ return '<option value="'+k+'"'+(k===REST?' selected':'')+'>'+esc(RESTS[k])+'</option>'; }).join('')+'</select>')+'<select id="mSel">'+months.map(function(m){ return '<option value="'+m+'"'+(m===cur?' selected':'')+'>'+monLabel(m)+'</option>'; }).join('')+'</select></div></div>';
 
   h+='<div class="cards">'+
     '<div class="card"><div class="k">מכירות בלי מע"מ ('+(lastS?'עד '+dmy(lastS):'עד אתמול')+')</div><div class="v">'+n0(sales)+'</div><div class="s">'+(uOn()?'':'מסעדה '+n0(S1.sr)+' · קיוסק '+n0(S1.sk))+'</div></div>'+
