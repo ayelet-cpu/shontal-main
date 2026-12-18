@@ -408,6 +408,10 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 html.simple{color-scheme:light}
 html.simple:root{--bg:#f6f5fa;--card:#fff;--panel2:#f1f0f7;--ink:#17152a;--mut:#5d5a72;--line:#d9d6e6;--pri:#4b3fd6;--pri2:#0369a1;--hot:#c62828;--pri-ink:#fff;--ok:#12805c;--bad:#c62828;--warn-bg:#fff1f0;--warn-line:#f3b6b1}
 html.simple body{background:var(--bg)!important;font-size:19px}
+/* 18.12.2026 — בתוך שונטל (‎?embed=1): בלי כותרת, באנרים, קישורים בתחתית, צלצול */
+html.embed #top,html.embed .banner,html.embed #foot,html.embed #alarm,html.embed #recOv{display:none!important}
+html.embed body{padding-top:6px}
+#embWait{padding:30px 16px;text-align:center;font-size:18px;color:#555}
 html.simple body::before,html.simple #tbar,html.simple #pup,html.simple #tabs,html.simple .kf,html.simple #bNow{display:none!important}
 html.simple #vApp{padding:calc(12px + env(safe-area-inset-top)) 12px calc(40px + env(safe-area-inset-bottom))!important;max-width:640px;margin:0 auto}
 html.simple #top h1{font-size:26px;color:var(--ink)}
@@ -601,7 +605,11 @@ html.simple #lists h2.tkh{font-size:21px;margin-top:26px}
 'use strict';
 var SB='https://mjhywoiwdvuxymuyhhdc.supabase.co';
 var KEY='sb_publishable_c7Y5hKxAqpzIFhhbuhNS2g_u55YKB90';
-var SK='mc-session';            /* אותו חיבור כמו דף הבית (אותו דפדפן = בלי כניסה נוספת) */
+var SK='mc-session';
+/* 18.12.2026 (איילת: «להוסיף לשונטל את המשימות… שרק אני אראה»): ‎?embed=1 = בתוך חלון בשונטל. החיבור של שונטל עצמה (אותו אתר, אותו מסד) —
+   קוראים את הטוקן שלה ולא מחדשים אותו כאן (חידוש כאן היה מנתק את שונטל). בלי צלצול / התראות / פס — אלה רק בחלון הקטן ובטלפון. */
+var EMBED=/[?&]embed=1/.test(location.search); if(EMBED) document.documentElement.classList.add('embed');
+var EMBT=null;   /* טוקן ששונטל שלחה ב-postMessage */            /* אותו חיבור כמו דף הבית (אותו דפדפן = בלי כניסה נוספת) */
 var VAPID_PUB='BMgRzTMXJTFU5j0vGVQpb8WmST_KvnGFjeudyfD4OT_ZoHDo4WBZuJcWihqYr5o2BpULGWEzkF0x11Lw7B3OCDc';
 var AUTO=['מייל','תזרים'];     /* משימות שנוצרות לבד — לא כאן */
 var RING_H=24;                  /* מסך אדום רק למה שהגיע זמנו ב-24 השעות האחרונות; ישן יותר — ברשימה «באיחור» */
@@ -612,9 +620,11 @@ function toast(t){ var e=$('toast'); e.textContent=t; e.classList.remove('hid');
 
 /* ---------- חיבור ---------- */
 var S=null;
-function loadS(){ try{ S=JSON.parse(localStorage.getItem(SK)||'null'); }catch(_){ S=null; } }
-function saveS(o){ S=o; try{ localStorage.setItem(SK,JSON.stringify(o)); }catch(_){} }
-function clearS(){ S=null; try{ localStorage.removeItem(SK); }catch(_){} }
+function loadS(){ if(EMBED){ var c=[EMBT]; try{ c.push(JSON.parse(localStorage.getItem('shontal-cloud-session')||'null')); }catch(_){}
+    c.forEach(function(t){ if(t&&t.access_token&&(!S||(t.expires_at||0)>(S.expires_at||0))) S={access_token:t.access_token,expires_at:t.expires_at||0,email:t.email||''}; }); return; }
+  try{ S=JSON.parse(localStorage.getItem(SK)||'null'); }catch(_){ S=null; } }
+function saveS(o){ S=o; if(EMBED) return; try{ localStorage.setItem(SK,JSON.stringify(o)); }catch(_){} }
+function clearS(){ S=null; if(EMBED) return; try{ localStorage.removeItem(SK); }catch(_){} }
 loadS();
 function auth(path,body){
   return fetch(SB+'/auth/v1/'+path,{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -626,6 +636,7 @@ var _ref=null;
 function fresh(){
   var mine=S; loadS(); if(!S) S=mine;
   if(!S) return Promise.reject(new Error('אין חיבור'));
+  if(EMBED){ if((S.expires_at||0)-Date.now()/1000>20) return Promise.resolve(S); embAsk(); return Promise.reject(new Error('החיבור מתחדש')); }
   if((S.expires_at||0)-Date.now()/1000>120) return Promise.resolve(S);
   if(!_ref) _ref=auth('token?grant_type=refresh_token',{refresh_token:S.refresh_token})
     .then(function(j){ keep(j); _ref=null; return S; },function(e){ _ref=null; if(e.status===400||e.status===401){ clearS(); showLogin(); } throw e; });
@@ -642,7 +653,10 @@ function rpc(fn,args){ return call('/rest/v1/rpc/'+fn,'POST',args||{}); }
 function jwtOf(){ try{ var p=(S&&S.access_token||'').split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); return JSON.parse(decodeURIComponent(escape(atob(p)))); }catch(_){ return {}; } }
 
 function msg(t,err){ var m=$('msg'); m.textContent=t||''; m.className=err?'err':''; }
-function showLogin(){ $('vApp').classList.add('hid'); $('alarm').classList.add('hid'); stopSound(); $('vLogin').classList.remove('hid');
+function embAsk(){ try{ parent.postMessage({type:'tasks-need-token'},location.origin); }catch(_){} }
+function showLogin(){ if(EMBED){ $('vApp').classList.add('hid'); var w=$('embWait'); if(!w){ w=document.createElement('div'); w.id='embWait'; document.body.appendChild(w); }
+    w.textContent='מתחברת למשימות…'; w.classList.remove('hid'); embAsk(); setTimeout(function(){ S=null; loadS(); if(S&&(S.expires_at||0)-Date.now()/1000>20) enter(); else showLogin(); },15000); embH(); return; }
+  $('vApp').classList.add('hid'); $('alarm').classList.add('hid'); stopSound(); $('vLogin').classList.remove('hid');
   $('stEmail').classList.remove('hid'); $('stCode').classList.add('hid'); $('stMfa').classList.add('hid');
   try{ $('em').value=localStorage.getItem('mc-email')||''; }catch(_){} }
 $('bSendCode').onclick=function(){
@@ -669,6 +683,7 @@ $('em').addEventListener('keydown',function(e){ if(e.key==='Enter') $('bSendCode
 /* אימות דו-שלבי — רק למי שהפעילה אותו (כמו בדף הבית) */
 var mfaFid=null;
 function enter(){
+  if(EMBED){ var w=$('embWait'); if(w) w.classList.add('hid'); start(); return; }
   if(jwtOf().aal==='aal2'){ start(); return; }
   call('/auth/v1/user','GET').then(function(u){
     var v=(u.factors||[]).filter(function(f){ return f.factor_type==='totp'&&f.status==='verified'; });
@@ -1512,14 +1527,14 @@ function ownLoad(){ if(ownTried||!actx) return; ownTried=true;
 function testStop(){ if(tb){ try{ tb.disconnect(); }catch(_){} tb=null; } }
 function testPlay(){ unlock(); setTimeout(function(){ if(!audioOk()) return; testStop(); tb=actx.createGain(); tb.connect(fx()); beep(null,tb); },60); }
 /* 15.12.2026 איילת: «אני לא רוצה צליל בתזכורות במחשב — מספיק שקופצת הודעה. ושיש צליל בטלפון» */
-function pump(){ if(DESK) return; unlock(); if(!audioOk()) return; if(!bus){ bus=actx.createGain(); bus.connect(fx()); nextB=0; }
+function pump(){ if(DESK||EMBED) return; unlock(); if(!audioOk()) return; if(!bus){ bus=actx.createGain(); bus.connect(fx()); nextB=0; }
   var now=actx.currentTime; if(nextB<now) nextB=now+.05; while(nextB<now+90){ beep(nextB,bus); nextB+=period(); } }
 function startSound(){ if(beepT) return; pump(); beepT=setInterval(function(){ pump(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]); }catch(_){} $('alSound').classList.toggle('hid',DESK||audioOk()); },1300);
   titleT=setInterval(function(){ document.title=document.title===baseTitle?'🔴 '+(curAl?curAl.title:'משימה'):baseTitle; },800);
   try{ if(navigator.setAppBadge) navigator.setAppBadge(1); }catch(_){} }
 function stopSound(){ clearInterval(beepT); beepT=null; clearInterval(titleT); titleT=null; document.title=baseTitle;
   if(bus){ try{ bus.disconnect(); }catch(_){} bus=null; } try{ if(navigator.clearAppBadge) navigator.clearAppBadge(); }catch(_){} }
-function sndBan(){ unlock(); $('sndBan').classList.toggle('hid',DESK||audioOk()); }
+function sndBan(){ if(EMBED) return; unlock(); $('sndBan').classList.toggle('hid',DESK||audioOk()); }
 $('sndBan').onclick=function(){ notePerm(); testPlay(); setTimeout(sndBan,120); };
 document.addEventListener('pointerdown',function(){ notePerm(); setTimeout(sndBan,150); },true);
 /* במחשב חלון לא יכול לקפוץ לבד מעל חלונות אחרים. אם הוא מוסתר כשמגיע הזמן — הודעה אחת של Windows שנשארת עד שלוחצים,
@@ -1530,7 +1545,7 @@ function swReg(){ if(!('serviceWorker' in navigator)) return Promise.resolve(nul
   swR=navigator.serviceWorker.register('tasks-sw.js',{scope:'tasks'}).then(function(){ return navigator.serviceWorker.getRegistration('tasks'); }).catch(function(){ swR=null; return null; }); return swR; }
 function noteOff(){ if(alNote){ try{ alNote.close(); }catch(_){} alNote=null; } if(alNoteId==null) return; alNoteId=null;
   swReg().then(function(r){ if(r&&r.getNotifications) return r.getNotifications({tag:'task-alarm'}).then(function(ns){ ns.forEach(function(n){ n.close(); }); }); }).catch(function(){}); }
-function noteOn(t){ if(!DESK||!('Notification' in window)||Notification.permission!=='granted') return;
+function noteOn(t){ if(EMBED||!DESK||!('Notification' in window)||Notification.permission!=='granted') return;
   if((!document.hidden&&document.hasFocus())||pipW){ noteOff(); return; }   /* 10.12.2026 איילת («קפץ ב-3-4 מקומות שונים»): מקום אחד בלבד — חלון בחזית = המסך האדום; אחרת הפס; ורק כשאין פס — הודעת Windows */
   if(alNoteId===String(t.id)) return; noteOff(); alNoteId=String(t.id);
   var o={body:'בוצע / נודניק — בכפתורים כאן. לחיצה על ההודעה פותחת את כל האפשרויות',requireInteraction:true,silent:true,tag:'task-alarm',renotify:true,icon:'tasks-192.png',dir:'rtl',lang:'he'};
@@ -1538,7 +1553,7 @@ function noteOn(t){ if(!DESK||!('Notification' in window)||Notification.permissi
   swReg().then(function(r){ if(!r||!r.showNotification){ plain(); return; }
     var x={}; for(var k in o) x[k]=o[k]; x.actions=[{action:'done',title:'✓ בוצע'},{action:'sn10',title:'נודניק 10 דקות'}]; x.data={url:'tasks.html?a='+t.id};
     return r.showNotification('⏰ '+t.title,x); }).catch(plain); }
-function notePerm(){ try{ if(DESK&&('Notification' in window)&&Notification.permission==='default') Notification.requestPermission(); }catch(_){} }
+function notePerm(){ try{ if(!EMBED&&DESK&&('Notification' in window)&&Notification.permission==='default') Notification.requestPermission(); }catch(_){} }
 window.addEventListener('focus',noteOff);
 /* 10.12.2026 («היה צליל אבל לא קפץ החלון»): בלי אישור הודעות של Windows אין מה שיקפוץ כשהחלון מוסתר — אומרים לה את זה בגלוי. */
 function ntBan(){ var el=$('ntBan'); if(!DESK||!('Notification' in window)||Notification.permission==='granted'){ el.classList.add('hid'); return; }
@@ -1550,7 +1565,7 @@ setTimeout(ntBan,800);
 /* 10.12.2026 (איילת בחרה «שניהם»): פס קטן שנשאר תמיד מעל כל החלונות (Document Picture-in-Picture, Chrome / Edge במחשב).
    חלון רגיל לא יכול לקפוץ לבד; הפס כבר למעלה — בזמן משימה הוא נהיה אדום ומהבהב עם בוצע / נודניק.
    הדפדפן מרשה לפתוח אותו רק בלחיצה, לכן: נפתח בלחיצה הראשונה בחלון, ואם נסגר — שורה שמציעה לפתוח. */
-var PIP=DESK&&('documentPictureInPicture' in window), pipW=null, pipSig='', pipTried=false;
+var PIP=!EMBED&&DESK&&('documentPictureInPicture' in window), pipW=null, pipSig='', pipTried=false;
 function pipWant(){ try{ return localStorage.getItem('tasks-pip')!=='0'; }catch(_){ return true; } }
 function pipSet(v){ try{ localStorage.setItem('tasks-pip',v?'1':'0'); }catch(_){} }
 function pipBan(){ $('pipLk').classList.toggle('hid',!PIP); $('pipBan').classList.toggle('hid',!(PIP&&pipWant()&&!pipW&&pipTried)); $('bPip').textContent=pipW?'📌 לסגור את הפס':'📌 פס תמיד למעלה'; }
@@ -1580,6 +1595,7 @@ $('bPip').onclick=function(e){ e.preventDefault(); if(pipW){ pipSet(false); try{
 document.addEventListener('pointerdown',function(e){ if(PIP&&pipWant()&&!pipW&&!pipTried&&!$('vApp').classList.contains('hid')&&!(e.target&&e.target.closest&&e.target.closest('#bPip'))) pipOpen(); },true);
 setInterval(pipUp,1000); setTimeout(pipBan,800);
 function checkAlarm(){
+  if(EMBED) return;
   if(!loaded||$('vApp').classList.contains('hid')) return;
   var R=ringing();
   if(!R.length){ curAl=null; $('alarm').classList.add('hid'); stopSound(); noteOff(); return; }
@@ -1623,6 +1639,7 @@ function pushDesk(){ if(!pushOk||Notification.permission!=='granted') return; sw
 function pushOffDesk(){ if(!pushOk) return; navigator.serviceWorker.getRegistration('tasks').then(function(r){ return r?r.pushManager.getSubscription():null; }).then(function(sub){ if(!sub) return;
   return api('DELETE','mc_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint),null,{'Prefer':'return=minimal'}).then(function(){ return sub.unsubscribe(); }); }).catch(function(){}); }
 function pushBanner(){
+  if(EMBED) return;
   var b=$('pushBan');
   if(DESK){ b.classList.add('hid'); pushDesk(); return; }
   if(isIOS()&&!standalone()){ b.classList.remove('hid');
@@ -1648,7 +1665,7 @@ function pushOn(){
 }
 if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',function(e){ var d=e.data||{}; if(d.type==='task-open'){ if(d.id) forced=d.id; try{ window.focus(); }catch(_){} load().catch(function(){}); }
   if(d.type==='task-act'&&d.id&&find(d.id)){ if(String(forced)===String(d.id)) forced=null; if(d.act==='done') doDone(d.id); else if(d.act==='sn10') doSnooze(d.id,new Date(Date.now()+6e5)); } });
-if(DESK) swReg();
+if(DESK&&!EMBED) swReg();
 
 /* ---------- הפעלה ---------- */
 var started=false;
@@ -1693,6 +1710,12 @@ function start(){
   window.addEventListener('focus',function(){ if(S) load().catch(function(){}); });
   if(!/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) $('tx').focus();
 }
+if(EMBED) window.addEventListener('message',function(e){ if(e.origin!==location.origin) return; var d=e.data||{};
+  if(d.type==='tasks-token'&&d.access_token){ EMBT={access_token:d.access_token,expires_at:d.expires_at||0,email:d.email||''}; var was=!S; loadS(); if($('vApp').classList.contains('hid')||was) enter(); } });
+/* הגובה לחלון של שונטל (אחרי כל ציור) */
+var embLastH=0;
+function embH(){ if(!EMBED) return; try{ var h=Math.ceil(document.documentElement.scrollHeight); if(h!==embLastH){ embLastH=h; parent.postMessage({type:'tasks-h',h:h},location.origin); } }catch(_){} }
+if(EMBED){ try{ new ResizeObserver(embH).observe(document.body); }catch(_){ setInterval(embH,1000); } }
 if(S) enter(); else showLogin();
 /* ---------- הגור (14.12.2026, איילת: «דמות שתדבר איתי» → «כלב חמוד», גור עם אוזניים נופלות, «בלי הב»)
    מזכיר בבועה כשמגיע זמן משימה, מגיב ומעודד כשמסיימים, ואפשר לדבר איתו: לוחצים עליו ומדברים.
