@@ -430,6 +430,9 @@ html.simple .donesec .ti{font-size:18px;color:var(--mut);text-decoration:line-th
 html.simple .donesec .wh{font-size:15px;color:var(--ok)}
 html.simple .donesec button{font-size:16px;min-height:44px;white-space:nowrap}
 html.simple *{transition:none!important}
+html.simple .meetsec{background:#eef6fb;border:1px solid #c5dfee;border-radius:18px;padding:4px 10px 6px;margin-top:14px}
+html.simple .meetsec h2{color:#0369a1!important;margin-top:12px!important}
+html.simple #lists h2.tkh{font-size:21px;margin-top:26px}
 </style>
 </head>
 <body>
@@ -803,16 +806,18 @@ function render(){
   setLists(listHtml());
 }
 function listHtml(){
-  var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[],wait:[]};
+  var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[],wait:[],meet:[]};
   TK.filter(tMatch).filter(kMatch).forEach(function(t){ var m=effMs(t);
     if(isWait(t)){ G.wait.push(t); return; }
-    if(isMeet(t)&&meetMs(t)!=null){ var mm=meetMs(t); (mm<t1?G.today:G.later).push(t); return; }
+    if(isMeet(t)&&meetMs(t)!=null){ var mm=meetMs(t); if(SIMPLE){ G.meet.push(t); return; } (mm<t1?G.today:G.later).push(t); return; }
     if(m==null){ if(t.due){ var dm=new Date(t.due+'T09:00').getTime(); (dm<t0?G.late:dm<t1?G.today:G.later).push(t); } else G.none.push(t); return; }
     (m<=now?G.late:m<t1?G.today:G.later).push(t); });
   var by=function(a,b){ var ia=ORD.indexOf(Number(a.id)), ib=ORD.indexOf(Number(b.id));
     if(ia>=0&&ib>=0) return ia-ib; if(ia>=0) return -1; if(ib>=0) return 1; return (effMs(a)||0)-(effMs(b)||0); };
   G.late.sort(by); G.today.sort(by); G.later.sort(by); G.none.sort(by); G.wait.sort(by);
   var h='<div class="kf" role="tablist" aria-label="מה להציג">'+[['','הכל'],['t','משימות'],['m','פגישות']].map(function(x){ return '<button type="button" data-kf="'+x[0]+'" class="'+(KF===x[0]?'on':'')+'">'+x[1]+'</button>'; }).join('')+'</div>';
+  /* 18.12.2026 (איילת: «צריכה להיות הפרדה בין פגישות לבין משימות»): הפגישות באזור משלהן למעלה, המשימות מתחתיהן */
+  if(SIMPLE&&G.meet.length){ G.meet.sort(function(a,b){ return meetMs(a)-meetMs(b); }); h+='<div class="meetsec"><h2>📅 פגישות · '+G.meet.length+'</h2>'+G.meet.map(function(t){ return row(t,false,meetMs(t)<t1?'today':'later'); }).join('')+'</div><h2 class="tkh">✅ משימות</h2>'; }
   if(G.late.length) h+='<h2 class="red">הגיע הזמן / באיחור · '+G.late.length+'</h2>'+G.late.map(function(t){ return row(t,true,'late'); }).join('');
   h+='<h2>היום</h2>'+(G.today.length?G.today.map(function(t){ return row(t,false,'today'); }).join(''):'<div class="empty">'+(KF==='m'?'אין עוד פגישות היום':'אין עוד משימות להיום')+'</div>');
   if(G.later.length) h+='<h2>בהמשך · '+G.later.length+'</h2>'+G.later.map(function(t){ return row(t,false,'later'); }).join('');
