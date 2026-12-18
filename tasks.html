@@ -809,6 +809,7 @@ function listHtml(){
   var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[],wait:[],meet:[]};
   TK.filter(tMatch).filter(kMatch).forEach(function(t){ var m=effMs(t);
     if(isWait(t)){ G.wait.push(t); return; }
+    if(SIMPLE&&t.repeat&&m!=null&&!isMeet(t)){ G.meet.push(t); return; }   /* 18.12: כל דבר חוזר — ב«יומן» */
     if(isMeet(t)&&meetMs(t)!=null){ var mm=meetMs(t); if(SIMPLE){ G.meet.push(t); return; } (mm<t1?G.today:G.later).push(t); return; }
     if(m==null){ if(t.due){ var dm=new Date(t.due+'T09:00').getTime(); (dm<t0?G.late:dm<t1?G.today:G.later).push(t); } else G.none.push(t); return; }
     (m<=now?G.late:m<t1?G.today:G.later).push(t); });
@@ -816,8 +817,9 @@ function listHtml(){
     if(ia>=0&&ib>=0) return ia-ib; if(ia>=0) return -1; if(ib>=0) return 1; return (effMs(a)||0)-(effMs(b)||0); };
   G.late.sort(by); G.today.sort(by); G.later.sort(by); G.none.sort(by); G.wait.sort(by);
   var h='<div class="kf" role="tablist" aria-label="מה להציג">'+[['','הכל'],['t','משימות'],['m','פגישות']].map(function(x){ return '<button type="button" data-kf="'+x[0]+'" class="'+(KF===x[0]?'on':'')+'">'+x[1]+'</button>'; }).join('')+'</div>';
-  /* 18.12.2026 (איילת: «צריכה להיות הפרדה בין פגישות לבין משימות»): הפגישות באזור משלהן למעלה, המשימות מתחתיהן */
-  if(SIMPLE&&G.meet.length){ G.meet.sort(function(a,b){ return meetMs(a)-meetMs(b); }); h+='<div class="meetsec"><h2>📅 פגישות · '+G.meet.length+'</h2>'+G.meet.map(function(t){ return row(t,false,meetMs(t)<t1?'today':'later'); }).join('')+'</div><h2 class="tkh">✅ משימות</h2>'; }
+  /* 18.12.2026 (איילת: «צריכה להיות הפרדה בין פגישות לבין משימות»): הפגישות באזור משלהן למעלה, המשימות מתחתיהן;
+     באותו יום: «לקרוא לה יומן — לכל דבר שהוא חזרתי»: גם משימה חוזרת (repeat) נכנסת לאזור הזה */
+  if(SIMPLE&&G.meet.length){ var jm=function(t){ return isMeet(t)&&meetMs(t)!=null?meetMs(t):effMs(t); }; G.meet.sort(function(a,b){ return jm(a)-jm(b); }); h+='<div class="meetsec"><h2>📅 יומן — פגישות ודברים קבועים · '+G.meet.length+'</h2>'+G.meet.map(function(t){ var x=jm(t); return row(t,!isMeet(t)&&x<=now,x<=now&&!isMeet(t)?'late':x<t1?'today':'later'); }).join('')+'</div><h2 class="tkh">✅ משימות</h2>'; }
   if(G.late.length) h+='<h2 class="red">הגיע הזמן / באיחור · '+G.late.length+'</h2>'+G.late.map(function(t){ return row(t,true,'late'); }).join('');
   h+='<h2>היום</h2>'+(G.today.length?G.today.map(function(t){ return row(t,false,'today'); }).join(''):'<div class="empty">'+(KF==='m'?'אין עוד פגישות היום':'אין עוד משימות להיום')+'</div>');
   if(G.later.length) h+='<h2>בהמשך · '+G.later.length+'</h2>'+G.later.map(function(t){ return row(t,false,'later'); }).join('');
