@@ -440,6 +440,26 @@ html.simple .jd{font-size:19px;font-weight:700;color:#0369a1;margin:18px 2px 8px
 html.simple .jd.td{color:var(--hot)}
 html.simple .ev{background:#eef6fb;border:1px solid #c5dfee;border-radius:14px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
 html.simple .ev .b{flex:1}html.simple .ev .ti{font-size:19px}html.simple .ev .wh{font-size:15px;color:var(--mut)}
+html.simple .jv{display:flex;gap:6px;margin:12px 0 2px;background:#e8eef5;border-radius:14px;padding:4px}
+html.simple .jv button{flex:1;min-height:44px;font-size:17px;font-weight:700;background:transparent;border:0;color:var(--mut);border-radius:11px}
+html.simple .jv button.on{background:#fff;color:#0369a1;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+html.simple .mnav{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}
+html.simple .mnav b{font-size:22px}html.simple .mnav button{font-size:16px;min-height:44px}
+html.simple .mg{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line);border-right:1px solid var(--line)}
+html.simple .mg .wd{font-size:14px;color:var(--mut);text-align:center;padding:6px 0;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:#f0eff6}
+html.simple .mg .md{min-height:92px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff;padding:4px;cursor:pointer;overflow:hidden;text-align:right}
+html.simple .mg .md.out{background:#f6f5fa;color:#aaa}
+html.simple .mg .md.sel{outline:3px solid #0369a1;outline-offset:-3px}
+html.simple .mg .md .n{font-size:17px;font-weight:700;display:inline-block;min-width:30px;height:30px;line-height:30px;text-align:center;border-radius:99px}
+html.simple .mg .md.td .n{background:var(--hot);color:#fff}
+html.simple .mg .ci{font-size:13px;line-height:1.25;margin-top:3px;padding:2px 5px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#e3f0f8;color:#0b4f75}
+html.simple .mg .ci.rp{background:#efe9fb;color:#4b2a9e}
+html.simple .mg .ci.mt{background:#d8ecf7;color:#04476b;font-weight:600}
+html.simple .mg .more{font-size:13px;color:var(--mut);margin-top:2px}
+html.simple .mg .dots{display:none;gap:4px;justify-content:center;margin-top:6px;flex-wrap:wrap}
+html.simple .mg .dots i{width:9px;height:9px;border-radius:99px;background:#0369a1}
+html.simple .mg .dots i.rp{background:#7c3aed}
+@media (max-width:640px){ html.simple .mg .md{min-height:64px;text-align:center} html.simple .mg .ci,html.simple .mg .more{display:none} html.simple .mg .dots{display:flex} }
 html.simple .meetsec{background:#eef6fb;border:1px solid #c5dfee;border-radius:18px;padding:4px 10px 6px;margin-top:14px}
 html.simple .meetsec h2{color:#0369a1!important;margin-top:12px!important}
 html.simple #lists h2.tkh{font-size:21px;margin-top:26px}
@@ -825,6 +845,42 @@ function svBar(J){ var t0=dayStart(new Date()).getTime(), t1=t0+864e5, nT=0, nJ=
   return '<div class="sv" role="tablist"><button type="button" data-sv="t" class="'+(SV==='t'?'on':'')+'">✅ משימות<i>'+nT+'</i></button>'+
     '<button type="button" data-sv="j" class="'+(SV==='j'?'on':'')+'">📅 יומן'+(nJ?'<i>היום '+nJ+'</i>':'')+'</button></div>'; }
 function jHtmlOr(h,G,now,t1){ if(SV!=='j') return h.replace(/^<div class="kf"[\s\S]*?<\/div>/,'')+doneHtml();
+  var jv='<div class="jv"><button type="button" data-jv="l" class="'+(JM?'':'on')+'">רשימה</button><button type="button" data-jv="m" class="'+(JM?'on':'')+'">חודש</button></div>';
+  if(JM) return jv+monHtml(G.meet,now);
+  return jv+jListHtml(G,now,t1); }
+/* 18.12.2026 (איילת: «תן לי אפשרות לראות גם חודשי»): תצוגת חודש — לוח, ולחיצה על יום מציגה את מה שבו בכתב גדול.
+   משימה חוזרת מופיעה בכל המועדים שלה בחודש (מהמועד הבא שלה והלאה). בטלפון — נקודות בלוח, הפירוט מתחת. */
+var HMON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+function occ(t,a,b){ var m=jMs(t); if(m==null) return []; var d=new Date(m), o=[], r=t.repeat||'', g=0;
+  while(d.getTime()<b&&g++<400){ if(d.getTime()>=a) o.push(d.getTime()); if(!r) break;
+    if(r==='daily') d.setDate(d.getDate()+1); else if(r==='weekly') d.setDate(d.getDate()+7); else if(r==='monthly') d.setMonth(d.getMonth()+1); else if(r==='yearly') d.setFullYear(d.getFullYear()+1); else break; }
+  return o; }
+function monRange(){ var f=new Date(); f.setDate(1); f.setHours(0,0,0,0); f.setMonth(f.getMonth()+JMo); var e=new Date(f); e.setMonth(e.getMonth()+1); return [f,e]; }
+function monLoad(){ var R=monRange(), k=R[0].toISOString(); if(CALMk===k) return Promise.resolve(); CALMk=k;
+  return api('GET','mc_cal_events?select=id,title,start_at,end_at,all_day,loc,link&start_at=gte.'+encodeURIComponent(new Date(R[0].getTime()-7*864e5).toISOString())+'&start_at=lt.'+encodeURIComponent(new Date(R[1].getTime()+7*864e5).toISOString())+'&order=start_at.asc&limit=500')
+    .then(function(r){ CALM=r||[]; },function(){ CALMk=''; }); }
+function monHtml(J,now){ var R=monRange(), f=R[0], e=R[1], g0=new Date(f); g0.setDate(g0.getDate()-g0.getDay());
+  var g1=new Date(e); if(g1.getDay()) g1.setDate(g1.getDate()+7-g1.getDay()); var a=g0.getTime(), b=g1.getTime(), by={}, t0=dayStart(new Date()).getTime();
+  var put=function(ms,x){ var k=dayStart(new Date(ms)).getTime(); (by[k]=by[k]||[]).push(x); };
+  J.forEach(function(t){ occ(t,a,b).forEach(function(ms){ put(ms,{t:ms,x:t}); }); });
+  (CALM||CAL).forEach(function(ev){ var ms=ev.all_day?new Date(ev.start_at.slice(0,10)+'T00:00').getTime():new Date(ev.start_at).getTime(); if(ms>=a&&ms<b) put(ms,{t:ms,e:ev}); });
+  Object.keys(by).forEach(function(k){ by[k].sort(function(x,y){ return x.t-y.t; }); });
+  if(JSel==null||JSel<a||JSel>=b) JSel=(t0>=f.getTime()&&t0<e.getTime())?t0:f.getTime();
+  var h='<div class="mnav"><button class="ghost" data-jm="-1">→ קודם</button><b>'+HMON[f.getMonth()]+' '+f.getFullYear()+'</b><button class="ghost" data-jm="1">הבא ←</button></div>';
+  if(JMo) h+='<div style="text-align:center;margin-bottom:8px"><button class="ghost sm" data-jm="0">חזרה לחודש הזה</button></div>';
+  h+='<div class="mg">'+['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'].map(function(x){ return '<div class="wd">'+x+'</div>'; }).join('');
+  for(var d=new Date(g0);d.getTime()<b;d.setDate(d.getDate()+1)){ var k=d.getTime(), L=by[k]||[], out=d.getMonth()!==f.getMonth();
+    var cl=function(x){ return x.e?'':isMeet(x.x)?'mt':'rp'; }, nm=function(x){ return esc(x.e?x.e.title:x.x.title); };
+    h+='<div class="md'+(out?' out':'')+(k===t0?' td':'')+(k===JSel?' sel':'')+'" data-jd="'+k+'"><span class="n">'+d.getDate()+'</span>'+
+      L.slice(0,3).map(function(x){ return '<div class="ci '+cl(x)+'" title="'+nm(x)+'">'+nm(x)+'</div>'; }).join('')+(L.length>3?'<div class="more">+'+(L.length-3)+'</div>':'')+
+      (L.length?'<div class="dots">'+L.slice(0,4).map(function(x){ return '<i class="'+cl(x)+'"></i>'; }).join('')+'</div>':'')+'</div>'; }
+  h+='</div>';
+  var sd=new Date(JSel), S=by[JSel]||[], df=Math.round((JSel-t0)/864e5);
+  h+='<div class="jd'+(df===0?' td':'')+'">'+(df===0?'היום':df===1?'מחר':'יום '+DAYS[sd.getDay()])+' · '+sd.getDate()+'.'+(sd.getMonth()+1)+'</div>';
+  h+=S.length?S.map(function(x){ if(x.e) return evRow(x.e); var nx=jMs(x.x); return x.t===nx?row(x.x,!isMeet(x.x)&&nx<=now,'later'):
+      '<div class="ev" style="background:#f5f2fc;border-color:#ddd3f5"><div class="b"><div class="ti">🔁 '+esc(x.x.title)+'</div><div class="wh">'+p2(new Date(x.t).getHours())+':'+p2(new Date(x.t).getMinutes())+' · חוזר</div></div></div>'; }).join(''):'<div class="empty">אין ביום הזה פגישות ודברים קבועים</div>';
+  return h; }
+function jListHtml(G,now,t1){
   var t0=dayStart(new Date()).getTime(), out='', it=[];
   G.meet.forEach(function(t){ var m=jMs(t); if(m!=null) it.push({t:Math.max(m,m<t0?t0:m),x:t,late:!isMeet(t)&&m<=now}); });
   CAL.forEach(function(e){ var x=e.all_day?new Date(e.start_at.slice(0,10)+'T00:00').getTime():new Date(e.start_at).getTime(); if(x>=t0) it.push({t:x,e:e}); });
@@ -866,7 +922,7 @@ var TOPICS_DEF=['שכר אסא','מהבעלים','שכר','ספקים','בנק',
 var PAL=['#4b3fd6','#12805c','#c2410c','#be185d','#0369a1','#a16207','#7c3aed','#475569'];
 var TOP=TOPICS_DEF.slice(), TCFG={}, kvLoaded=false, VIEW='list', TF='', CAL=[], calOff=0, LEARN=null, HIST=null, histQ='';
 try{ TF=localStorage.getItem('tasks-tf')||''; VIEW=localStorage.getItem('tasks-vw')||'list'; if(['list','cal','hist'].indexOf(VIEW)<0) VIEW='list'; }catch(_){}
-var SIMPLE=document.documentElement.classList.contains('simple'), histAt=0, SV='t'; /* 18.12: «כפתור נפרד» — משימות / יומן; נפתח תמיד על משימות */ if(SIMPLE){ TF=''; VIEW='list'; KF=''; }
+var SIMPLE=document.documentElement.classList.contains('simple'), histAt=0, SV='t', JM=false, JMo=0, JSel=null, CALM=null, CALMk=''; /* 18.12: «כפתור נפרד» — משימות / יומן; נפתח תמיד על משימות */ if(SIMPLE){ TF=''; VIEW='list'; KF=''; }
 function tCfg(n){ return TCFG[n]||{}; }
 function tColor(n){ var c=tCfg(n).c; if(c) return c; var i=TOP.indexOf(n); if(i<0){ i=0; for(var k=0;k<n.length;k++) i=(i*31+n.charCodeAt(k))>>>0; } return PAL[i%PAL.length]; }
 function tMatch(t){ return !TF||(TF==='-'?!t.topic:t.topic===TF); }
@@ -1087,6 +1143,9 @@ function snoozeOpts(){
 }
 $('lists').addEventListener('click',function(e){
   var cn=e.target.closest('[data-cn]'); if(cn){ var v=+cn.getAttribute('data-cn'); calOff=v===0?0:calOff+v; render(); return; }
+  var jv=e.target.closest('[data-jv]'); if(jv){ JM=jv.getAttribute('data-jv')==='m'; LISTH=null; if(JM) monLoad().then(function(){ LISTH=null; render(); }); render(); return; }
+  var jm=e.target.closest('[data-jm]'); if(jm){ var v=+jm.getAttribute('data-jm'); JMo=v===0?0:JMo+v; JSel=null; LISTH=null; monLoad().then(function(){ LISTH=null; render(); }); render(); return; }
+  var jd=e.target.closest('[data-jd]'); if(jd){ JSel=+jd.getAttribute('data-jd'); LISTH=null; render(); return; }
   var sv=e.target.closest('[data-sv]'); if(sv){ SV=sv.getAttribute('data-sv'); OPEN=null; LISTH=null; if(SV==='j') calLoad().then(function(){ LISTH=null; render(); }); render(); window.scrollTo(0,0); return; }
   var rs=e.target.closest('[data-rs]'); if(rs){ doRestore(rs.getAttribute('data-rs')); return; }
   if(e.target.closest('a')) return;
