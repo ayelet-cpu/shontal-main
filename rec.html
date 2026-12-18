@@ -430,6 +430,16 @@ html.simple .donesec .ti{font-size:18px;color:var(--mut);text-decoration:line-th
 html.simple .donesec .wh{font-size:15px;color:var(--ok)}
 html.simple .donesec button{font-size:16px;min-height:44px;white-space:nowrap}
 html.simple *{transition:none!important}
+html.simple .sv{display:flex;gap:10px;margin:14px 0 4px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+html.simple .sv button{flex:1;min-height:58px;font-size:20px;font-weight:700;border-radius:16px;background:#fff;color:var(--ink);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;gap:8px}
+html.simple .sv button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+html.simple .sv button[data-sv="j"].on{background:#0369a1;border-color:#0369a1}
+html.simple .sv i{font-style:normal;font-size:15px;background:rgba(0,0,0,.08);border-radius:99px;padding:2px 9px}
+html.simple .sv button.on i{background:rgba(255,255,255,.25)}
+html.simple .jd{font-size:19px;font-weight:700;color:#0369a1;margin:18px 2px 8px}
+html.simple .jd.td{color:var(--hot)}
+html.simple .ev{background:#eef6fb;border:1px solid #c5dfee;border-radius:14px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+html.simple .ev .b{flex:1}html.simple .ev .ti{font-size:19px}html.simple .ev .wh{font-size:15px;color:var(--mut)}
 html.simple .meetsec{background:#eef6fb;border:1px solid #c5dfee;border-radius:18px;padding:4px 10px 6px;margin-top:14px}
 html.simple .meetsec h2{color:#0369a1!important;margin-top:12px!important}
 html.simple #lists h2.tkh{font-size:21px;margin-top:26px}
@@ -805,6 +815,27 @@ function render(){
   if(VIEW==='hist'){ renderHist(); return; }
   setLists(listHtml());
 }
+/* 18.12.2026 (איילת: «למה לא בכפתור נפרד… רק יותר ברור»): שני כפתורים גדולים — «✅ משימות» ו«📅 יומן».
+   יומן = פגישות (kind=meet) + כל משימה חוזרת (repeat) + הפגישות מיומן גוגל, יום אחרי יום (14 יום). התזכורות מצלצלות בכל מקרה, לא משנה איזה כפתור פתוח. */
+function jMs(t){ return isMeet(t)&&meetMs(t)!=null?meetMs(t):effMs(t); }
+function svBar(J){ var t0=dayStart(new Date()).getTime(), t1=t0+864e5, nT=0, nJ=0;
+  TK.forEach(function(t){ if(J.indexOf(t)>=0||isWait(t)) return; nT++; });
+  J.forEach(function(t){ var m=jMs(t); if(m!=null&&m<t1) nJ++; });
+  CAL.forEach(function(e){ var x=new Date(e.start_at).getTime(); if(x>=Date.now()&&x<t1) nJ++; });
+  return '<div class="sv" role="tablist"><button type="button" data-sv="t" class="'+(SV==='t'?'on':'')+'">✅ משימות<i>'+nT+'</i></button>'+
+    '<button type="button" data-sv="j" class="'+(SV==='j'?'on':'')+'">📅 יומן'+(nJ?'<i>היום '+nJ+'</i>':'')+'</button></div>'; }
+function jHtmlOr(h,G,now,t1){ if(SV!=='j') return h.replace(/^<div class="kf"[\s\S]*?<\/div>/,'')+doneHtml();
+  var t0=dayStart(new Date()).getTime(), out='', it=[];
+  G.meet.forEach(function(t){ var m=jMs(t); if(m!=null) it.push({t:Math.max(m,m<t0?t0:m),x:t,late:!isMeet(t)&&m<=now}); });
+  CAL.forEach(function(e){ var x=e.all_day?new Date(e.start_at.slice(0,10)+'T00:00').getTime():new Date(e.start_at).getTime(); if(x>=t0) it.push({t:x,e:e}); });
+  it.sort(function(a,b){ return a.t-b.t; });
+  for(var i=0;i<14;i++){ var d=new Date(t0); d.setDate(d.getDate()+i); var d0=d.getTime(), d1=d0+864e5;
+    var L=it.filter(function(x){ return x.t>=d0&&x.t<d1; }); if(!L.length&&i) continue;
+    out+='<div class="jd'+(i?'':' td')+'">'+(i===0?'היום':i===1?'מחר':'יום '+DAYS[d.getDay()])+' · '+d.getDate()+'.'+(d.getMonth()+1)+'</div>';
+    out+=L.length?L.map(function(x){ return x.e?evRow(x.e):row(x.x,x.late,x.late?'late':i?'later':'today'); }).join(''):'<div class="empty">אין היום פגישות ודברים קבועים</div>'; }
+  var far=it.filter(function(x){ return x.t>=t0+14*864e5&&x.x; });
+  if(far.length) out+='<div class="jd">בהמשך</div>'+far.map(function(x){ return row(x.x,false,'later'); }).join('');
+  return out; }
 function listHtml(){
   var now=Date.now(), t0=dayStart(new Date()).getTime(), t1=t0+864e5, G={late:[],today:[],later:[],none:[],wait:[],meet:[]};
   TK.filter(tMatch).filter(kMatch).forEach(function(t){ var m=effMs(t);
@@ -819,13 +850,12 @@ function listHtml(){
   var h='<div class="kf" role="tablist" aria-label="מה להציג">'+[['','הכל'],['t','משימות'],['m','פגישות']].map(function(x){ return '<button type="button" data-kf="'+x[0]+'" class="'+(KF===x[0]?'on':'')+'">'+x[1]+'</button>'; }).join('')+'</div>';
   /* 18.12.2026 (איילת: «צריכה להיות הפרדה בין פגישות לבין משימות»): הפגישות באזור משלהן למעלה, המשימות מתחתיהן;
      באותו יום: «לקרוא לה יומן — לכל דבר שהוא חזרתי»: גם משימה חוזרת (repeat) נכנסת לאזור הזה */
-  if(SIMPLE&&G.meet.length){ var jm=function(t){ return isMeet(t)&&meetMs(t)!=null?meetMs(t):effMs(t); }; G.meet.sort(function(a,b){ return jm(a)-jm(b); }); h+='<div class="meetsec"><h2>📅 יומן — פגישות ודברים קבועים · '+G.meet.length+'</h2>'+G.meet.map(function(t){ var x=jm(t); return row(t,!isMeet(t)&&x<=now,x<=now&&!isMeet(t)?'late':x<t1?'today':'later'); }).join('')+'</div><h2 class="tkh">✅ משימות</h2>'; }
   if(G.late.length) h+='<h2 class="red">הגיע הזמן / באיחור · '+G.late.length+'</h2>'+G.late.map(function(t){ return row(t,true,'late'); }).join('');
   h+='<h2>היום</h2>'+(G.today.length?G.today.map(function(t){ return row(t,false,'today'); }).join(''):'<div class="empty">'+(KF==='m'?'אין עוד פגישות היום':'אין עוד משימות להיום')+'</div>');
   if(G.later.length) h+='<h2>בהמשך · '+G.later.length+'</h2>'+G.later.map(function(t){ return row(t,false,'later'); }).join('');
   if(G.none.length) h+='<h2>בלי זמן · '+G.none.length+'</h2>'+G.none.map(function(t){ return row(t,false,'none'); }).join('');
   if(G.wait.length) h+='<h2>ממתין לתשובה · '+G.wait.length+'</h2>'+G.wait.map(function(t){ return row(t,false,'wait'); }).join('');
-  if(SIMPLE){ h=h.replace(/^<div class="kf"[\s\S]*?<\/div>/,''); h+=doneHtml(); }
+  if(SIMPLE) return svBar(G.meet)+jHtmlOr(h,G,now,t1);
   return h;
 }
 
@@ -836,7 +866,7 @@ var TOPICS_DEF=['שכר אסא','מהבעלים','שכר','ספקים','בנק',
 var PAL=['#4b3fd6','#12805c','#c2410c','#be185d','#0369a1','#a16207','#7c3aed','#475569'];
 var TOP=TOPICS_DEF.slice(), TCFG={}, kvLoaded=false, VIEW='list', TF='', CAL=[], calOff=0, LEARN=null, HIST=null, histQ='';
 try{ TF=localStorage.getItem('tasks-tf')||''; VIEW=localStorage.getItem('tasks-vw')||'list'; if(['list','cal','hist'].indexOf(VIEW)<0) VIEW='list'; }catch(_){}
-var SIMPLE=document.documentElement.classList.contains('simple'), histAt=0; if(SIMPLE){ TF=''; VIEW='list'; KF=''; }
+var SIMPLE=document.documentElement.classList.contains('simple'), histAt=0, SV='t'; /* 18.12: «כפתור נפרד» — משימות / יומן; נפתח תמיד על משימות */ if(SIMPLE){ TF=''; VIEW='list'; KF=''; }
 function tCfg(n){ return TCFG[n]||{}; }
 function tColor(n){ var c=tCfg(n).c; if(c) return c; var i=TOP.indexOf(n); if(i<0){ i=0; for(var k=0;k<n.length;k++) i=(i*31+n.charCodeAt(k))>>>0; } return PAL[i%PAL.length]; }
 function tMatch(t){ return !TF||(TF==='-'?!t.topic:t.topic===TF); }
@@ -976,7 +1006,7 @@ function calLoad(){ var a=dayStart(new Date()); a.setDate(a.getDate()-1); var b=
     .then(function(r){ CAL=r||[]; },function(){}); }
 function hm(d){ return p2(d.getHours())+':'+p2(d.getMinutes()); }
 function evRow(e){ var s=new Date(e.start_at), en=e.end_at?new Date(e.end_at):null;
-  return '<div class="ev"><div class="b"><div class="ti">📅 '+esc(e.title)+'</div><div class="wh">'+(e.all_day?'כל היום':hm(s)+(en?'–'+hm(en):''))+(e.loc?' · '+esc(e.loc):'')+'</div></div>'+
+  return '<div class="ev"><div class="b"><div class="ti">📅 '+esc(e.title)+'</div><div class="wh">'+(e.all_day?'כל היום':'<span dir="ltr">'+hm(s)+(en?'–'+hm(en):'')+'</span>')+(e.loc?' · '+esc(e.loc):'')+'</div></div>'+
     (e.link?'<a href="'+esc(e.link)+'" target="_blank" rel="noopener">כניסה לפגישה</a>':'')+'</div>'; }
 function renderCal(){ setLists(calHtml()); }
 function calHtml(){ var base=dayStart(new Date()); base.setDate(base.getDate()+calOff*7); var h='';
@@ -1057,6 +1087,7 @@ function snoozeOpts(){
 }
 $('lists').addEventListener('click',function(e){
   var cn=e.target.closest('[data-cn]'); if(cn){ var v=+cn.getAttribute('data-cn'); calOff=v===0?0:calOff+v; render(); return; }
+  var sv=e.target.closest('[data-sv]'); if(sv){ SV=sv.getAttribute('data-sv'); OPEN=null; LISTH=null; if(SV==='j') calLoad().then(function(){ LISTH=null; render(); }); render(); window.scrollTo(0,0); return; }
   var rs=e.target.closest('[data-rs]'); if(rs){ doRestore(rs.getAttribute('data-rs')); return; }
   if(e.target.closest('a')) return;
   var kf=e.target.closest('[data-kf]'); if(kf){ KF=kf.getAttribute('data-kf'); try{ localStorage.setItem('tasks-kf',KF); }catch(_){} LISTH=null; render(); return; }
