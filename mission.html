@@ -1990,7 +1990,7 @@ var FOLD={}; try{ FOLD=JSON.parse(localStorage.getItem('mc-fold')||'{}'); }catch
 document.querySelectorAll('.sec-h').forEach(function(h){
   var sec=h.nextElementSibling, t=h.querySelector('h2'); if(!sec||!t) return;
   var k=t.textContent.trim(), b=document.createElement('button'); b.type='button'; b.className='fold-b'; h.appendChild(b);
-  function draw(){ var f=!!FOLD[k]; sec.classList.toggle('folded',f); b.textContent=f?'▸ פתיחה':'▾ קיפול'; b.setAttribute('aria-expanded',String(!f)); }
+  function draw(){ var f=!!FOLD[k]&&!(EMB&&sec.id==='pn'); /* 20.12.2026: בתוך הפנקס אין כפתור פתיחה — לא לקפל */ sec.classList.toggle('folded',f); b.textContent=f?'▸ פתיחה':'▾ קיפול'; b.setAttribute('aria-expanded',String(!f)); }
   function tog(){ FOLD[k]=!FOLD[k]; if(!FOLD[k]) delete FOLD[k]; try{ localStorage.setItem('mc-fold',JSON.stringify(FOLD)); }catch(e){} draw(); }
   b.onclick=tog; t.onclick=tog; draw();
 });
