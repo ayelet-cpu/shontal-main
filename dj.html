@@ -171,6 +171,9 @@ h3{margin:18px 0 8px;color:var(--ink);font-size:15px;font-weight:700}
   function dm(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso||''); return m?(+m[3])+'.'+(+m[2]):''; }
   function nis(n){ return '₪'+Math.round(+n||0).toLocaleString('en-US'); }
   function rowTotal(r){ if(r.total!=null && r.total!=='') return +r.total; var a=art(r.artist_id); if(a.global_pay) return null; return (r.gigs||[]).length*(+(r.rate_vat||0)); }
+  /* 20.12.2026 איילת («למה 0?»): לא הוזנו ערבים ואין סכום ידני → הסה״כ לפי החשבוניות בשונטל (בלי קבלה «עבור חשבונית», שלא תיספר פעמיים) */
+  function invSum(s){ var t=0; (s&&s.inv||[]).forEach(function(v){ if(!v.refNum) t+=+v.amount||0; }); return t; }
+  function shownTotal(r,s){ var t=rowTotal(r); if((r.total==null||r.total==='')&&!(r.gigs||[]).length&&invSum(s)>0) return {t:invSum(s),inv:1}; return {t:t,inv:0}; }
 
   /* ---------- מה שבשונטל (אותו חישוב כמו בדוח של הגוגל שיטס, dj-sheet/Code.gs) ---------- */
   var GIGS={};
@@ -317,7 +320,7 @@ h3{margin:18px 0 8px;color:var(--ink);font-size:15px;font-weight:700}
     h+='<table class="mt">'
       +'<thead><tr><th>#</th><th>דיג׳יי</th><th>לערב<br><span class="small">כולל מע״מ</span></th><th>תאריכי תקלוט</th><th>סה״כ לתשלום</th><th>סטטוס העברה</th><th>הערות</th>'
       +'<th class="sh">📄 חשבונית (משונטל)</th><th class="sh">💳 תשלום (משונטל)</th><th></th></tr></thead><tbody>';
-    rows.forEach(function(r,i){ var a=art(r.artist_id), t=rowTotal(r), s=shontal(r,M,used); if(t!=null) sum+=t; cnt+=(r.gigs||[]).length;
+    rows.forEach(function(r,i){ var a=art(r.artist_id), s=shontal(r,M,used), st=shownTotal(r,s), t=st.t; if(t!=null) sum+=t; cnt+=(r.gigs||[]).length;
       var gigs=(r.gigs||[]).slice().sort().map(function(g){ return '<span class="gig">'+dm(g)+'<b data-rm="'+g+'" title="הסרה">✕</b></span>'; }).join('');
       var bankTxt=[a.bank,a.branch].filter(Boolean).join(' ')+(a.account?' · '+a.account:'');
       h+='<tr data-id="'+r.id+'"><td>'+(i+1)+'</td>'
@@ -329,7 +332,7 @@ h3{margin:18px 0 8px;color:var(--ink);font-size:15px;font-weight:700}
         /* 09.11.2026 איילת: «פה תרשום רק את הסכום כולל מע״מ» */
         +'<td><input class="num" data-f="rate_vat" title="לערב, כולל מע״מ (או פטור)" value="'+(a.global_pay&&r.rate_vat==null?'גלובלי':esc(r.rate_vat==null?'':r.rate_vat))+'"></td>'
         +'<td><div class="gigs">'+gigs+'<input type="date" data-add title="הוספת ערב"><span class="small">('+(r.gigs||[]).length+')</span></div></td>'
-        +'<td><input class="num" data-f="total" placeholder="'+(t==null?'גלובלי':nis(t))+'" value="'+(r.total==null?'':esc(r.total))+'" title="ריק = ערבים × כולל מע״מ"></td>'
+        +'<td><input class="num" data-f="total" placeholder="'+(t==null?'גלובלי':nis(t))+'" value="'+(r.total==null?'':esc(r.total))+'" title="'+(st.inv?'לפי החשבוניות בשונטל — לא הוזנו ערבים':'ריק = ערבים × כולל מע״מ')+'">'+(st.inv?'<div class="small">לפי החשבוניות</div>':'')+'</td>'
         +'<td>'+statusSel(r.status,'data-f="status" class="pill '+stCls(r.status)+'"')+(r.status&&r.status===r.auto_st?' <span title="המערכת עדכנה לפי החשבוניות בשונטל">🤖</span>':'')+'</td>'
         +'<td><input class="txt" data-f="note" placeholder="הערות…" value="'+esc(r.note)+'"></td>'
         +'<td class="sh"><div class="'+(s.a.indexOf('✅')===0?'okTx':'badTx')+'" style="font-weight:700">'+s.a+'</div>'
@@ -381,22 +384,39 @@ h3{margin:18px 0 8px;color:var(--ink);font-size:15px;font-weight:700}
   /* 09.11.2026 איילת: «אפשרות ליצוא לאקסל ו-PDF» — החודש המוצג, כמו בטבלה (כולל מה שבשונטל) */
   /* 11.11.2026 איילת: «תן אפשרות להעתיק לוואטסאפ» → «הטקסט הוא בקשה להעברה. רק מה שלא שולם — ספק + סכום + פירוט חשבוניות».
      רק חשבוניות שלא שולמו ולא עלו לבנק (קבלה «עבור חשבונית» לא נספרת פעמיים); דיג׳יי בלי חשבונית פתוחה — לא בבקשה. */
-  function copyWa(M){ var used={}, sum=0, n=0, L=['*בקשה להעברה — די.ג׳יים אסא '+ymLbl(M)+'*',''];
+  /* 20.12.2026 איילת: «אני רוצה לדעת מה פתוח לתשלום ולבחור מה אני רוצה לבקש לשלם» — חלון עם כל מי שפתוח, וי ליד כל אחד (כולם מסומנים), סה״כ מתעדכן; רק המסומנים נכנסים לבקשה */
+  function openItems(M){ var used={}, out=[];
     R.filter(function(r){ return r.ym===M; }).forEach(function(r){ var a=art(r.artist_id), s=shontal(r,M,used);
       if(s.st==='ok'||s.st==='wait') return;
       var iv=(s.inv||[]).filter(function(v){ return !v.paid&&!v.bank&&!v.refNum; }); if(!iv.length) return;
-      var t=0; iv.forEach(function(v){ t+=+v.amount||0; }); sum+=t; n++;
-      L.push(n+'. *'+(a.payee||'')+'* — '+nis(t));
-      iv.forEach(function(v){ L.push('   '+(v.doctype||'חשבונית')+' '+(v.num||'')+' ('+dm(v.iso)+') '+nis(v.amount)); });
+      var t=0; iv.forEach(function(v){ t+=+v.amount||0; }); out.push({id:r.id,payee:a.payee||'',stage:a.stage||'',t:t,iv:iv}); });
+    return out; }
+  function copyWa(M){ var I=openItems(M); if(!I.length){ msg('אין בחודש הזה חשבוניות פתוחות להעברה'); return; }
+    var ov=document.createElement('div'); ov.style.cssText='position:fixed;inset:0;background:rgba(21,18,31,.35);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';
+    var h='<div class="card" style="width:min(560px,100%);max-height:88vh;overflow:auto"><div class="bar" style="justify-content:space-between"><b style="font-size:16px">פתוח לתשלום — '+ymLbl(M)+'</b><button class="btn" data-x>✕</button></div>'
+      +'<div class="small" style="margin-bottom:8px">מסמנים את מי לבקש לשלם. רק המסומנים נכנסים לבקשה.</div>'
+      +'<label class="small" style="display:block;margin-bottom:6px;cursor:pointer"><input type="checkbox" data-all checked> כולם</label><table><tbody>'
+      +I.map(function(x,i){ return '<tr><td style="width:28px"><input type="checkbox" data-i="'+i+'" checked></td><td><b>'+esc(x.payee)+'</b>'+(x.stage&&x.stage!==x.payee?' <span class="small">('+esc(x.stage)+')</span>':'')
+        +'<div class="small">'+x.iv.map(function(v){ return esc((v.doctype||'חשבונית')+' '+(v.num||'')+' · '+dm(v.iso)); }).join('<br>')+'</div></td><td class="n" style="white-space:nowrap;font-weight:700">'+nis(x.t)+'</td></tr>'; }).join('')
+      +'<tr class="sum"><td></td><td>סה״כ לבקשה</td><td data-sum style="white-space:nowrap"></td></tr></tbody></table>'
+      +'<div class="bar" style="margin-top:12px"><button class="btn pri" data-go>💬 העתקת הבקשה לוואטסאפ</button></div></div>';
+    ov.innerHTML=h; document.body.appendChild(ov);
+    var cbs=[].slice.call(ov.querySelectorAll('[data-i]')), sel=function(){ return cbs.filter(function(c){ return c.checked; }).map(function(c){ return I[+c.getAttribute('data-i')]; }); };
+    var upd=function(){ var S=sel(), t=0; S.forEach(function(x){ t+=x.t; }); ov.querySelector('[data-sum]').textContent=nis(t)+' · '+S.length+' מתוך '+I.length; ov.querySelector('[data-all]').checked=S.length===I.length; };
+    cbs.forEach(function(c){ c.onchange=upd; }); ov.querySelector('[data-all]').onchange=function(){ var on=this.checked; cbs.forEach(function(c){ c.checked=on; }); upd(); }; upd();
+    var close=function(){ ov.remove(); }; ov.querySelector('[data-x]').onclick=close; ov.onclick=function(e){ if(e.target===ov) close(); };
+    ov.querySelector('[data-go]').onclick=function(){ var S=sel(); if(!S.length){ msg('לא סומן אף אחד',true); return; } waText(M,S); close(); }; }
+  function waText(M,S){ var sum=0, L=['*בקשה להעברה — די.ג׳יים אסא '+ymLbl(M)+'*',''];
+    S.forEach(function(x,i){ sum+=x.t; L.push((i+1)+'. *'+x.payee+'* — '+nis(x.t));
+      x.iv.forEach(function(v){ L.push('   '+(v.doctype||'חשבונית')+' '+(v.num||'')+' ('+dm(v.iso)+') '+nis(v.amount)); });
       L.push(''); });
-    if(!n){ msg('אין בחודש הזה חשבוניות פתוחות להעברה'); return; }
     L.push('*סה״כ להעברה: '+nis(sum)+'*');
     var txt=L.join('\n');
     var done=function(){ msg('הועתק ✓ — להדביק בוואטסאפ'); };
     var fb=function(){ var ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); done(); }catch(_){ msg('לא הצלחתי להעתיק',true); } ta.remove(); };
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done,fb); else fb(); }
   function exportData(M){ var used={}, out=[], sum=0, cnt=0;
-    R.filter(function(r){ return r.ym===M; }).forEach(function(r,i){ var a=art(r.artist_id), t=rowTotal(r), s=shontal(r,M,used); if(t!=null) sum+=t; cnt+=(r.gigs||[]).length;
+    R.filter(function(r){ return r.ym===M; }).forEach(function(r,i){ var a=art(r.artist_id), s=shontal(r,M,used), t=shownTotal(r,s).t; if(t!=null) sum+=t; cnt+=(r.gigs||[]).length;
       out.push({n:i+1, payee:a.payee||'', stage:a.stage||'', dealer:a.dealer?'עוסק '+a.dealer:'', bank:a.bank||'', branch:a.branch||'', account:a.account||'',
         rate:a.global_pay&&r.rate==null?'גלובלי':(r.rate==null?'':r.rate), rateVat:a.global_pay&&r.rate_vat==null?'גלובלי':(r.rate_vat==null?'':r.rate_vat),
         gigs:(r.gigs||[]).slice().sort().map(dm).join(', '), cnt:(r.gigs||[]).length, total:t==null?'גלובלי':t, status:r.status||'', paid:r.paid_note||'', note:r.note||'',
