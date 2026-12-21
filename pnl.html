@@ -290,7 +290,8 @@ table tr:not(.tot):not(.big):not(.sub):not(.pct) td.neg{color:var(--ink)!importa
   HTMLAnchorElement.prototype.click = function () {
     if (sel && sel.docs && /\.xlsx$/i.test(this.download || '')) {
       var s = sel, nm = this.download; sel = null;
-      fetch(this.href).then(function (r) { return r.arrayBuffer(); }).then(function (b) { window.__PLC.xlsDocs(b, nm, s.ms); });
+      var sp = window.SIDE_PATH || null;   /* מסעדה / קיוסק בלבד — רק החשבוניות של הצד ושל המשותף */
+      fetch(this.href).then(function (r) { return r.arrayBuffer(); }).then(function (b) { window.__PLC.xlsDocs(b, nm, s.ms, sp); });
       return;
     }
     return oc.call(this);
@@ -1347,7 +1348,17 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
       rep.pctYear = { netK: rs(netK2, incK2), netR: rs(netR2, incR2), net: rs(netT, inc), salK: rs(salK2, incK2), salR: rs(salR2, incR2), sal: rs(salX, inc),
         foodR: rs(c.rest_food.cogs, c.rest_food.income), drinkR: rs(c.rest_drink.cogs, c.rest_drink.income), cogsR: rs(cogsR2, incR2),
         foodK: rs(c.kiosk_food.cogs, c.kiosk_food.income), drinkK: rs(c.kiosk_drink.cogs, c.kiosk_drink.income), cogsK: rs(cogsK2, incK2), cogs: rs(cogsX, inc) };
-      return Object.assign({}, r, { rep, otherInc, sideOf: s, full: r });
+      /* ספקים, עלות המכר, סיכומים והכנסות — רק של הצד (איילת 21.12: «רק המידע של הקיוסק או המסעדה»). משותף = החלק של הצד לפי החלוקה בהגדרות */
+      const shr = isR ? S.sharedRest : S.sharedKiosk, lines = Object.assign({}, r.lines), groupNet = Object.assign({}, r.groupNet);
+      D.purchases.forEach(sec => sec.groups.forEach(g => {
+        Object.keys(g.sides || {}).forEach(sd => (g.sides[sd] || []).forEach(l => { const v = r.lines[l.id]; if (v) lines[l.id] = sd === sdN ? v : sd === 'משותף' ? Mk(v, shr) : z(); }));
+        groupNet[g.name] = A(gsn[g.name + '|' + sdN] || z(), Mk(gsn[g.name + '|משותף'] || z(), shr));
+      }));
+      const zb = () => ({ income: z(), open: z(), purch: z(), close: z(), cogs: z(), gp: z(), pct: z() });
+      const cogs = isR ? Object.assign({}, c, { kiosk_drink: zb(), kiosk_food: zb() }) : Object.assign({}, c, { rest_drink: zb(), rest_food: zb() });
+      const zi = I => { const zl = {}; Object.keys(I.lines || {}).forEach(k => { zl[k] = z(); }); return Object.assign({}, I, { lines: zl, foodGross: z(), drinkGross: z(), gross: z(), z: z(), diff: z(), food: z(), drink: z(), net: z() }); };
+      const inc2 = { rest: isR ? r.inc.rest : zi(r.inc.rest), kiosk: isR ? zi(r.inc.kiosk) : r.inc.kiosk };
+      return Object.assign({}, r, { rep, otherInc, lines, groupNet, cogs, inc: inc2, sideOf: s, full: r });
     }
     PL.compute = function (D) {
       const r = _compute(D); if (!SIDE) return r;
@@ -1385,21 +1396,35 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
     };
     if (typeof fullReportHtml === 'function') {
       const _frh = fullReportHtml;
-      /* במצב מסעדה / קיוסק יוצאים רק הדוח והתמצית — פירוט ספקים / עלות המכר / סיכומים הם של כל העסק, ולא ייצאו בטעות בתוך «מסעדה בלבד» */
-      /* «רווח והפסד» יוצא תמיד, גם אם לא סומן (איילת 21.12: «מיוצא רק הדוח המקוצר») */
-      const onlySide = sh => { const o = new Set([...(sh || ['pl'])].filter(k => k === 'own')); o.add('pl'); return o; };
+      /* כל החלקים יוצאים מסוננים לצד; רק «בדיקה» ו«שונטל בלי שורה» (השוואה לחשבוניות שלמות) — לא, כי אי אפשר לחלק אותן */
+      const onlySide = sh => { const o = new Set([...(sh || ['pl'])].filter(k => k !== 'aud' && k !== 'unm')); if (!o.size) o.add('pl'); return o; };
       fullReportHtml = function (ms, SH) {
         if (!SIDE) return _frh(ms, SH);
         return _frh(ms, onlySide(SH || ['pl'])).replace(/(<h1[^>]*>)([^<]*)/g, (a, b, c) => b + c + ' — ' + esc(LBL(SIDE)) + ' בלבד');
       };
-      if (typeof xlsExport === 'function') { const _xe = xlsExport; xlsExport = function (SHS, MS, TOT) { if (SIDE) { const o = onlySide(SHS); if ([...SHS].some(k => !o.has(k))) toast('ב«' + LBL(SIDE) + ' בלבד» יוצאים רק רווח והפסד והדוח המקוצר'); SHS = o; } return _xe(SHS, MS, TOT); }; }
+      if (typeof xlsExport === 'function') { const _xe = xlsExport; xlsExport = function (SHS, MS, TOT) { if (SIDE) { const o = onlySide(SHS); if ([...SHS].some(k => !o.has(k))) toast('ב«' + LBL(SIDE) + ' בלבד» לא יוצאות לשוניות הבדיקה מול שונטל (חשבוניות שלמות של כל העסק)'); SHS = o; } return _xe(SHS, MS, TOT); }; }
     }
     /* בחירה בשורה העליונה: ביחד · מסעדה · קיוסק */
     function mark() {
       document.body.classList.toggle('sideMode', !!SIDE);
       document.querySelectorAll('#sideSeg button').forEach(b => b.classList.toggle('on', (b.dataset.side || null) === SIDE));
     }
-    function setSide(k) { SIDE = k || null; window.SIDE_LBL = SIDE ? LBL(SIDE) : ''; mark(); refresh(); }
+    /* לייצוא: איזה צד, החלק של «משותף», ואיזו שורה שייכת לצד (פירוט אשראי, אקסל עם חשבוניות) */
+    const lineSide = id => { let o = null; D.purchases.some(sec => sec.groups.some(g => Object.keys(g.sides || {}).some(sd => (g.sides[sd] || []).some(l => l.id === id && (o = sd))))); return o; };
+    function setSide(k) {
+      SIDE = k || null; window.SIDE_LBL = SIDE ? LBL(SIDE) : ''; window.SIDE_KEY = SIDE || '';
+      window.SIDE_SHARE = SIDE ? pc(SIDE === 'rest' ? D.settings.sharedRest : D.settings.sharedKiosk) : '';
+      /* 'own' = שורת ספק של הצד, 'shared' = שורה משותפת; כל השאר (הצד השני, שורות דוח, לא משויך) — לא */
+      window.SIDE_PATH = SIDE ? (p => { p = String(p || ''); if (!p.startsWith('p:')) return false; const sd = lineSide(p.slice(2)); return sd === 'משותף' ? 'shared' : sd === (SIDE === 'rest' ? 'מסעדה' : 'קיוסק') ? 'own' : false; }) : null;
+      mark(); refresh();
+    }
+    if (typeof doPrint === 'function') { const _dp = doPrint; doPrint = function (html) { return _dp(SIDE && !/ בלבד/.test(html) ? html.replace(/(<h1[^>]*>)([^<]*)/, (a, b, c) => b + c + ' — ' + esc(LBL(SIDE)) + ' בלבד') : html); }; }
+    /* במצב מסעדה / קיוסק: בלי «קניות לפי נושא» (טבלת העריכה של כל העסק — הספקים של הצד יוצאים בייצוא), הבדיקה, האשראי וההגדרות — רק ב«ביחד» */
+    const HIDE_TABS = ['purch', 'audit', 'cc', 'settings', 'checks', 'sources', 'proc', 'log'];
+    if (typeof render === 'function') {
+      const _render = render;
+      render = function () { if (SIDE && HIDE_TABS.includes(tab)) tab = 'report'; return _render.apply(this, arguments); };
+    }
     const seg = document.createElement('span'); seg.id = 'sideSeg';
     seg.innerHTML = [['', 'ביחד'], ['rest', RL], ['kiosk', KL]].map(([k, n]) => `<button class="btn" data-side="${k}" title="${k ? 'צפייה וייצוא רק של ' + esc(n) : 'מסעדה + ' + esc(KL) + ' (רגיל)'}">${esc(n)}</button>`).join('');
     seg.addEventListener('click', e => { const b = e.target.closest('button[data-side]'); if (b) setSide(b.dataset.side); });
@@ -1409,12 +1434,13 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
     /* במצב מסעדה / קיוסק — בלי עריכה (התא בדוח הוא חלק מהסכום, לא הסכום ששמור) */
     const block = e => {
       if (!SIDE) return;
-      const t = e.target.closest && e.target.closest('td.ed, .addbtn, [data-act^="rep"], [data-act="lnNote"], [data-cnedit], #bUndo, #bRedo');
+      const t = e.target.closest && e.target.closest('td.ed, .addbtn, [data-act^="rep"], [data-act^="ln"], [data-act^="aud"], [data-act^="uk"], [data-act="ccMap"], [data-act="fbMap"], [data-act="sideAdd"], [data-act="rowNotPL"], [data-act="noteFor"], [data-cnedit], #bUndo, #bRedo, #bExportRO');
       if (!t) return; e.preventDefault(); e.stopImmediatePropagation();
-      if (e.type === 'click') toast('במצב «' + LBL(SIDE) + ' בלבד» אי אפשר לערוך — לעריכה לחצי «ביחד»');
+      if (e.type === 'click') toast(t.id === 'bExportRO' ? 'עותק לשליחה הוא של כל העסק — רק ב«ביחד». ל' + LBL(SIDE) + ' בלבד: PDF או אקסל' : 'במצב «' + LBL(SIDE) + ' בלבד» אי אפשר לערוך — לעריכה לחצי «ביחד»');
     };
     ['click', 'dblclick', 'contextmenu', 'mousedown'].forEach(ev => window.addEventListener(ev, block, true));
     document.head.insertAdjacentHTML('beforeend', `<style id="sideCss">
+${HIDE_TABS.map(k => `body.sideMode #nav button[data-tab="${k}"]`).join(",")},body.sideMode #bMoreTabs{display:none!important}
 #sideSeg{display:inline-flex;gap:0;border:1px solid #cfe0ee;border-radius:10px;overflow:hidden;margin-inline-end:6px}
 #sideSeg button{border:0!important;border-radius:0!important;margin:0!important;background:#fff;font-weight:600}
 #sideSeg button+button{border-inline-start:1px solid #cfe0ee!important}
@@ -2066,7 +2092,15 @@ SOFT.push(["ow2.push(...SDn('מקדמות, מימון והשקעות', restR.map
 SOFT.push(["const name = ((D.meta && D.meta.exportName) || ('רווח והפסד ' + REST_NAME).trim())","const name = ((D.meta && D.meta.exportName) || ('רווח והפסד ' + REST_NAME).trim()) + (window.SIDE_LBL ? ' — ' + window.SIDE_LBL : '')"]);
 SOFT.push(["a.download = ((D.meta && D.meta.exportName) || ('רווח והפסד ' + rest)) + ' ' + yr","a.download = ((D.meta && D.meta.exportName) || ('רווח והפסד ' + rest)) + (window.SIDE_LBL ? ' — ' + window.SIDE_LBL : '') + ' ' + yr"]);
 SOFT.push(["title(ws, `רווח והפסד ${yr} — ${rest}`","title(ws, `רווח והפסד ${yr} — ${rest}${window.SIDE_LBL ? ' — ' + window.SIDE_LBL + ' בלבד' : ''}`"]);
+/* מסעדה / קיוסק בלבד — כל לשונית באקסל: הכותרת, ההכנסות רק של הצד, פירוט האשראי רק של ספקי הצד והמשותף (איילת 21.12: «רק המידע של הקיוסק או המסעדה») */
+SOFT.push(["— ${rest}`, `","— ${rest}${window.SIDE_LBL ? ' — ' + window.SIDE_LBL + ' בלבד' : ''}`, `"]);
+SOFT.push(["(NOK ? ['rest'] : ['rest', 'kiosk']).forEach(sd => {","(NOK ? ['rest'] : window.SIDE_KEY ? [window.SIDE_KEY] : ['rest', 'kiosk']).forEach(sd => {"]);
+SOFT.push(["MS.includes(+s.slice(5, 7) - 1); }).sort(","MS.includes(+s.slice(5, 7) - 1) && (!window.SIDE_PATH || !!window.SIDE_PATH(ccPath(l))); }).sort("]);
+SOFT.push(["r.getCell(7).value = o === '-' ? 'לא נכנס לרווח והפסד' : p ? (nm[p] || p) : 'לא משויך';","r.getCell(7).value = (o === '-' ? 'לא נכנס לרווח והפסד' : p ? (nm[p] || p) : 'לא משויך') + (window.SIDE_PATH && window.SIDE_PATH(p) === 'shared' ? ' (משותף — ' + window.SIDE_SHARE + ' ל' + window.SIDE_LBL + ')' : '');"]);
 SOFT.push(["const sideT = !NOK && nzA(P.incK)","const sideT = !NOK && !window.SIDE_LBL && nzA(P.incK)"]);
+SOFT.push(["const sideK = !NOK && nzA(P.incK)","const sideK = !NOK && !window.SIDE_LBL && nzA(P.incK)"]);
+SOFT.push(["{ name: sideT ? 'סה\"כ רווח המסעדה' : 'רווח המסעדה', arr: restA","{ name: sideT ? 'סה\"כ רווח המסעדה' : window.SIDE_LBL ? 'רווח ה' + window.SIDE_LBL : 'רווח המסעדה', arr: restA"]);
+SOFT.push(["title(ws, `רווח והפסד ${rest} ${yr}`","title(ws, `רווח והפסד ${rest} ${yr}${window.SIDE_LBL ? ' — ' + window.SIDE_LBL + ' בלבד' : ''}`"]);
 /* «🎨» — מעבר בין «פחות עומס» למראה הקודם (נשמר בדפדפן) */
 function useLook(){ try{ return localStorage.getItem('pnl-look')!=='plain'; }catch(_){ return true; } }
 (function(){ var b=$('lookBtn'); if(!b) return; b.title=useLook()?'עכשיו: פחות עומס · לחיצה = המראה הקודם':'עכשיו: המראה הקודם · לחיצה = פחות עומס';
@@ -2198,10 +2232,11 @@ function fixXlsx(xb,LINKS,NL){
     return Promise.all(jobs).then(function(){ return z.generateAsync({type:'arraybuffer',compression:'DEFLATE'}); });
   });
 }
-function xlsDocs(buf,name,ms){
+function xlsDocs(buf,name,ms,sideOk){
   var cp=new Uint8Array(buf.byteLength); cp.set(new Uint8Array(buf)); buf=cp.buffer;   /* ה-ArrayBuffer מגיע מה-iframe — עותק כדי ש-ExcelJS יזהה אותו */
   var MN=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
   var D=((PL_DOCS||{}).data||{}).data||{}, E=((PL_DOCS||{}).ext||{}).data||{}, G=((E.shontal||{}).groups)||[], names={};
+  if(typeof sideOk==='function') G=G.filter(function(g){ return (g.paths||[]).some(function(p){ return !!sideOk(p); }); });   /* מסעדה / קיוסק בלבד */
   (D.purchases||[]).forEach(function(c){ (c.groups||[]).forEach(function(g){ Object.keys(g.sides||{}).forEach(function(k){ (g.sides[k]||[]).forEach(function(r){ names['p:'+r.id]=r.name; }); }); }); });
   (function walk(o){ if(Array.isArray(o)) o.forEach(walk); else if(o&&typeof o==='object'){ if(o.cells&&o.id) names['rep:'+o.id]=o.name||''; Object.keys(o).forEach(function(k){ walk(o[k]); }); } })(D.report);
   var rows=[], rels={};
