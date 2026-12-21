@@ -1387,6 +1387,40 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
       h += t + `<p class="small muted" style="margin-top:8px">החלוקה — כמו בהגדרות: שכר לפי צד · הוצאות משותפות ${pc(S.sharedRest)} ${esc(RL)} / ${pc(S.sharedKiosk)} ${esc(KL)} · מימון ${pc(S.finRest)} / ${pc(S.finKiosk)} · עמלות אשראי ובנק, שכירות וניכויים לפי ההכנסות · חשמל, מים וארנונה לפי האחוזים בהגדרות · מענקים והכנסות אחרות 80% ${esc(RL)} / 20% ${esc(KL)}.</p>`;
       return h;
     };
+    /* קניות לפי נושא — במצב מסעדה / קיוסק: טבלה לקריאה בלבד, כמו לשונית «ספקים» באקסל (איילת 21.12: «כן, גם במסך»).
+       ספקי הצד במלואם + השורות המשותפות בחלק של הצד; כולל מע"מ, כמו בטבלת הקניות הרגילה */
+    if (typeof vPurch === 'function') {
+      const _vPurch = vPurch;
+      vPurch = function () {
+        if (!SIDE) return _vPurch();
+        const L = LBL(SIDE), sdN = SIDE === 'rest' ? 'מסעדה' : 'קיוסק', S = D.settings, shr = SIDE === 'rest' ? S.sharedRest : S.sharedKiosk;
+        const z = () => new Array(12).fill(0), add = (a, b) => a.map((x, i) => x + (b[i] || 0)), nz = a => a.some(x => Math.abs(x || 0) >= 0.005), ys = a => PL.ysum(a);
+        const row = (cls, nm, arr) => `<tr class="${cls}"><td class="nm">${nm}</td>${monthTds(arr)}${yrTd(arr)}</tr>`;
+        let h = `<div class="row" style="margin-bottom:4px">${monthPicker()}</div>`;
+        h += `<div class="side-ban">👁 קניות לפי נושא — ${esc(L)} בלבד: ספקי ה${esc(L)}, ובנוסף השורות המשותפות לפי החלק של ה${esc(L)} (${pc(shr)}). כולל מע"מ. לעריכה: «ביחד».</div>`;
+        let all = z(), t = `<div class="tw"><table class="g"><thead>${headRow('קניות לפי נושא — ' + esc(L) + ' בלבד — כולל מע"מ')}</thead><tbody>`;
+        D.purchases.forEach(sec => {
+          let st = z(), body = '';
+          sec.groups.forEach(g => {
+            const parts = [[sdN, 'own'], ['משותף', 'sh']].map(([sd, k]) => [sd, k, (g.sides[sd] || []).map(l => [l, R.lines[l.id] || z()]).filter(x => nz(x[1]))]).filter(x => x[2].length);
+            if (!parts.length) return;
+            let gt = z(); body += `<tr class="grp"><td class="nm" colspan="14"><b>${esc(g.name)}</b></td></tr>`;
+            parts.forEach(([sd, k, ls]) => {
+              let pt = z();
+              ls.forEach(([l, v]) => { body += row('sm', '&nbsp;&nbsp;' + esc(l.name) + (l.noVat ? ' (פטור)' : '') + (k === 'sh' ? ' <span class="muted">— משותף ' + pc(shr) + '</span>' : ''), v); pt = add(pt, v); });
+              if (parts.length > 1) body += row('', '&nbsp;&nbsp;<i>סה"כ ' + esc(g.name) + ' — ' + (k === 'sh' ? 'משותף (' + pc(shr) + ')' : esc(L)) + '</i>', pt);
+              gt = add(gt, pt);
+            });
+            body += row('tot', 'סה"כ ' + esc(g.name), gt); st = add(st, gt);
+          });
+          if (!body) return;
+          t += `<tr class="sec"><td class="nm">${esc(sec.name)}</td><td colspan="13"></td></tr>` + body + row('big', 'סה"כ ' + esc(sec.name), st);
+          all = add(all, st);
+        });
+        t += row('big', 'סה"כ כל הקניות — ' + esc(L) + ' (כולל מע"מ)', all) + `</tbody></table></div>`;
+        return h + t;
+      };
+    }
     /* PDF / אקסל: אותן שורות, בלי שורות «— מסעדה / — קיוסק» שחוזרות על הסה"כ */
     const _rs = reportSpec;
     reportSpec = function () {
@@ -1419,8 +1453,8 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
       mark(); refresh();
     }
     if (typeof doPrint === 'function') { const _dp = doPrint; doPrint = function (html) { return _dp(SIDE && !/ בלבד/.test(html) ? html.replace(/(<h1[^>]*>)([^<]*)/, (a, b, c) => b + c + ' — ' + esc(LBL(SIDE)) + ' בלבד') : html); }; }
-    /* במצב מסעדה / קיוסק: בלי «קניות לפי נושא» (טבלת העריכה של כל העסק — הספקים של הצד יוצאים בייצוא), הבדיקה, האשראי וההגדרות — רק ב«ביחד» */
-    const HIDE_TABS = ['purch', 'audit', 'cc', 'settings', 'checks', 'sources', 'proc', 'log'];
+    /* במצב מסעדה / קיוסק: בלי הבדיקה, האשראי וההגדרות (חשבוניות שלמות של כל העסק) — רק ב«ביחד» */
+    const HIDE_TABS = ['audit', 'cc', 'settings', 'checks', 'sources', 'proc', 'log'];
     if (typeof render === 'function') {
       const _render = render;
       render = function () { if (SIDE && HIDE_TABS.includes(tab)) tab = 'report'; return _render.apply(this, arguments); };
