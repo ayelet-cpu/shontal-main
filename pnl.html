@@ -1386,7 +1386,8 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
     if (typeof fullReportHtml === 'function') {
       const _frh = fullReportHtml;
       /* במצב מסעדה / קיוסק יוצאים רק הדוח והתמצית — פירוט ספקים / עלות המכר / סיכומים הם של כל העסק, ולא ייצאו בטעות בתוך «מסעדה בלבד» */
-      const onlySide = sh => { const o = new Set([...(sh || ['pl'])].filter(k => k === 'pl' || k === 'own')); if (!o.size) o.add('pl'); return o; };
+      /* «רווח והפסד» יוצא תמיד, גם אם לא סומן (איילת 21.12: «מיוצא רק הדוח המקוצר») */
+      const onlySide = sh => { const o = new Set([...(sh || ['pl'])].filter(k => k === 'own')); o.add('pl'); return o; };
       fullReportHtml = function (ms, SH) {
         if (!SIDE) return _frh(ms, SH);
         return _frh(ms, onlySide(SH || ['pl'])).replace(/(<h1[^>]*>)([^<]*)/g, (a, b, c) => b + c + ' — ' + esc(LBL(SIDE)) + ' בלבד');
