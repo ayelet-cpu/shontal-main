@@ -477,10 +477,21 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
       if (it.uk) { cat[it.path] = 'r'; return; }
       const si = sureInfo(it);
       cat[it.path] = si && si.sure ? 'g' : si && si.bad.some(x => !/הסכום 0/.test(x)) ? 'r' : 'o';
+      if (cat[it.path] === 'r' && invOk(it)) cat[it.path] = 'g';
     });
     done.forEach(it => { cat[it.path] = 'd'; });
     return { todo, done, cat, all: todo.concat(done) };
   }
+  /* איילת 23.12: הסכום תואם לחשבוניות, וההפרש היחיד הוא חיוב אשראי (תשלום של חודש אחר) או ספק שמפוצל לכמה שורות → תקין, לא «דורש טיפול» */
+  function invOk(it) {
+    if (it.uk || !/^p:/.test(it.path)) return false;
+    try {
+      const rs = reasons(it, 'r'); if (!rs.length) return false;
+      if (!rs.every(([k]) => k === 'k' || k === 'zero' || (k === 's' && (Math.abs(it.s.raw || 0) < 0.005 || mdPaths(it).length > 1)))) return false;
+      return mdCmp(it, curM).st === 'ok';
+    } catch (e) { return false; }
+  }
+  const okTxt = it => { const x = sureInfo(it); return x && x.sure ? 'כל המקורות תואמים' : 'תואם לחשבוניות'; };
   /* סיבות — מאותם תנאים ש«תקין בוודאות» בודק */
   function reasons(it, c) {
     const out = [];
@@ -629,7 +640,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     const okTd = `<td class="au2-okx">${it.uk ? (c === 'd' ? `<div class="au2-bigdone">✓ טופל</div><button class="au2-un" data-act="ukUn" data-p="${P}" title="החזרה לבדיקה">↩ ביטול</button>` : `<button class="au2-bigok no" data-au2no="${P}" title="לא נכנס לרווח והפסד — רק החודש או תמיד">✕ לא שייך<small>שכר / לא לרווח והפסד</small></button><button class="au2-ukx" data-act="ukMap" data-k="${esc(it.uk.key)}" title="כבר רשום בשורה קיימת — נזכר לכל החודשים">🔗 שיוך לשורה</button><button class="au2-ukx" data-act="ukNew" data-k="${esc(it.uk.key)}" title="נפתחת שורת ספק חדשה בקניות עם הסכום של החודש">➕ ספק חדש</button>`) : c === 'd' ? `<div class="au2-bigdone">✓ אושר</div><button class="au2-un" data-act="audUn" data-p="${P}" title="החזרה לבדיקה">↩ ביטול</button>` : `<button class="au2-bigok${c === 'g' ? ' g' : ''}" data-act="audOkRow" data-p="${P}" title="${c === 'g' ? 'כל המקורות תואמים — לסמן תקין' : 'לאשר שהסכום ברווח והפסד נכון (' + ils(it.val) + ')'}">✓ אישור</button>`}</td>`;
     const chips = it.uk ? `<span class="bd-ch df">${esc(catTxt(it))}</span>` : bdChips(it, si);
     const why = c === 'd' ? `<span class="au2-pill d">✓ סומן${a.at ? ' ' + new Date(a.at).toLocaleDateString('he-IL') : ''}</span>`
-      : c === 'g' ? '<span class="au2-pill g">כל המקורות תואמים</span>'
+      : c === 'g' ? `<span class="au2-pill g">${okTxt(it)}</span>`
       : `<span class="au2-pill ${c}" title="${esc(((si || {}).bad || []).join(' · ') || rs.map(r => r[1]).join(' · '))}">${esc(rs[0] ? rs[0][1] : 'לבדיקה')}</span>${rs.length > 1 ? `<span class="au2-more" title="${esc(rs.slice(1).map(r => r[1]).join(' · '))}">+${rs.length - 1}</span>` : ''}`;
     const nt = `<td class="au2-ntc"><input class="au2-note au2-ni" data-p="${P}" data-m="${curM}" value="${esc(a.note || '')}" placeholder="${it.uk || c !== 'd' ? 'הערה…' : ''}" title="${esc(a.note || 'הערה לבדיקה (נשמרת לחודש ' + M[curM] + ')')}">${!it.uk && lineNote(it.path) ? `<span class="au2-ln" title="${esc(lineNote(it.path))}">📝</span>` : ''}</td>`;
     return `<tr class="au2-r r-${c}${selP === it.path ? ' sel' : ''}" data-au2="${P}">${chk}<td class="au2-nm" title="${esc(it.name + ' · ' + topic(it))}"><b>${esc(it.name)}</b> ${ico}<small>${esc(topic(it))}${catTxt(it) ? ' · ' + esc(catTxt(it)) : ''}</small></td>${okTd}${cmpTd}${cells}<td class="au2-cum">${nf2.format(cumOf(it))}</td><td class="au2-chk">${chips}${sv >= 0.5 && !it.uk ? `<span class="au2-df" title="ההפרש הגדול ביותר החודש">${ils(sv)}</span>` : ''}</td><td class="au2-why">${why}</td>${nt}<td class="au2-go"><button class="au2-btn" data-au2open="${P}" title="פרטי ההתאמה של ${esc(M[curM])}">פרטים ‹</button></td></tr>`;
@@ -713,7 +724,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     if (c === 'r' || c === 'o') {
       const why = it.uk ? `מופיע ב${['s', 'c', 'k'].filter(k => it.uk[k] != null).map(k => UK[k]).join(' וב')} — ואין לו שורה ברווח והפסד.` : ((si && si.bad.length ? si.bad : si ? si.info : []).join(' · ') || 'אין מקור שאפשר להשוות אליו.');
       h += `<div class="au2-al ${c}"><b>${c === 'r' ? '⚠' : '⏱'} ${esc(rs[0] ? rs[0][1] : 'לבדיקה')}</b><div>${esc(why)}</div></div>`;
-    } else h += `<div class="au2-al g"><b>✓ ${c === 'd' ? 'סומן תקין' + (a.at ? ' · ' + new Date(a.at).toLocaleString('he-IL') : '') : 'כל המקורות תואמים — אפשר לאשר'}</b>${si && si.good.length ? `<div>${esc(si.good.join(' · '))}</div>` : ''}</div>`;
+    } else h += `<div class="au2-al g"><b>✓ ${c === 'd' ? 'סומן תקין' + (a.at ? ' · ' + new Date(a.at).toLocaleString('he-IL') : '') : okTxt(it) + ' — אפשר לאשר'}</b>${si && si.good.length ? `<div>${esc(si.good.join(' · '))}</div>` : ''}</div>`;
     /* זה לצד זה */
     const raw = it.uk ? null : (cellsOf(it.path) || [])[m], fx = raw !== null && raw !== undefined && raw !== '' && PL.isFormula(raw) ? rawShow(raw) : '';
     const left = it.uk ? `<div class="au2-kv"><span>סכום</span><b>—</b></div><div class="au2-kv"><span>שורה</span><b>אין שורה ברווח והפסד</b></div>`
@@ -798,7 +809,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     }
     const past = [], IGN = (D.settings && D.settings.ignoreMonths) || []; if (!it.uk) for (let mm = ST0(); mm < curM; mm++) { if (IGN.includes(mm)) continue; const x = cellInfo(it, mm); if ((x.st === 'diff' || x.st === 'miss') && !x.marked) past.push(M[mm]); }
     const why = c === 'd' ? `<span class="au2-pill d">✓ סומן${a.at ? ' ' + new Date(a.at).toLocaleDateString('he-IL') : ''}</span>`
-      : c === 'g' ? '<span class="au2-pill g">כל המקורות תואמים</span>'
+      : c === 'g' ? `<span class="au2-pill g">${okTxt(it)}</span>`
       : `<span class="au2-pill ${c}">${esc(rs[0] ? rs[0][1] : 'לבדיקה')}</span>${rs.length > 1 ? ` <span class="au2-more" title="${esc(rs.slice(1).map(r => r[1]).join(' · '))}">+${rs.length - 1}</span>` : ''}`;
     const ans = a.reply && !a.handled ? `<div class="l2-ans" title="${esc(a.reply)}">🤖 ${esc(a.reply)}</div>` : '';
     const pb = past.length ? `<div class="l2-past" data-l2x="${P}" title="לחיצה — כל השנה">⚠ פער בחודשים קודמים: ${past.join(', ')}</div>` : '';
@@ -1525,8 +1536,8 @@ body.sideMode td.ed{cursor:default!important}
     const RW = it => L2() ? l2Row(it, B.U.cat[it.path]) : rowHtml(it, B.U.cat[it.path], sp, MS), HD = all => L2() ? l2Head(false) : head(all);
     h += `<div class="au2-tw${L2() ? ' l2w' : ''}" id="au2Tw"><table class="au2-t ${L2() ? 'l2' : 'au2-m'}">${HD(true)}<tbody>${B.main.map(RW).join('') || `<tr><td colspan="${nc}" class="au2-none">${(ui.aq || ui.au2T || ui.au2R || ui.aF) ? 'אין שורות שמתאימות לחיפוש / לסינון' : 'אין כאן שורות 🎉'}</td></tr>`}</tbody></table></div>`;
     if (st !== 'g') {
-      const gN = B.okL.filter(it => B.U.cat[it.path] === 'g').length;
-      h += `<details class="au2-ok"${ui.au2GO ? ' open' : ''} id="au2G"><summary><span class="au2-okc">✓</span><b>שורות תקינות (${B.okL.length})</b><small>${gN} תואמות בכל המקורות — ממתינות לאישור · ${B.okL.length - gN} כבר סומנו</small><span class="au2-sp"></span>${gN ? `<button class="au2-b g sm" data-act="audOkAllSure" title="מסמן תקין את כל השורות שכל המקורות שלהן תואמים">✓ לאשר את כל ${gN} התואמות</button>` : ''}</summary>
+      const gL = B.okL.filter(it => B.U.cat[it.path] === 'g'), gN = gL.filter(it => (sureInfo(it) || {}).sure).length, gI = gL.length - gN;
+      h += `<details class="au2-ok"${ui.au2GO ? ' open' : ''} id="au2G"><summary><span class="au2-okc">✓</span><b>שורות תקינות (${B.okL.length})</b><small>${gN} תואמות בכל המקורות — ממתינות לאישור${gI ? ` · ${gI} תואמות לחשבוניות` : ''} · ${B.okL.length - gL.length} כבר סומנו</small><span class="au2-sp"></span>${gN ? `<button class="au2-b g sm" data-act="audOkAllSure" title="מסמן תקין את כל השורות שכל המקורות שלהן תואמים">✓ לאשר את כל ${gN} התואמות</button>` : ''}</summary>
         <div class="au2-tw g">${ui.au2GO ? `<table class="au2-t ${L2() ? 'l2' : 'au2-m'}">${HD(false)}<tbody>${B.okL.map(RW).join('') || `<tr><td colspan="${nc}" class="au2-none">אין</td></tr>`}</tbody></table>` : ''}</div></details>`;
     }
     h += `</div>`;
