@@ -1098,13 +1098,18 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
       R.push(`<tr class="${cst.st === 'diff' ? 'rb' : ''}${mm === curM ? ' cur' : ''}"><td class="mo">${M[mm]}${nE.length ? `<button class="md-nic" data-mdnp='${esc(JSON.stringify(nE.map(x => ({ k: x.k, ps: x.ps, m: mm, ic: x.ic, t: (x.lb ? x.lb + ': ' : '') + x.t }))))}' title="${esc(nts.join(' · '))}">${nE.some(x => x.k === 'cnoteU') ? '✍️' : '💬'}</button>` : ''}</td>${sc}${vals}<td>${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '<span class="md-s na">צפי — עוד אין חשבונית</span>' : mdSt2(cst)}${okB}</td><td>${nd ? `<details class="md-dd"><summary>📄 ${nd}</summary>${mdDocs(it, mm, PS)}</details>` : '<span class="na">—</span>'}</td></tr>`);
       /* ההערה — אייקון 💬 ליד החודש, בלי שורה צהובה נפרדת (איילת 25.11: «זה ממש מעמיס על החלון») */
     }
+    /* סה״כ לכל עמודה (איילת 22.12: «אין סה"כ לכל עמודה»). מקור שאין לו את כל החודשים — כתוב כמה חודשים נספרו, כדי שלא ישוו אותו לסה״כ הרשום */
+    const MS = []; for (let mm = ST0(); mm <= curM; mm++) if (!MDIGN(mm)) MS.push(mm);
+    const sumM = f => r2(MS.reduce((t, mm) => t + (+f(mm) || 0), 0));
+    const foot = MS.length < 2 ? '' : `<tfoot><tr class="md-sum"><td class="mo">סה״כ<small>${M[MS[0]]}–${M[MS[MS.length - 1]]}</small></td>${SK.length ? SK.map(([k]) => { const n = MS.filter(mm => SR[mm][k]).length; return `<td class="n">${n ? MDF(sumM(mm => (SR[mm][k] || {}).v)) : '—'}${n && n < MS.length ? `<small>${n} מתוך ${MS.length} חודשים</small>` : ''}</td>`; }).join('') : '<td class="n">—</td>'}${multi ? PS.map(p => `<td class="n">${MDF(sumM(mm => (mctx(mm).byP[p] || {}).val))}</td>`).join('') + `<td class="n tot">${MDF(sumM(plTot))}</td>` : `<td class="n tot">${MDF(sumM(mm => cellInfo(it, mm).v))}</td>`}<td></td><td></td></tr></tfoot>`;
     const ln = lineNote(it.path);
     const acts = c === 'd' ? `<button class="au2-b" data-act="audUn" data-p="${P}">↩ החזרה לבדיקה</button>`
       : `<button class="au2-b pri" data-act="audOkRow" data-p="${P}" data-md="1">✓ אישור ${M[curM]}</button>`;
     return `<div class="md-det"><h2>${esc(mdName(it))}</h2><div class="md-sub">${esc(topic(it))}${catTxt(it) ? ' · ' + esc(catTxt(it)) : ''}${multi ? ' · רשום ב: ' + PS.map(p => esc(LB(p))).join(' / ') : ''}</div>${ans}
-      <div class="md-tw"><table class="md-t"><thead>${head}</thead><tbody>${R.join('')}</tbody></table></div>
+      <div class="md-act top">${acts}<input class="au2-note md-ni" data-p="${P}" data-m="${curM}" value="${esc(a.note || '')}" placeholder="הערה ל${M[curM]}…"><button class="au2-b dots" data-act="audOpen" data-p="${P}" title="החלון המלא: בחירת סכום ממקור, עריכה, פירוט החישוב">⋯ החלון המלא</button></div>
+      <div class="md-tw"><table class="md-t"><thead>${head}</thead><tbody>${R.join('')}</tbody>${foot}</table></div>
       ${ln ? `<div class="md-ln">${mdNoteHtml('💬', ln, null)}</div>` : ''}
-      <div class="md-act">${acts}<input class="au2-note md-ni" data-p="${P}" data-m="${curM}" value="${esc(a.note || '')}" placeholder="הערה ל${M[curM]}…"><button class="au2-b dots" data-act="audOpen" data-p="${P}" title="החלון המלא: בחירת סכום ממקור, עריכה, פירוט החישוב">⋯ החלון המלא</button></div></div>`;
+    </div>`;
   }
   function mdHtml(B, sp) {
     const L0 = B.main.concat(B.U.all.filter(x => !B.main.includes(x) && x.path === sp)), seenK = new Set();
@@ -1258,7 +1263,7 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
 .md-nb{flex:none;font:inherit;font-size:11px;border:none;background:transparent;cursor:pointer;opacity:.55;padding:0 3px}.md-nb:hover{opacity:1}
 .md-okw{display:flex;gap:4px;margin-top:4px}.md-okb{font:inherit;font-size:11.5px;border:1px solid #15803d;color:#15803d;background:#fff;border-radius:6px;padding:1px 7px;cursor:pointer;margin-top:4px}.md-okw .md-okb{margin-top:0}.md-okb:hover{background:#15803d;color:#fff}.md-okb.bad{border-color:#b42318;color:#b42318}.md-okb.bad:hover{background:#b42318;color:#fff}.md-okb.un{border-color:#8c86a0;color:#5d5675;display:block}table.md-t tr .md-okb.un{visibility:hidden}table.md-t tr:hover .md-okb.un{visibility:visible}
 .md-ivs{margin-top:4px}.md-iv{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:12.5px;padding:2px 0;max-width:230px;border-bottom:1px solid #f4f1fb}.md-iv .md-mvb{margin-right:auto}.md-sel{display:flex;gap:6px;align-items:center;margin-top:5px;border-top:1px dashed #e3ddf3;padding-top:4px;font-size:12.5px}.md-sel .md-pk{display:inline-block;margin:0}
-.md-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.md-act .md-ni{flex:1;min-width:180px;border:1px solid #e3ddf3;border-radius:8px;padding:7px 10px;font:inherit}
+.md-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.md-act.top{margin:10px 0 12px}table.md-t tfoot td{background:#e6e2f3;border-top:2px solid #b9abe6;border-bottom:none;font-weight:800;font-size:15px;color:#2f2566}table.md-t tfoot td.tot{background:#d9cdfa!important}table.md-t tfoot td small{display:block;font-weight:400;font-size:11px;color:#6b6480}.md-act .md-ni{flex:1;min-width:180px;border:1px solid #e3ddf3;border-radius:8px;padding:7px 10px;font:inherit}
 </style>`);
   function selPath(B) {
     const ok = p => p && B.U.all.some(x => x.path === p);
