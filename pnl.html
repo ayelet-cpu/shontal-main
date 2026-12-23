@@ -2434,7 +2434,8 @@ function docView(name){
       /* PDF מצויר כאן בעצמנו (איילת 23.12: «אי אפשר לפתוח חשבוניות») — כשבכרום כבויה תצוגת PDF, חלון רגיל מראה רק כפתור «פתיחה» */
       var h=new Uint8Array(buf.slice(0,5)), isPdf=h[0]===0x25&&h[1]===0x50&&h[2]===0x44&&h[3]===0x46;
       var plain=function(img){ bd.innerHTML=img?'<img alt="">':'<iframe title="חשבונית"></iframe>'; bd.firstChild.src=url; };
-      if(isPdf) pdfPages(buf,bd,d).catch(function(){ if(d.isConnected) plain(false); }); else plain(/^image\//.test(mt)||mt==='application/pdf');
+      var isImg=(h[0]===0xFF&&h[1]===0xD8)||(h[0]===0x89&&h[1]===0x50&&h[2]===0x4E&&h[3]===0x47)||(h[0]===0x47&&h[1]===0x49&&h[2]===0x46)||(h[0]===0x52&&h[1]===0x49&&h[2]===0x46&&h[3]===0x46); /* תמונה לפי התוכן (גם כששם הקובץ .pdf); כל קובץ אחר — בחלון רגיל, לא כתמונה שבורה */
+      if(isPdf) pdfPages(buf,bd,d).catch(function(){ if(d.isConnected) plain(false); }); else plain(isImg||/^image\//.test(mt));
       var nw=d.querySelector('.nw'), dl=d.querySelector('.dl'); nw.href=url; nw.hidden=false; dl.href=url; dl.download=name; dl.hidden=false; },
     fail:function(t){ bd.innerHTML='<div class="m"></div>'; bd.firstChild.textContent=t; setSt(t,'warn'); }
   };
