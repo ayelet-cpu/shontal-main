@@ -2078,6 +2078,50 @@ document.addEventListener('click', e => {
     if (td) { e.preventDefault(); e.stopPropagation(); cnEdit(td.dataset.p, +td.dataset.m); }
   }
 }, true);
+/* ✎ לחיצה על עמודת «הערות» = כתיבה / תיקון / מחיקה של הערת השורה (איילת 23.12.2026: «תן לי ללחוץ פה»). אותו שדה כמו 💬 (l.note) */
+const lnOfNote = el => { const td = el && el.closest && el.closest('td.note'), b = td && td.parentElement.querySelector('button[data-act="lnNote"][data-id]'); return b ? { td, id: b.dataset.id } : null; };
+const lnLocked = () => !!(EMBED.meta && EMBED.meta.readOnly) || document.body.classList.contains('sideMode');
+function lnNoteSet(id, v, td) {
+  const f = findLine(id); if (!f) return;
+  v = (v || '').trim(); if (v === (f.l.note || '')) return;
+  const desc = `קניות › ${f.l.name}: הערת השורה «${v || 'נמחקה'}»`;
+  undoStack.push({ s: snap(), d: desc }); if (undoStack.length > 80) undoStack.shift(); redoStack = [];
+  f.l.note = v; logAdd(desc); dirty = true; persist();
+  /* בלי רינדור מלא — שהמסך לא יקפוץ */
+  if (td && td.isConnected) {
+    td.textContent = v; td.title = v;
+    const b = td.parentElement.querySelector('button[data-act="lnNote"]'); if (b) { b.classList.toggle('has-note', !!v); b.title = v || 'הערה כללית לספק'; }
+  }
+  renderStatus();
+}
+function lnNoteEdit(id, td) {
+  const f = findLine(id); if (!f) return;
+  const cur = f.l.note || '', old = document.getElementById('cnModal'); if (old) old.remove();
+  if (_lnEl) { _lnEl.remove(); _lnEl = null; }
+  const ov = document.createElement('div'); ov.id = 'cnModal';
+  ov.innerHTML = `<div class="cnm-box"><div class="cnm-t">✎ הערה — ${esc(f.l.name)}</div><textarea placeholder="מה לרשום?">${esc(cur)}</textarea>` +
+    `<div class="cnm-b"><button data-cnm="save" class="btn primary">שמירה</button>${cur ? '<button data-cnm="del" class="btn">מחיקת ההערה</button>' : ''}<button data-cnm="x" class="btn">ביטול</button></div></div>`;
+  document.body.appendChild(ov);
+  const ta = ov.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  ov.addEventListener('click', e => {
+    if (e.target === ov) { if (ta.value.trim() === cur) ov.remove(); return; }   /* לחיצה בחוץ לא מוחקת מה שכבר נכתב */
+    const b = e.target.closest('[data-cnm]'); if (!b) return;
+    if (b.dataset.cnm === 'save') lnNoteSet(id, ta.value, td);
+    if (b.dataset.cnm === 'del') lnNoteSet(id, '', td);
+    ov.remove();
+  });
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); ov.remove(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); lnNoteSet(id, ta.value, td); ov.remove(); }
+  });
+}
+document.addEventListener('click', e => {
+  const n = lnOfNote(e.target); if (!n || lnLocked()) return;
+  e.preventDefault(); e.stopPropagation(); lnNoteEdit(n.id, n.td);
+}, true);
+document.head.insertAdjacentHTML('beforeend', '<style id="lnNoteCss">' + (EMBED.meta && EMBED.meta.readOnly ? '' :
+  '@media screen{body:not(.sideMode) table.g tr:has(button[data-act="lnNote"]) td.note{cursor:pointer}body:not(.sideMode) table.g tr:has(button[data-act="lnNote"]) td.note:hover{background:#fff8d6!important}' +
+  'body:not(.sideMode) table.g tr:has(button[data-act="lnNote"]) td.note:empty::after{content:"✎ הוספת הערה";color:var(--muted);opacity:.45}}') + '</style>');
 /* הערת השורה במעבר על שם הספק */
 let _lnEl = null;
 document.addEventListener('mouseover', e => {
