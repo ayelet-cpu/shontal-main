@@ -354,13 +354,21 @@ table tr:not(.tot):not(.big):not(.sub):not(.pct) td.neg{color:var(--ink)!importa
     (EXT.shontal.groups || []).forEach(g => { if (g.paths.includes(path)) { const e = g.m[String(m)]; if (e) e[1].forEach(x => docs.push(x)); const k = (g.lk || {})[String(m)]; if (k && k[0] !== null && k[0] !== undefined) { lk = (lk || 0) + k[0]; lkN = g.paths.length; lkOk = lkOk || !!k[1]; } } });
     /* ספק ששויך לשורה (extMap.s) ועדיין «לא משויך» בהשוואה — גם החשבוניות שלו (10.11.2026: «למה אין פה את החשבוניות») */
     Object.entries((D.extMap || {}).s || {}).forEach(([v, p]) => { if (p !== path) return; (((EXT.shontal.unmatched || {})[String(m)]) || []).forEach(u => { if (u[0] === v) (u[3] || []).forEach(d => docs.push([u[0]].concat(d))); }); });
-    if (lk !== null) out.push(`<div class="hx-h">🔒 קיבוע שונטל ${String(m + 1).padStart(2, '0')}.2026: ₪${nf2.format(lk)}${lkOk ? ' · הגיול אושר ✓' : ''}</div>` + (lkN > 1 ? '<div class="small muted">הקיבוע של הספק כולו — מתחלק בין כמה שורות</div>' : ''));
-    if (docs.length) {
-      const tot = docs.reduce((s, x) => s + (+x[3] || 0), 0);
-      out.push(`<div class="hx-h">חשבוניות בשונטל (${docs.length})</div>` + docs.map(x => `<div>${docLink(x)} ${esc(x[0])} · ${esc(x[1])} · ${dmy(x[2])} · ₪${nf2.format(x[3])}${x[4] && x[4] !== 'חשבונית מס' ? ' · ' + esc(x[4]) : ''}</div>`).join('') +
-        `<div style="border-top:1px solid var(--line);margin-top:3px;padding-top:2px"><b>סה"כ חשבוניות: ₪${nf2.format(tot)}</b></div>` +
-        (lk !== null && Math.abs(tot - lk) > 1 ? `<div style="color:#b3261e"><b>פער מול הקיבוע: ₪${nf2.format(tot - lk)}</b></div>` : ''));
-    } else if (lk !== null) out.push('<div class="small muted">אין חשבוניות בשונטל לחודש הזה</div>');
+    /* חלון קצר (איילת 23.12.2026: «יש המון מלל מבולבל»): שורת סיכום אחת + החשבוניות. כשהסכום בתא = החשבוניות או הקיבוע —
+       בלי נוסחה ובלי חיובי אשראי (hxOk). אדום — רק בפער אמיתי. */
+    const val = PL.evalCell(raw) || 0, tot = docs.reduce((s, x) => s + (+x[3] || 0), 0), near = (a, b) => a !== null && b !== null && Math.abs(a - b) <= 1;
+    const fm = typeof raw === 'string' ? raw.replace(/[\s,]/g, '').match(/^=(\d+(?:\.\d+)?|\([^()]*\))(?:\*(0?\.\d+)|\/(\d+))$/) : null;
+    const base = fm ? PL.evalCell('=' + fm[1]) : null, src = base !== null ? base : val, pct = fm ? +((fm[2] ? +fm[2] : 1 / fm[3]) * 100).toFixed(1) + '% מתוך ' : '';
+    const cnt = docs.length === 1 ? 'חשבונית אחת' : docs.length + ' חשבוניות', eqLk = lk !== null && near(tot, lk) ? ` <span class="hx-ok">✓ תואם ל${lkOk ? 'גיול' : 'קיבוע'}</span>` : '';
+    var hxDocs = docs.length > 0, hxOk = val !== 0 && ((docs.length > 0 && near(src, tot)) || (lk !== null && near(src, lk)));
+    const of = v => pct ? ' = ' + pct + hxN(v) : '', whole = lkN > 1 ? ' <span class="muted">(כל הספק — מתחלק בין כמה שורות)</span>' : '';
+    if (hxOk && docs.length && near(src, tot)) out.push(`<div><b>₪${hxN(Math.round(val))}</b>${of(tot)} · ${cnt}${eqLk}</div>`);
+    else if (hxOk) out.push(`<div><b>₪${hxN(Math.round(val))}</b>${of(lk)} · לפי הקיבוע${docs.length ? '' : ' · אין חשבוניות בשונטל'}</div>`);
+    else if (docs.length) out.push(`<div>${cnt}: <b>₪${hxN(tot)}</b>${eqLk}${whole}</div>`);
+    else if (lk !== null) out.push(`<div>קיבוע ₪${hxN(lk)} · אין חשבוניות בשונטל${whole}</div>`);
+    if (docs.length && lk !== null && !near(tot, lk)) out.push(`<div style="color:#b3261e"><b>פער: קיבוע ₪${hxN(lk)}, חשבוניות ₪${hxN(tot)} (${hxN(tot - lk)})</b></div>`);
+    if (docs.length) { const one = docs.every(x => x[0] === docs[0][0]);
+      out.push('<div class="hx-dl">' + docs.map(x => `<div>${docLink(x)} ${one ? '' : esc(x[0]) + ' · '}${esc(x[1])} · ${dmy(x[2])} · ₪${hxN(x[3])}${x[4] && x[4] !== 'חשבונית מס' ? ' · ' + esc(x[4]) : ''}</div>`).join('') + '</div>'); }
 </script>
 <!-- 🧮 פירוט החישוב (איילת 10.11.2026: «לא מפורט מאיפה הגיע כל הסכום»): מספר בנוסחה שלא נמצא בחודש עצמו — מחפשים אותו
      בחשבוניות של אותה שורה בחודשים אחרים (למשל חוזה שנתי ‎=14986/12 — ח׳ מיולי). ובחלון — גם המספרים שלא נמצא להם מקור. -->
@@ -374,6 +382,26 @@ table tr:not(.tot):not(.big):not(.sub):not(.pct) td.neg{color:var(--ink)!importa
     return { n, hit, net };
 </script>
 <script type="text/plain" id="fbB2">
+function hxN(v) { return nf2.format(v).replace(/\.00$/, ''); }
+/* הערה טכנית של קלוד («קיבוע … · שונטל … · קונפורטי …») — חוזרת על מה שכבר בחלון, לא מציגים (23.12.2026) */
+function hxNote(t) { return String(t).trim().replace(/(?:^| · )קיבוע -?[\d,.]+ · שונטל -?[\d,.]+ · קונפורטי(?:: אין| -?[\d,.]+)(?: · [^·₪א-ת]*\(\d\d-\d\d\)[^·א-ת]*)?$/, ''); }
+/* חיובי האשראי שהסכום בתא מבוסס עליהם. אין חשבוניות — כל החיובים של השורה */
+function hxCc(cl, raw, any) {
+  if (!any) return cl; const ns = (String(raw === null || raw === undefined ? '' : raw).match(/\d+(?:\.\d+)?/g) || []).map(Number), eq = v => ns.some(n => n >= 1 && Math.abs(Math.abs(v) - n) <= 1);
+  return eq(cl.reduce((s, l) => s + (l.v || 0), 0)) ? cl : cl.filter(l => eq(l.v || 0));
+}
+/* מספר בנוסחה שמקורו ידוע: סה"כ החשבוניות / הקיבוע / סה"כ האשראי / כתוב בהערה. בשורות הדוח (rep) אין חיפוש מקור — לא מזהירים */
+function hxKnown(path, m, n) {
+  if (!/^p:/.test(path)) return 'skip';
+  if (!((EXT.shontal || {}).groups || []).some(g => g.m[String(m)])) return 'skip';   /* חודש שלפני שונטל — אין איפה לחפש */
+  const cs = cellsOf(path); if (cs && /\/\d/.test(String(cs[m]))) return 'skip';   /* חיוב שנתי / מחולק (‎/12) — החשבונית מחודש אחר */
+  const eq = v => Math.abs(Math.abs(v) - n) <= 1; let t = 0, lk = 0, one = '';
+  ((EXT.shontal || {}).groups || []).forEach(g => { if (!g.paths.includes(path)) return; const e = g.m[String(m)], k = (g.lk || {})[String(m)]; if (e) e[1].forEach(x => { t += +x[3] || 0; if (!one && eq(+x[3] || 0)) one = 'חשבונית ' + esc(x[1]) + ' (מעוגל)'; }); if (k && k[0]) lk += k[0]; });
+  if (t && eq(t)) return 'סה"כ החשבוניות'; if (lk && eq(lk)) return 'קיבוע שונטל'; if (one) return one;
+  if (CC) { const c = CC.lines.filter(l => ccMon(l) === m && ccPath(l) === path).reduce((s, l) => s + (l.v || 0), 0); if (c && eq(c)) return 'סה"כ האשראי'; }
+  const nt = [((D.cnote || {})[path] || {})[m], ((D.cnoteU || {})[path] || {})[m], lineNote(path)].join(' ').replace(/(\d),(?=\d{3})/g, '$1');
+  return (nt.match(/\d+(?:\.\d+)?/g) || []).some(x => Math.abs(+x - n) < 0.011) ? 'skip' : '';
+}
 function fbOther(path, m) {   /* חשבוניות של השורה בחודשים אחרים — למספר בנוסחה שלא נמצא בחודש עצמו (10.11.2026) */
   const out = [];
   ((EXT.shontal || {}).groups || []).forEach(g => { if (!g.paths.includes(path)) return; Object.keys(g.m).forEach(mm => { if (+mm === m) return; g.m[mm][1].forEach(x => out.push({ v: x[3], t: 'שונטל', n: x[0], s: x[1] + ' · ' + dmy(x[2]) + ' (מ' + M[+mm] + ')', doc: x })); }); });
@@ -385,7 +413,7 @@ function fBreak(path, m) {
   if (forHover) return r.rows.filter(o => o.hit).map(o => `<div>${nf2.format(o.n)} = ${o.hit.doc ? docLink(o.hit.doc) + ' ' : ''}${esc(o.hit.t)} · ${esc(o.hit.n)}${o.hit.s ? ' · ' + esc(o.hit.s) : ''}</div>`).join('');
 </script>
 <script type="text/plain" id="fbB3">
-  if (forHover) return r.rows.map(o => o.hit ? `<div>${nf2.format(o.n)} = ${o.hit.doc ? docLink(o.hit.doc) + ' ' : ''}${esc(o.hit.t)} · ${esc(o.hit.n)}${o.hit.s ? ' · ' + esc(o.hit.s) : ''}</div>` : `<div style="color:#b3261e">${nf2.format(o.n)} = לא נמצא מקור (שונטל / אשראי / קונפורטי)</div>`).join('');
+  if (forHover) return r.rows.map(o => o.hit ? `<div>${nf2.format(o.n)} = ${o.hit.doc ? docLink(o.hit.doc) + ' ' : ''}${esc(o.hit.t)} · ${esc(o.hit.n)}${o.hit.s ? ' · ' + esc(o.hit.s) : ''}</div>` : (k => k === 'skip' ? '' : k ? `<div>${nf2.format(o.n)} = ${k}</div>` : `<div style="color:#b3261e">${nf2.format(o.n)} — לא נמצא מקור</div>`)(hxKnown(path, m, o.n))).join('');
 </script>
 <!-- 🟨 «צפוי / לא בטוח» (איילת 10.11.2026): לחיצה ימנית על תא = סימון צהוב, שוב = ביטול. נשמר בנתונים (D.cmark[path][חודש]). נכנס לקוד המערכת דרך PATCHES. -->
 <script type="text/plain" id="pdfShontelCss">
@@ -1989,7 +2017,7 @@ document.addEventListener('contextmenu', e => {
 /* 📝 הערה לתא + הערה כללית לספק (איילת 11.11.2026) — אותו מקום שכבר קיים: D.cnote[path][חודש] (הערה לתא) ו-l.note (💬 הערת השורה).
    עריכה: כפתור בחלון של התא, או Ctrl+לחיצה על כל תא. תא עם הערה = משולש בפינה. עמידה על שם הספק = הערת השורה. */
 document.head.insertAdjacentHTML('beforeend', '<style id="cnCss">table td.ed.cn,table td.ed.cnu{position:relative;text-decoration:none!important}table td.ed.cn::after,table td.ed.cnu::before{content:"";position:absolute;top:0;border-style:solid;border-width:7px 7px 0 0;border-color:#4a7bd0 transparent transparent transparent}table td.ed.cn::after{right:0;border-width:7px 0 0 7px;border-color:#4a7bd0 transparent transparent transparent}table td.ed.cnu::before{left:0;border-color:#e8590c transparent transparent transparent}' +
-  '.hx-pop .hx-me{background:#fff3e0!important;border-right:3px solid #e8590c}.hx-pop .hx-cl{color:#2c4f8a}' +
+  '.hx-pop .hx-dl{margin-top:4px}.hx-pop .hx-ok{color:#1b7f4b}.hx-pop .hx-me{background:#fff3e0!important;border-right:3px solid #e8590c}.hx-pop .hx-cl{color:#2c4f8a}' +
   '.hx-pop .hx-edit{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}.hx-pop .hx-edit button{font:inherit;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:2px 8px;cursor:pointer}' +
   'button[data-act="lnNote"].has-note{visibility:visible!important;opacity:1!important;filter:none}' +
   '#lnPop{position:fixed;z-index:61;background:#fffdf3;border:1px solid #e8c34a;border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:7px 10px;max-width:380px;font-size:12.5px;direction:rtl;white-space:pre-wrap}</style>');
@@ -2147,18 +2175,21 @@ var PATCHES=[
   ["function refresh() { R = PL.compute(D); render(); }","function refresh() { R = PL.compute(D); render(); }\n"+$('estJs').textContent],
   /* 🔒 קיבוע + חשבוניות + סה"כ + פער בחלון של התא (10.11.2026) */
   [$('hxLkA').textContent.slice(1, -1), $('hxLkB').textContent.slice(1, -1)],
+  /* חלון קצר (23.12.2026): אשראי וחישוב — רק כשהסכום לא מוסבר ע"י החשבוניות / הקיבוע */
+  ["  if (CC) { const cl = CC.lines.filter(l => ccMon(l) === m && ccPath(l) === path); if (cl.length) out.push('<div class=\"hx-h\">אשראי</div>'","  if (CC && !hxOk) { const cl = hxCc(CC.lines.filter(l => ccMon(l) === m && ccPath(l) === path), raw, hxDocs); if (cl.length) out.push('<div class=\"hx-h\">אשראי</div>'"],
+  ["  if (raw !== null && raw !== undefined && raw !== '' && PL.isFormula(raw)) {\n    const ix = exIndex(), nums","  if (!hxOk && raw !== null && raw !== undefined && raw !== '' && PL.isFormula(raw)) {\n    const ix = exIndex(), nums"],
   /* 🧮 פירוט החישוב — גם מחודשים אחרים, וגם מה שלא נמצא (10.11.2026) */
   [$('fbA1').textContent.slice(1, -1), $('fbB1').textContent.slice(1, -1)],
   ["function fBreak(path, m) {\n", $('fbB2').textContent.slice(1)],
   [$('fbA3').textContent.slice(1, -1), $('fbB3').textContent.slice(1, -1)],
   /* 📝 הערה לתא (11.11.2026): כפתור עריכה בחלון של התא · 💬 בולט כשיש הערת שורה */
   ["  const ln = lineNote(path); if (ln) out.push(`<div class=\"hx-ln\">הערת השורה: ${esc(ln)}</div>`);\n  return out.join('');\n}",
-   "  const ln = lineNote(path); if (ln) out.push(`<div class=\"hx-ln\">💬 הערה כללית לספק: ${esc(ln)}</div>`);\n  if (!(EMBED.meta && EMBED.meta.readOnly)) out.push(`<div class=\"hx-edit\"><button data-cnedit data-p=\"${esc(path)}\" data-m=\"${m}\">✍️ ${man ? 'עריכת ההערה שלי' : 'הוספת הערה שלי'}</button></div>`);\n  return out.join('');\n}"],
+   "  const ln = lineNote(path); if (ln) out.push(`<div class=\"hx-ln\">💬 ${esc(ln)}</div>`);\n  if (!(EMBED.meta && EMBED.meta.readOnly)) out.push(`<div class=\"hx-edit\"><button data-cnedit data-p=\"${esc(path)}\" data-m=\"${m}\">✍️ ${man ? 'עריכת ההערה שלי' : 'הוספת הערה שלי'}</button></div>`);\n  return out.join('');\n}"],
   ['<button data-act="lnNote" data-id="${l.id}" title="הערה">💬</button>',
    '<button data-act="lnNote" data-id="${l.id}" title="${l.note ? esc(l.note) : \'הערה כללית לספק\'}"${l.note ? \' class="has-note"\' : \'\'}>💬</button>'],
   /* שני סוגי הערות (11.11.2026): ✍️ של איילת (D.cnoteU, משולש כתום שמאל) · 🤖 של קלוד (D.cnote, משולש כחול ימין) */
   ["const man = ((D.cnote || {})[path] || {})[m]; if (man) out.push(`<div class=\"hx-man\">📝 ${esc(man)}</div>`);",
-   "const man = ((D.cnoteU || {})[path] || {})[m], clN = ((D.cnote || {})[path] || {})[m]; if (man) out.push(`<div class=\"hx-man hx-me\">✍️ ההערה שלי: ${esc(man)}</div>`); if (clN) out.push(`<div class=\"hx-man hx-cl\">🤖 קלוד: ${esc(clN)}</div>`);"],
+   "const man = ((D.cnoteU || {})[path] || {})[m], clN = ((D.cnote || {})[path] || {})[m]; if (man) out.push(`<div class=\"hx-man hx-me\">✍️ ההערה שלי: ${esc(man)}</div>`); const clS = clN ? hxNote(clN) : ''; if (clS) out.push(`<div class=\"hx-man hx-cl\">🤖 ${esc(clS)}</div>`);"],
   ["const man = ((D.cnote || {})[path] || {})[m]; if (man) out.push('📝 ' + man);",
    "const man = ((D.cnote || {})[path] || {})[m]; if (man) out.push('📝 ' + man); const manU = ((D.cnoteU || {})[path] || {})[m]; if (manU) out.push('✍️ ' + manU);"],
   ["if (((D.cnote || {})[path] || {})[m]) cls += ' cn';",
