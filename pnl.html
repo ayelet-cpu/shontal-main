@@ -1116,12 +1116,273 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     ov.addEventListener('click', ev => { const x = ev.target.closest('[data-cnm]'); if (ev.target === ov) return close(); if (!x) return; if (x.dataset.cnm === 'save') { const v = ta.value.trim(); if (v !== cur) put(v); } close(); });
     ta.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); const v = ta.value.trim(); if (v !== cur) put(v); close(); } });
   }, true);
+  /* ---------- 🔎 פירוט המקור בחלון קופץ (איילת 25.12.2026: «למה אני לא רואה פירוט — כל עמודה ממה היא בנויה») ----------
+     לחיצה על סכום בטבלת הבדיקה (קיבוע / שונטל / קונפורטי / אשראי / פער) → החלון מציג ממה הסכום בנוי.
+     תצוגה בלבד: אין כאן commit / render / שמירה. הסכומים מאותם נתונים של הטבלה; ממה ששמור רק בשונטל (מתי נקבע הקיבוע, מתי נקלטה חשבונית,
+     חשבוניות שנמחקו) — קריאה בלבד דרך pl_src_info. אין פירוט שמור — כתוב במפורש, לא מחשבים (גם לא מע״מ). */
+  const MDX_L = { l: 'קיבוע', s: 'שונטל', c: 'קונפורטי', k: 'אשראי', gap: 'פער' };
+  const mdxA = v => `<span class="mdx-n${v < -0.004 ? ' neg' : ''}" dir="ltr">${nf2.format(r2(v))}</span>`;
+  const mdxVat = () => (D.settings && D.settings.vat) || 1.18;
+  const mdxD = s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(2, 4) : '—';
+  const mdxT = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
+  const mdxWho = b => { b = String(b || ''); return !b ? 'לא נשמר' : /^shohamgz@/.test(b) ? 'שוהם' : /^bills\.ayelet@|^ayeletd/.test(b) ? 'איילת' : /^import$|סנכרון/.test(b) ? 'לא נשמר (הועבר מהמערכת הקודמת)' : b; };
+  const mdxBtn = (it, k, mm, html, cls) => `<button type="button" class="mdx-a${cls ? ' ' + cls : ''}" data-mdx='${esc(JSON.stringify({ p: it.path, k, m: mm }))}' title="${k === 'gap' ? 'ממה נובע הפער' : 'ממה הסכום מורכב'}">${html}</button>`;
+  const mdxKSH = it => { const PS = mdPaths(it), multi = PS.length > 1; return !payKind(it) && mdShift(it, mm => multi ? PS.reduce((t, p) => { const x = mctx(mm).byP[p]; return t + (x ? x.val || 0 : 0); }, 0) : cellInfo(it, mm).v); };
+  const mdxName = p => (au2Line(p) || {}).name || labelOf(p).split(' › ').pop();
+  const mdxPut = x => { const l = au2Line(x), g = l ? mdLbl(x, null) : ''; return mdxName(x) + (/^(מסעדה|קיוסק|משותף)/.test(g) && !mdxName(x).includes(g.split(' ')[0]) ? ' · ' + g.split(' ')[0] : ''); };
+  /* האיברים של החישוב שבתא: ‎=2152+1459 · ‎=1219.91*0.5 · ‎=(a+b)*0.8 · ‎=94400/12 → [{n, f}]; full=false כשיש חלק שלא פוענח */
+  function mdxTerms(raw) {
+    if (raw == null || raw === '') return { t: [], full: true };
+    if (typeof raw === 'number') return { t: [{ n: raw, f: 1 }], full: true };
+    let s = String(raw).replace(/[\s,]/g, ''); if (s[0] !== '=') { const v = +s; return isNaN(v) ? { t: [], full: false } : { t: [{ n: v, f: 1 }], full: true }; }
+    s = s.slice(1);
+    const split = q => { const o = []; let dep = 0, cur = ''; for (const ch of q) { if (ch === '(') dep++; if (ch === ')') dep--; if (!dep && (ch === '+' || ch === '-') && cur && !/[*\/]$/.test(cur)) { o.push(cur); cur = ch; } else cur += ch; } if (cur) o.push(cur); return o; };
+    const out = []; let full = true;
+    const go = (q, f, d) => split(q).forEach(t => {
+      let m = /^([+-]?)(\d+(?:\.\d+)?)(?:([*\/])(\d+(?:\.\d+)?))?$/.exec(t);
+      if (m) { out.push({ n: (m[1] === '-' ? -1 : 1) * m[2], f: f * (m[3] === '*' ? +m[4] : m[3] === '/' ? 1 / m[4] : 1), dv: m[3] === '/' ? +m[4] : null }); return; }
+      m = /^([+-]?)\((.+)\)(?:([*\/])(\d+(?:\.\d+)?))?$/.exec(t);
+      if (m && d < 3) { go(m[2], f * (m[1] === '-' ? -1 : 1) * (m[3] === '*' ? +m[4] : m[3] === '/' ? 1 / m[4] : 1), d + 1); return; }
+      full = false;
+    });
+    go(s, 1, 0); return { t: out, full };
+  }
+  const mdxMap = (k, p) => Object.entries((D.extMap || {})[k] || {}).filter(e => e[1] === p).map(e => e[0]);
+  const mdxVs = it => [...new Set((((IDX.shontal || {})[it.path] || {}).v || []).concat(mdxMap('s', it.path)))];
+  /* כל הנתונים של סכום אחד — אותם נתונים שמהם בנויה הטבלה */
+  function mdxData(it, k, mm) {
+    const net = /^rep:/.test(it.path), SR = mdSrcs(it, mm, cellInfo(it, mm), mdxKSH(it)), o = SR[k], sm = o && o.nx != null ? o.nx : mm, g = IDX.shontal && IDX.shontal[it.path];
+    const XV = mdxMap('s', it.path);   /* ספק ששויך כאן לשורה ועוד לא עבר רענון — החשבוניות שלו עדיין ב«לא משויך» */
+    const docsAt = q => { const e = g && g.m && g.m[String(q)], A = e ? e[1].slice() : []; (((EXT.shontal || {}).unmatched || {})[String(q)] || []).forEach(u => { if (XV.includes(u[0])) (u[3] || []).forEach(d => A.push([u[0]].concat(d))); }); return A; };
+    const ccAt = q => CC ? CC.lines.filter(l => ccPath(l) === it.path && ccMon(l) === q) : [];
+    return { net, SR, o, sm, g, docsAt, ccAt };
+  }
+  /* חשבון שהתחלק בין כמה שורות לפי הפירוט שעליו (מוזיאון): אותו מסמך מופיע בכמה קבוצות */
+  function mdxParts(d) {
+    const out = []; ((EXT.shontal || {}).groups || []).forEach(g => Object.keys(g.m || {}).forEach(q => (g.m[q][1] || []).forEach(x => { if (x[1] && x[0] === d[0] && String(x[1]) === String(d[1]) && x[2] === d[2]) out.push({ p: g.paths[0], a: x[3] }); })));
+    return new Set(out.map(x => x.p)).size > 1 ? out : null;
+  }
+  const mdxLink = d => { const f = d[8] || (d[9] ? 'x' : ''), n = esc(d[1] || 'ללא מספר'); if (d[8]) return `<a class="mdx-doc" href="${esc(docUrl(d[8]))}" target="_blank" rel="noopener" title="פתיחת המסמך">${n} <i>📄</i></a>`; return f ? `<button type="button" class="mdx-doc" data-mdxdoc="${esc(d[9])}" title="פתיחת המסמך">${n} <i>📄</i></button>` : `<b title="אין קובץ מצורף">${n}</b>`; };
+  const mdxStat = d => d[5] === 'paid' ? `שולם${d[6] ? ' ' + dmy(d[6]) : ''}` : d[5] === 'due' ? 'לתשלום' : d[5] ? esc(d[5]) : '—';
+  const mdxTbl = (H, rows, foot) => `<table class="mdx-t"><thead><tr>${H.map(h => `<th${h[1] ? ' class="n"' : ''}>${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => r.sub != null ? `<tr class="sub${r.hd ? ' hd' : ''}"><td colspan="${H.length}">${r.sub}</td></tr>` : `<tr${r.cls ? ` class="${r.cls}"` : ''}>${r.c.map((c, i) => `<td${H[i][1] ? ' class="n"' : ''} data-h="${esc(H[i][0])}">${c}</td>`).join('')}</tr>`).join('')}</tbody>${foot || ''}</table>`;
+  const mdxFoot = (n, lbl, v, after) => `<tfoot><tr><td colspan="${n}">${lbl}</td><td class="n">${mdxA(v)}</td>${after ? `<td colspan="${after}"></td>` : ''}</tr></tfoot>`;
+  const mdxSec = (t, h, c) => h ? `<section class="mdx-s${c ? ' ' + c : ''}"><h4>${t}</h4>${h}</section>` : '';
+  const mdxNo = t => `<div class="mdx-no">${t}</div>`;
+  /* בדיקה: סכום השורות מול הסכום בטבלה (שורות הדוח מוצגות בטבלה ÷ מע״מ) */
+  function mdxTie(X, sum) {
+    const v = X.net ? r2(sum / mdxVat()) : r2(sum), ok = Math.abs(v - X.o.v) < 0.011;
+    return `<div class="mdx-tie ${ok ? 'ok' : 'bad'}">${X.net ? `<span>השורה בטבלה מוצגת בלי מע״מ: ${mdxA(sum)} ÷ ${mdxVat()} = ${mdxA(v)}</span>` : ''}<b>${ok ? '✓ זהה לסכום שבטבלה' : `⚠ בטבלה ${mdxA(X.o.v)} — לא זהה לפירוט`}</b></div>`;
+  }
+  function mdxBooked(it, mm) {
+    const PS = mdPaths(it), rows = PS.map(p => { const raw = (cellsOf(p) || [])[mm], v = (mctx(mm).byP[p] || {}).val || 0, sp = splitOf(p)[mm], T = mdxTerms(raw).t.filter(t => t.dv && [2, 3, 4, 6, 12].includes(t.dv));
+      const fx = typeof raw === 'string' && raw[0] === '=' ? `<span dir="ltr">${esc(raw)}</span>` : '—';
+      return { c: [esc(mdxPut(p)), fx + (sp ? `<small>חשבונית ${nf2.format(sp.tot)} מתחלקת ל-${sp.n} חודשים · זה חלק ${sp.k}</small>` : T.length ? `<small>${T.map(t => `${nf2.format(t.n)} מתחלק ל-${t.dv} חודשים`).join(' · ')}</small>` : ''), mdxA(v)] }; });
+    const tot = r2(PS.reduce((t, p) => t + ((mctx(mm).byP[p] || {}).val || 0), 0));
+    return mdxTbl([['סעיף ברווח והפסד'], ['החישוב שרשום'], ['סכום', 1]], rows, PS.length > 1 ? mdxFoot(2, 'סה״כ רשום', tot) : '');
+  }
+  /* לאיזו שורה נכנסה חשבונית — רק כשהסכום שלה כתוב בחישוב שבתא */
+  function mdxAlloc(it, mm, d) {
+    const PS = mdPaths(it); if (PS.length < 2) return null;
+    const hit = []; PS.forEach(p => { const t = mdxTerms((cellsOf(p) || [])[mm]).t.find(t => Math.abs(Math.abs(t.n) - Math.abs(d[3])) < 0.01); if (t) hit.push({ p, a: r2(t.n * t.f) }); });
+    return hit.length ? hit : null;
+  }
+  const mdxKey = d => [d[0], String(d[1] || ''), d[2] || ''].join('|');
+  function mdxS(it, mm, X, info) {
+    const L = X.docsAt(X.sm).slice().sort((a, b) => String(a[2]).localeCompare(String(b[2]))), sum = r2(L.reduce((t, d) => t + (d[3] || 0), 0)), cnt = {};
+    L.forEach(d => { if (d[1]) { const q = d[0] + '|' + d[1]; cnt[q] = (cnt[q] || 0) + 1; } });
+    const NV = !X.net && !!(au2Line(it.path) || {}).noVat;
+    const mk = d => {
+      const late = +String(d[2]).slice(5, 7) - 1 !== X.sm, cr = d[3] < 0, pt = mdxParts(d), al = pt ? null : mdxAlloc(it, mm, d), tag = [];
+      if (cr) tag.push('<i class="mdx-tag cr">זיכוי</i>'); if (d[1] && cnt[d[0] + '|' + d[1]] > 1) tag.push('<i class="mdx-tag w">אותו מספר פעמיים — לבדוק</i>');
+      if (d[4] && !/^חשבונית מס$/.test(d[4]) && !cr) tag.push(`<small>${esc(d[4])}</small>`);
+      const R = [{ cls: cr ? 'cr' : '', c: [mdxLink(d) + tag.join(''), esc(d[0]), mdxD(d[2]), `<span class="${late || X.sm !== mm ? 'mdx-late' : ''}">${M[mm]}</span>`, pt ? mdxA(d[3]) : NV ? mdxA(d[3]) : '<span class="mdx-na">לא נשמר</span>', NV ? 'פטור' : '<span class="mdx-na">לא נשמר</span>', pt ? `${mdxA(d[3])}<small>חלק מהחשבונית</small>` : mdxA(d[3]), mdxStat(d)] }];
+      if (pt) { const s = r2(pt.reduce((t, x) => t + x.a, 0)), full = info && info.inv ? info.inv.find(x => x.v === d[0] && String(x.n) === String(d[1]) && x.d === d[2] && !x.del) : null;
+        R.push({ sub: `<b>החלוקה לסעיפים, לפי הפירוט שעל החשבונית (לפני מע״מ):</b> ${pt.map(x => `<span class="mdx-pt${x.p === it.path ? ' me' : ''}">${esc(mdxName(x.p))} ${mdxA(x.a)}</span>`).join('')}<span class="mdx-pt t">סה״כ ${mdxA(s)}</span>${full ? `<span class="mdx-pt t">החשבונית כולה ${mdxA(+full.amt)}</span><span class="mdx-pt t">ההפרש ביניהם ${mdxA(+full.amt - s)}</span>` : ''}` }); }
+      else if (al) R.push({ sub: `נרשם ב: ${al.map(x => `<span class="mdx-pt">${esc(mdxPut(x.p))} ${mdxA(x.a)}</span>`).join('')}` });
+      return R;
+    };
+    const H = [['מספר חשבונית'], ['ספק'], ['תאריך'], ['שייכת לחודש'], ['לפני מע״מ', 1], ['מע״מ', 1], ['סכום כולל', 1], ['סטטוס']];
+    const inv = L.filter(d => !(d[3] < 0)), cr = L.filter(d => d[3] < 0), sI = r2(inv.reduce((t, d) => t + d[3], 0)), sC = r2(cr.reduce((t, d) => t + d[3], 0));
+    const foot = `<tfoot>${cr.length ? `<tr class="l"><td colspan="6">חשבוניות (${inv.length})</td><td class="n">${mdxA(sI)}</td><td></td></tr><tr class="l"><td colspan="6">זיכויים (${cr.length})</td><td class="n">${mdxA(sC)}</td><td></td></tr>` : ''}<tr><td colspan="6">סה״כ (${L.length} מסמכים)</td><td class="n">${mdxA(sum)}</td><td></td></tr></tfoot>`;
+    let h = mdxTbl(H, inv.flatMap(mk).concat(cr.length ? [{ sub: '<b>זיכויים</b>', hd: 1 }] : [], cr.flatMap(mk)), foot) + mdxTie(X, sum);
+    if (X.net && L.some(mdxParts)) h += mdxNo('⚠ הסכומים האלה כבר לפני מע״מ, והטבלה מחלקת אותם שוב ב-' + mdxVat() + '. לכן הסכום בעמודה נמוך מהאמיתי.');
+    if (!NV) h += mdxNo('לפני מע״מ ומע״מ: שונטל שומרת רק את הסכום הכולל. הפירוט נמצא במסמך עצמו.');
+    if (X.sm !== mm) h += mdxNo(`אלה החשבוניות של ${M[X.sm]}. אצל הספק הזה החשבונית יוצאת בחודש שאחרי, ולכן הטבלה מציגה אותן ליד ${M[mm]}.`);
+    const multi = mdPaths(it).length > 1;
+    if (multi && !L.every(d => mdxParts(d) || mdxAlloc(it, mm, d))) h += mdxNo('לא נשמרה חלוקה לסעיפים לכל חשבונית. למטה — איך סכום החודש התחלק.');
+    h += mdxSec(`רשום ברווח והפסד — ${M[mm]}`, mdxBooked(it, mm));
+    if (info === undefined) h += '<div class="mdx-load">טוען משונטל חשבוניות שנמחקו…</div>';
+    else if (info === null) h += mdxNo('לא הצלחתי לבדוק עכשיו אם יש חשבוניות שנמחקו.');
+    else h += mdxOut(X, info, L);
+    return h;
+  }
+  /* קיים בשונטל באותו חודש ולא נספר: נמחק / לא חשבונית / נקלט אחרי הרענון */
+  const mdxNotInv = t => t === 'קבלה' || /תעודת|דרישת|גיול|כרטסת|הצעת|הזמנת|חובות פתוחים/.test(t || '');
+  function mdxOutL(X, info, L) {
+    const left = L.map(mdxKey);
+    return (info.inv || []).filter(x => x.d && +x.d.slice(0, 4) === EMBED.year && +x.d.slice(5, 7) - 1 === X.sm && Math.abs(+x.amt) >= 0.005).filter(x => { if (x.del) return true; const i = left.indexOf(mdxKey([x.v, x.n, x.d])); if (i >= 0) { left.splice(i, 1); return false; } return true; });
+  }
+  function mdxOut(X, info, L) {
+    const O = mdxOutL(X, info, L); if (!O.length) return '';
+    const parts = x => ((EXT.shontal || {}).groups || []).some(g => Object.values(g.m || {}).some(e => e[1].some(d => mdxKey(d) === mdxKey([x.v, x.n, x.d]))));
+    const why = x => x.del ? 'נמחקה בשונטל' + (L.some(d => String(d[1]) === String(x.n)) ? ' · נשארה חשבונית אחרת עם אותו מספר' : '') + (x.why ? ' · ' + esc(x.why) : '') : mdxNotInv(x.t) ? esc(x.t) + ' — לא חשבונית לתשלום' : parts(x) ? 'משויכת לסעיף או לחודש אחר' : 'עוד לא נכנסה לטבלה (נקלטה או השתנתה אחרי הרענון האחרון)';
+    return mdxSec('לא נספרו בסכום', mdxTbl([['מספר'], ['ספק'], ['תאריך'], ['סכום', 1], ['למה לא נספרה']], O.map(x => ({ cls: 'off', c: [esc(x.n || 'ללא מספר'), esc(x.v), mdxD(x.d), mdxA(+x.amt), why(x)] }))));
+  }
+  function mdxK(it, mm, X) {
+    const L = X.ccAt(X.sm).slice().sort((a, b) => String(a.d).localeCompare(String(b.d))), sum = r2(L.reduce((t, l) => t + (l.v || 0), 0)), bank = {}; ((CC && CC.accts) || []).forEach(a => { bank[a.acct] = a.bank; });
+    const mk = l => ({ cls: l.v < 0 ? 'cr' : '', c: [mdxD(l.d), `<b>${esc(l.n || '')}</b>${l.v < 0 ? '<i class="mdx-tag cr">זיכוי / ביטול</i>' : ''}`, esc(l.t || '—') + (l.x ? ' · חו״ל' : ''), [l.k ? '…' + esc(String(l.k)) : '', esc(bank[l.a] || '')].filter(Boolean).join(' · ') || '—', l.c ? mdxD(l.c) : '—', mdxA(l.v), `${esc(mdxPut(it.path))}<small>${D.ccMap && D.ccMap[l.m] ? 'שיוך ידני' : 'שיוך אוטומטי לפי השם'}</small>`] });
+    const inv = L.filter(l => !(l.v < 0)), cr = L.filter(l => l.v < 0);
+    const foot = `<tfoot>${cr.length ? `<tr class="l"><td colspan="5">חיובים (${inv.length})</td><td class="n">${mdxA(inv.reduce((t, l) => t + l.v, 0))}</td><td></td></tr><tr class="l"><td colspan="5">זיכויים וביטולים (${cr.length})</td><td class="n">${mdxA(cr.reduce((t, l) => t + l.v, 0))}</td><td></td></tr>` : ''}<tr><td colspan="5">סה״כ נטו (${L.length} חיובים)</td><td class="n">${mdxA(sum)}</td><td></td></tr></tfoot>`;
+    return mdxTbl([['תאריך עסקה'], ['בית העסק'], ['תיאור'], ['כרטיס'], ['ירד בבנק'], ['סכום', 1], ['שיוך']], inv.map(mk).concat(cr.length ? [{ sub: '<b>זיכויים וביטולים</b>', hd: 1 }] : [], cr.map(mk)), foot) + mdxTie(X, sum)
+      + (X.sm !== mm ? mdxNo(`אלה החיובים של ${M[X.sm]}. האשראי של הספק הזה משלם את החודש הקודם, ולכן הטבלה מציגה אותם ליד ${M[mm]}.`) : '')
+      + mdxNo('מופיע כאן בית עסק שלא שייך לספק הזה? אז השיוך האוטומטי טעה.');
+  }
+  const mdxArr = x => x.cat ? +new Date(x.cat) : x.up ? +new Date(x.up + 'T12:00:00') : null;
+  const mdxAfter = (x, ts) => !ts ? false : x.cat ? +new Date(x.cat) > ts : !!x.up && x.up > new Date(ts - new Date(ts).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const mdxLocks = (X, info, sm) => ((info && info.locks) || []).filter(l => +l.m.slice(5, 7) - 1 === sm && l.amt != null);
+  /* חשבוניות של החודש שנקלטו אחרי שהקיבוע נקבע */
+  function mdxLate(X, info, sm) {
+    const LK = mdxLocks(X, info, sm), L = X.docsAt(sm); if (!LK.length) return [];
+    return L.map(d => { const x = (info.inv || []).find(x => !x.del && mdxKey([x.v, x.n, x.d]) === mdxKey(d)), l = LK.find(l => l.v === d[0]) || (LK.length === 1 ? LK[0] : null); return x && l && mdxAfter(x, l.ts) ? { d, x, l } : null; }).filter(Boolean);
+  }
+  const mdxLateTbl = E => mdxTbl([['מספר חשבונית'], ['תאריך'], ['נקלטה בשונטל'], ['סכום', 1]], E.map(e => ({ c: [mdxLink(e.d), mdxD(e.d[2]), e.x.cat ? mdxT(e.x.cat) : mdxD(e.x.up), mdxA(e.d[3])] })));
+  function mdxLk(it, mm, X, info) {
+    const raw = ((X.g && X.g.lk) || {})[String(X.sm)] || [null, 0], NOD = mdxNo('<b>לקיבוע זה לא נשמר פירוט חשבוניות. מוצג סכום חודשי בלבד.</b>');
+    const agd = ((X.g && X.g.agd) || []).map(a => `<a class="mdx-doc" href="${esc(docUrl(a[0]))}" target="_blank" rel="noopener">דוח גיול ${mdxD(a[1])} <i>📄</i></a>`).join(' ');
+    if (!info) return mdxTbl([['חודש'], ['סכום שנקבע', 1]], [{ c: [`${M[X.sm]} ${EMBED.year}`, mdxA(raw[0])] }]) + mdxTie(X, raw[0]) + NOD + (info === undefined ? '<div class="mdx-load">טוען משונטל מתי נקבע ומי קבע…</div>' : mdxNo('לא הצלחתי לקרוא עכשיו משונטל מתי נקבע ומי קבע.'));
+    const LK = mdxLocks(X, info, X.sm), s = r2(LK.reduce((t, l) => t + (+l.amt || 0), 0));
+    let h = LK.length ? mdxTbl([['ספק'], ['חודש'], ['נקבע'], ['על ידי'], ['אישור'], ['הערה'], ['סכום', 1]], LK.map(l => ({ c: [esc(l.v), `${M[X.sm]} ${EMBED.year}`, l.ts ? mdxT(+l.ts) : 'לא נשמר', esc(mdxWho(l.by)), l.ok ? `✓ אושר<small>${esc(mdxWho(l.okBy))}</small>` : 'לא אושר', esc(l.note && l.note !== `${M[X.sm]} ${EMBED.year}` ? l.note : '—'), mdxA(+l.amt)] })), mdxFoot(6, 'סה״כ קיבוע', s)) : '';
+    if (Math.abs(s - (raw[0] || 0)) > 0.01) h += mdxNo(`⚠ הקיבוע השתנה בשונטל אחרי הרענון האחרון של הטבלה (${esc((EXT.shontal || {}).asOf || '')}). בטבלה ${mdxA(raw[0])}, עכשיו בשונטל ${mdxA(s)}.`) + mdxTie(X, raw[0]);
+    else h += mdxTie(X, s);
+    h += NOD + (agd ? mdxNo('אסמכתאות: ' + agd) : '');
+    const H = LK.flatMap(l => (l.hist || []).filter(x => x.old != null).map(x => ({ c: [esc(l.v), mdxT(x.at), esc(mdxWho(x.by)), mdxA(+x.old), x.new == null ? 'נמחק' : mdxA(+x.new)] })));
+    h += mdxSec('שינויים בקיבוע', H.length ? mdxTbl([['ספק'], ['מתי'], ['מי'], ['היה', 1], ['השתנה ל', 1]], H) : '');
+    const inv = r2(X.docsAt(X.sm).reduce((t, d) => t + d[3], 0)), df = r2(inv - (raw[0] || 0)), E = mdxLate(X, info, X.sm), es = r2(E.reduce((t, e) => t + e.d[3], 0));
+    if (Math.abs(df) > 1) h += mdxSec('מול החשבוניות בשונטל', `<p>חשבוניות ${mdxA(inv)}, קיבוע ${mdxA(raw[0])}. הפרש ${mdxA(df)}.</p>${E.length ? `<p class="mdx-may">ייתכן שזו הסיבה — ${E.length === 1 ? 'חשבונית שנקלטה' : E.length + ' חשבוניות שנקלטו'} אחרי הקיבוע${Math.abs(es - df) <= 1.01 ? ', בסכום של ההפרש' : `, סה״כ ${mdxA(es)} (לא כל ההפרש)`}. לבדיקה.</p>${mdxLateTbl(E)}` : '<p>אין חשבונית שנקלטה אחרי הקיבוע.</p>'}`);
+    return h;
+  }
+  function mdxC(it, mm, X) {
+    const E = EXT.comforty || {}, g = (IDX.comforty || {})[it.path], MN = mdxMap('c', it.path), NM = ((g && g.names) || []).concat(MN), det = E.det || {};
+    const own = g ? +g.m[String(mm)] || 0 : 0, UM = (E.unmatched || []).filter(u => MN.includes(u[0]) && u[1][mm]).map(u => [u[0], u[1][mm]]), raw = r2(own + UM.reduce((t, u) => t + u[1], 0));
+    const L = NM.flatMap(n => (det[n] || []).filter(x => +x[0].slice(5, 7) - 1 === mm).map(x => [n].concat(x))), s = r2(L.reduce((t, x) => t + x[3], 0)), full = L.length && Math.abs(s - raw) <= 1;
+    const mon = mdxTbl([['ספק בדוח קונפורטי'], ['סכום', 1]], (own ? [{ c: [esc(((g && g.names) || []).join(', ') || it.name), mdxA(own)] }] : []).concat(UM.map(u => ({ c: [esc(u[0]) + '<small>שויך ידנית לשורה הזו</small>', mdxA(u[1])] }))), mdxFoot(1, 'סה״כ', raw)) + mdxTie(X, raw);
+    return mon + (L.length ? mdxSec('המסמכים בדוח קונפורטי', mdxTbl([['מספר'], ['ספק'], ['תאריך'], ['סכום', 1]], L.map(x => ({ cls: x[3] < 0 ? 'cr' : '', c: [esc(x[2]), esc(x[0]), mdxD(x[1]), mdxA(x[3])] })), mdxFoot(3, 'סה״כ מסמכים', s)) + (full ? '' : mdxNo(`הפירוט ששמור מסתכם ל-${mdxA(s)}, והסכום החודשי בדוח הוא ${mdxA(raw)}. הפירוט חלקי.`))) : mdxNo('מקונפורטי נשמר לחודש הזה סכום חודשי בלבד, בלי פירוט.')) + mdxNo('המקור: ' + esc(E.asOf || 'דוח קונפורטי'));
+  }
+  /* הפער: הסכומים זה מול זה + מסמכים שהסכום שלהם מתאים להפרש. רק «ייתכן» — לא קובעים מי צודק */
+  function mdxG(it, mm, X, info) {
+    const cmp = mdCmp(it, mm), PS = mdPaths(it), ci = cellInfo(it, mm), tot = cmp.tot != null ? cmp.tot : ci.v, SR = X.SR, V = {}; ['l', 's', 'c', 'k'].forEach(k => { if (SR[k]) V[k] = SR[k].v; });
+    const R = Object.keys(V).map(k => ({ c: [`${mdxBtn(it, k, mm, MDX_L[k], 'lk')}${cmp.sr && cmp.sr.l.indexOf(MDX_L[k]) >= 0 && Math.abs(cmp.sr.v - V[k]) < 0.005 ? '<small>המצב נקבע מולו</small>' : ''}`, mdxA(V[k]), Math.abs(tot - V[k]) <= 1 ? '<span class="mdx-eq">✓ זהה</span>' : mdxA(tot - V[k])] }));
+    if (ci.w) R.push({ c: [esc(ci.w.lbl || 'בקרת שכר'), mdxA(ci.w.amt), Math.abs(tot - ci.w.amt) <= 1 ? '<span class="mdx-eq">✓ זהה</span>' : mdxA(tot - ci.w.amt)] });
+    ['l', 's', 'k'].forEach(k => { if (V[k] == null) R.push({ cls: 'off', c: [MDX_L[k], 'אין לחודש הזה', '—'] }); });
+    let h = mdxTbl([['מקור'], ['סכום', 1], ['הפרש מהרשום', 1]], R, `<tfoot><tr><td>רשום ברווח והפסד</td><td class="n">${mdxA(tot)}</td><td></td></tr></tfoot>`);
+    const PR = [['l', 's'], ['s', 'k'], ['l', 'k']].filter(([a, b]) => V[a] != null && V[b] != null).map(([a, b]) => ({ c: [`${MDX_L[a]} מול ${MDX_L[b]}`, mdxA(r2(V[b] - V[a]))] }));
+    h += mdxSec('ההפרש בין המקורות', PR.length ? mdxTbl([['מה מול מה'], ['הפרש', 1]], PR) : '');
+    h += mdxSec(`רשום ברווח והפסד — ${M[mm]}`, mdxBooked(it, mm));
+    /* מועמדים */
+    const f = X.net ? mdxVat() : 1, smS = SR.s && SR.s.nx != null ? SR.s.nx : mm, smK = SR.k && SR.k.nx != null ? SR.k.nx : mm, smL = SR.l && SR.l.nx != null ? SR.l.nx : mm, docs = X.docsAt(smS), cc = X.ccAt(smK), C = [];
+    const DF = []; const addD = (v, l) => { if (v != null && Math.abs(v) > 1 && !DF.some(x => Math.abs(Math.abs(x.v) - Math.abs(v)) < 0.01)) DF.push({ v: r2(v), l }); };
+    if (V.l != null) addD(tot - V.l, 'הרשום מול הקיבוע'); if (V.s != null) addD(tot - V.s, 'הרשום מול שונטל'); if (V.l != null && V.s != null) addD(V.s - V.l, 'שונטל מול הקיבוע'); if (V.k != null) addD(tot - V.k, 'הרשום מול האשראי');
+    const near = (a, v) => Math.abs(Math.abs(a / f) - Math.abs(v)) <= 1.01, nm = d => `${mdxLink(d)} מ-${mdxD(d[2])}, ${mdxA(d[3])}`;
+    if (info) { const E = mdxLate(X, info, smL); if (E.length && V.l != null && Math.abs((V.s || 0) - V.l) > 1) { const s = r2(E.reduce((t, e) => t + e.d[3], 0)); C.push(`${E.length === 1 ? 'חשבונית ' + nm(E[0].d) + ' נקלטה' : E.length + ' חשבוניות, סה״כ ' + mdxA(s) + ', נקלטו'} אחרי שהקיבוע נקבע (${mdxT(+E[0].l.ts)}).${near(s, V.s - V.l) ? ' הסכום שווה להפרש בין שונטל לקיבוע.' : ''}`); } }
+    DF.forEach(q => {
+      const one = docs.filter(d => near(d[3], q.v)); one.slice(0, 4).forEach(d => C.push(`חשבונית ${nm(d)} — כמו ההפרש של ${q.l}.${one.length > 1 ? ' (יש כמה כאלה)' : ''}`));
+      if (!one.length && docs.length <= 14) { const two = []; for (let i = 0; i < docs.length; i++) for (let j = i + 1; j < docs.length; j++) if (near(docs[i][3] + docs[j][3], q.v)) two.push([docs[i], docs[j]]); if (two.length && two.length <= 2) two.forEach(t => C.push(`שתי חשבוניות יחד: ${nm(t[0])} ו-${nm(t[1])} — כמו ההפרש של ${q.l}.`)); }
+      cc.filter(l => near(l.v, q.v)).slice(0, 3).forEach(l => C.push(`חיוב אשראי ${mdxD(l.d)} · ${esc(l.n)}, ${mdxA(l.v)} — כמו ההפרש של ${q.l}.`));
+      [smS - 1, smS + 1].forEach(z => X.docsAt(z).filter(d => near(d[3], q.v)).slice(0, 2).forEach(d => C.push(`חשבונית של ${M[z]}: ${nm(d)} — כמו ההפרש של ${q.l}.`)));
+      if (info) mdxOutL({ sm: smS }, info, docs).filter(x => near(+x.amt, q.v)).slice(0, 2).forEach(x => C.push(`${x.del ? 'חשבונית שנמחקה בשונטל' : 'מסמך שלא נספר'}: ${esc(x.n || 'ללא מספר')} מ-${mdxD(x.d)}, ${mdxA(+x.amt)} — כמו ההפרש של ${q.l}.`));
+    });
+    /* סכום שכתוב בחישוב שבתא ואין לו מסמך */
+    if (!X.net) { const T = PS.map(p => mdxTerms((cellsOf(p) || [])[mm])), all = T.flatMap(t => t.t), hit = t => docs.some(d => Math.abs(Math.abs(d[3]) - Math.abs(t.n)) < 0.01);
+      if (T.every(t => t.full) && all.length > 1 && all.some(hit)) all.filter(t => !hit(t) && Math.abs(t.n) >= 1).slice(0, 4).forEach(t => { const l = cc.find(l => Math.abs(l.v - t.n) < 0.01); C.push(`בחישוב רשום ${mdxA(t.n)}, ובשונטל אין לחודש הזה חשבונית בסכום הזה.${V.l != null && Math.abs(V.l - t.n) < 0.01 ? ' זה הסכום של הקיבוע.' : ''}${l ? ` יש חיוב אשראי בסכום הזה: ${mdxD(l.d)} · ${esc(l.n)}.` : ''}`); }); }
+    const CU = [...new Set(C)];
+    h += mdxSec('מה עשוי להסביר את ההפרש', (CU.length ? `<p class="mdx-may">אלה אפשרויות לבדיקה, לא קביעה.</p><ul>${CU.map(x => `<li>${x}</li>`).join('')}</ul>` : info === undefined ? '' : '<p>לא נמצא מסמך או חיוב שהסכום שלו מתאים להפרש.</p>') + (info === undefined ? '<div class="mdx-load">בודק בשונטל מה נקלט אחרי הקיבוע…</div>' : info === null ? '<p>לא הצלחתי לבדוק עכשיו מתי החשבוניות נקלטו.</p>' : ''), 'may');
+    return h;
+  }
+  /* ספק שלא משויך לשורה — המסמכים של החודש */
+  function mdxUk(it, k, mm) {
+    const o = it.uk, X = { net: false, o: { v: ukAmtK(o, mm, k) }, sm: mm };
+    if (k === 's') { const L = o.docs || []; return mdxTbl([['מספר חשבונית'], ['ספק'], ['תאריך'], ['סכום כולל', 1]], L.map(d => ({ cls: d[3] < 0 ? 'cr' : '', c: [mdxLink(d), esc(d[0]), mdxD(d[2]), mdxA(d[3])] })), mdxFoot(3, `סה״כ (${L.length} מסמכים)`, L.reduce((t, d) => t + d[3], 0))) + mdxTie(X, L.reduce((t, d) => t + d[3], 0)) + mdxNo('הספק לא משויך לשום שורה ברווח והפסד.'); }
+    if (k === 'k') { const L = o.lines || []; return mdxTbl([['תאריך עסקה'], ['בית העסק'], ['תיאור'], ['סכום', 1]], L.map(l => ({ cls: l.v < 0 ? 'cr' : '', c: [mdxD(l.d), esc(l.n), esc(l.t || '—'), mdxA(l.v)] })), mdxFoot(3, `סה״כ (${L.length} חיובים)`, L.reduce((t, l) => t + l.v, 0))) + mdxTie(X, L.reduce((t, l) => t + l.v, 0)) + mdxNo('החיוב לא משויך לשום שורה ברווח והפסד.'); }
+    return mdxTbl([['ספק בדוח קונפורטי'], ['סכום', 1]], [{ c: [esc([...new Set(o.src.c)].join(', ')), mdxA(X.o.v)] }]) + mdxNo('מקונפורטי מוצג סכום חודשי בלבד.');
+  }
+  const MDXI = {};   /* מה שכבר נקרא משונטל בכניסה הזו */
+  function mdxInfo(vs) {
+    const q = vs.join('|'); if (MDXI[q]) return MDXI[q];
+    const B = window.__PLC && window.__PLC.srcInfo; if (!B || !vs.length) return Promise.resolve(vs.length ? null : { locks: [], inv: [] });
+    return (MDXI[q] = B(vs).then(r => r || { locks: [], inv: [] }, () => { delete MDXI[q]; return null; }));
+  }
+  function mdxBody(it, k, mm, info) {
+    if (it.uk) return { h: mdxUk(it, k, mm), v: ukAmtK(it.uk, mm, k) };
+    const X = mdxData(it, k, mm);
+    if (k === 'gap') { const r = mdCmp(it, mm); return { h: mdxG(it, mm, X, info), v: Math.abs(r.d || 0) }; }
+    if (!X.o) return { h: mdxNo('אין סכום מהמקור הזה בחודש הזה.'), v: 0 };
+    return { h: k === 's' ? mdxS(it, mm, X, info) : k === 'l' ? mdxLk(it, mm, X, info) : k === 'k' ? mdxK(it, mm, X) : mdxC(it, mm, X), v: X.o.v };
+  }
+  let MDXC = null;   /* סגירת החלון הפתוח */
+  function mdxOpen(o, from) {
+    const it = LAST && LAST.U.all.find(x => x.path === o.p); if (!it) return;
+    const back = MDXC ? MDXC.from : from; if (MDXC) MDXC(true);
+    const ov = document.createElement('div'); ov.id = 'mdxOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'mdxT');
+    const B0 = mdxBody(it, o.k, o.m, undefined), net = !it.uk && /^rep:/.test(it.path);
+    ov.innerHTML = `<div class="mdx" dir="rtl"><div class="mdx-hd"><div class="mdx-h"><div class="mdx-k">${esc(D.restaurant || '')} · ${M[o.m]} ${EMBED.year}</div><h3 id="mdxT">${esc(it.uk ? it.name : mdName(it))} — ${MDX_L[o.k]}</h3></div><div class="mdx-v"><small>${o.k === 'gap' ? 'הפער בטבלה' : 'הסכום בטבלה'}${net ? ' · בלי מע״מ' : ''}</small><b class="${o.k === 'gap' ? 'gap' : ''}">₪ ${mdxA(B0.v)}</b></div><button type="button" class="mdx-x" aria-label="סגירה">✕</button></div><div class="mdx-b" tabindex="0">${B0.h}</div></div>`;
+    document.body.appendChild(ov);
+    const box = ov.querySelector('.mdx'), body = ov.querySelector('.mdx-b'), x = ov.querySelector('.mdx-x');
+    const close = keep => { window.removeEventListener('keydown', key, true); ov.remove(); MDXC = null; if (!keep && back && back.isConnected) try { back.focus({ preventScroll: true }); } catch (e) { } };
+    const key = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); let dv = null; try { dv = window.parent !== window && window.parent.document.querySelector('#docView .x'); } catch (z) { } if (dv) dv.click(); else close(); return; }
+      if (e.key === 'Tab') { const F = [...box.querySelectorAll('button,a[href],[tabindex="0"]')], i = F.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === F.length - 1 || i < 0) { e.preventDefault(); F[e.shiftKey ? F.length - 1 : 0].focus(); } }
+    };
+    close.from = back; MDXC = close; window.addEventListener('keydown', key, true);
+    ov.addEventListener('mousedown', e => { ov._d = e.target === ov; });
+    ov.addEventListener('click', e => { if ((e.target === ov && ov._d !== false) || e.target.closest('.mdx-x')) close(); });
+    ['wheel', 'touchmove'].forEach(t => ov.addEventListener(t, e => { if (!e.target.closest('.mdx-b')) e.preventDefault(); }, { passive: false }));   /* הטבלה שמאחור לא זזה */
+    x.focus({ preventScroll: true });
+    if (!it.uk && (o.k === 's' || o.k === 'l' || o.k === 'gap')) mdxInfo(mdxVs(it)).then(inf => { if (!ov.isConnected) return; const st = body.scrollTop; body.innerHTML = mdxBody(it, o.k, o.m, inf).h; body.scrollTop = st; });
+  }
+  window.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-mdx],[data-mdxdoc]'); if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    if (b.dataset.mdxdoc) { if (window.__PLC && window.__PLC.openDoc) window.__PLC.openDoc('file:///C:/Users/PC/האחסון שלי/חשבוניות ווטסאפ/' + b.dataset.mdxdoc.split('/').map(encodeURIComponent).join('/')); return; }
+    let o; try { o = JSON.parse(b.dataset.mdx); } catch (x) { return; } mdxOpen(o, b);
+  }, true);
+  document.head.insertAdjacentHTML('beforeend', `<style id="mdxCss">
+.mdx-a{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;border-bottom:1px dashed currentColor;line-height:1.25}.mdx-a:hover{color:#6d28d9}.mdx-a:focus-visible,#mdxOv button:focus-visible,#mdxOv a:focus-visible{outline:2px solid #6d28d9;outline-offset:2px;border-radius:4px}
+.mdx-a.md-s{border-bottom:0;text-decoration:underline dashed;text-underline-offset:3px}
+#mdxOv{position:fixed;inset:0;z-index:400;background:rgba(27,20,56,.45);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;direction:rtl}
+#mdxOv *{box-sizing:border-box}
+#mdxOv .mdx{background:#f3f0fa;color:#241d40;border-radius:16px;width:min(1080px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 60px rgba(20,12,50,.35);font-size:14px;line-height:1.45}
+#mdxOv .mdx-hd{display:flex;align-items:center;gap:18px;padding:16px 20px;background:#e6dff5;border-bottom:1px solid #d3c9ea}
+#mdxOv .mdx-h{flex:1;min-width:0}#mdxOv .mdx-k{font-size:13px;color:#5b5276}#mdxOv h3{margin:2px 0 0;font-size:19px;line-height:1.25;color:#2f2566;overflow-wrap:anywhere}
+#mdxOv .mdx-v{text-align:left}#mdxOv .mdx-v small{display:block;font-size:12.5px;color:#5b5276}#mdxOv .mdx-v b{font-size:26px;line-height:1.15;color:#2f2566;white-space:nowrap}#mdxOv .mdx-v b.gap{color:#b42318}
+#mdxOv .mdx-x{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid #cbbfe6;background:#f3f0fa;color:#2f2566;font-size:16px;cursor:pointer}#mdxOv .mdx-x:hover{background:#fff}
+#mdxOv .mdx-b{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:16px 20px 20px;outline:0}
+#mdxOv table.mdx-t{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #d9d1ec;border-radius:10px;overflow:hidden;background:#faf8fe;font-size:13.5px;margin:0}
+#mdxOv .mdx-t th{background:#dfd7f1;color:#3b3160;font-size:12.5px;font-weight:700;text-align:right;padding:8px 10px;position:static}
+#mdxOv .mdx-t td{padding:8px 10px;border-top:1px solid #e6e0f3;vertical-align:top;overflow-wrap:anywhere;background:none;color:inherit;text-align:right}
+#mdxOv .mdx-t th.n,#mdxOv .mdx-t td.n{text-align:left;white-space:nowrap}
+#mdxOv .mdx-t tr.sub td{border-top:0;padding-top:0;font-size:12.5px;color:#4d4468}#mdxOv .mdx-t tr.sub.hd td{border-top:1px solid #d9d1ec;padding-top:8px;background:#f0ebfa}#mdxOv .mdx-t tr.off td{color:#6d6586}
+#mdxOv .mdx-t tfoot td{background:#ebe5f7;font-weight:800;border-top:2px solid #cbbfe6}#mdxOv .mdx-t tfoot tr.l td{font-weight:500;border-top:1px solid #d9d1ec}
+#mdxOv small{display:block;font-size:12px;color:#5f5779;font-weight:400}
+#mdxOv .mdx-n{font-variant-numeric:tabular-nums;unicode-bidi:isolate;white-space:nowrap}#mdxOv .cr .mdx-n.neg,#mdxOv tfoot tr.l .mdx-n.neg{color:#15803d}#mdxOv .mdx-v .mdx-n.neg{color:inherit}
+#mdxOv .mdx-na{color:#6d6586;font-size:12.5px}#mdxOv .mdx-late{font-weight:700;text-decoration:underline;text-underline-offset:3px}#mdxOv .mdx-eq{color:#15803d;font-weight:700}
+#mdxOv .mdx-doc{font:inherit;font-weight:700;color:#5b21b6!important;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}#mdxOv i{font-style:normal}
+#mdxOv .mdx-tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 7px;margin-inline-start:6px}#mdxOv .mdx-tag.cr{background:#dcf1e3;color:#166534}#mdxOv .mdx-tag.w{background:#fbe6c8;color:#8a4b08}
+#mdxOv .mdx-pt{display:inline-block;margin:3px 0 0 6px;padding:1px 8px;border-radius:6px;background:#ebe5f7}#mdxOv .mdx-pt.me{background:#d8ccf2;font-weight:700}#mdxOv .mdx-pt.t{background:none;padding-inline:2px;font-weight:700}
+#mdxOv .mdx-tie{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;margin:8px 2px 0;font-size:13px}#mdxOv .mdx-tie.ok b{color:#15803d}#mdxOv .mdx-tie.bad b{color:#b42318}#mdxOv .mdx-tie b{margin-inline-start:auto}
+#mdxOv .mdx-no{margin:8px 2px 0;font-size:13px;color:#4d4468}
+#mdxOv .mdx-s{margin-top:20px}#mdxOv h4{margin:0 2px 7px;font-size:15px;color:#2f2566}#mdxOv p{margin:0 2px 7px}#mdxOv ul{margin:0;padding:0 20px 0 0}#mdxOv li{margin:0 0 6px}#mdxOv .mdx-may{font-weight:700}
+#mdxOv .mdx-load{margin:12px 2px 0;font-size:13px;color:#5f5779}
+@media (max-width:760px){#mdxOv{padding:0;align-items:flex-end}#mdxOv .mdx{border-radius:16px 16px 0 0;max-height:94%}#mdxOv .mdx-hd{flex-wrap:wrap;gap:6px 12px;padding:12px 14px}#mdxOv .mdx-h{flex:1 1 60%}#mdxOv .mdx-x{order:2;width:44px;height:44px}#mdxOv .mdx-v{order:3;flex:1 1 100%;text-align:right}#mdxOv .mdx-b{padding:12px 14px 18px}
+#mdxOv .mdx-t thead{display:none}#mdxOv .mdx-t,#mdxOv .mdx-t tbody,#mdxOv .mdx-t tfoot{display:block}#mdxOv .mdx-t tr{display:block;padding:8px 0;border-top:1px solid #d9d1ec}#mdxOv .mdx-t tbody tr:first-child{border-top:0}#mdxOv .mdx-t td{display:flex;justify-content:space-between;gap:14px;border:0;padding:3px 12px;text-align:left}#mdxOv .mdx-t td[data-h]::before{content:attr(data-h);color:#5f5779;font-size:12.5px;flex:none}#mdxOv .mdx-t tr.sub td{display:block;text-align:right}#mdxOv .mdx-t tfoot tr{display:flex;justify-content:space-between;padding:0}#mdxOv .mdx-t tfoot td{border:0;padding:8px 12px}#mdxOv .mdx-t tfoot td:empty{display:none}#mdxOv .mdx-t tfoot tr:last-child{background:#ebe5f7}}
+@media (max-width:760px){.au2 .md{display:block!important}.au2 .md>*{margin-bottom:12px;max-width:100%}.au2 .md-det{padding:12px;overflow:hidden}.au2 .md-tw{overflow-x:auto!important}}
+@media print{#mdxOv{display:none}}
+</style>`);
   function mdDetail(it, c) {
     if (!it) return '<div class="md-det md-empty">בוחרים ספק מהרשימה</div>';
     const P = esc(it.path), a = it.a || {};
     if (it.uk) {
       const o = it.uk, R = [];
-      ['s', 'c', 'k'].forEach(k => { if (o.src[k].length) { const v = ukAmtK(o, curM, k); if (Math.abs(v) >= 0.5) R.push(`<tr><td>${{ s: 'שונטל', c: 'קונפורטי', k: 'אשראי' }[k]}</td><td class="n">${MDF(v)}</td></tr>`); } });
+      ['s', 'c', 'k'].forEach(k => { if (o.src[k].length) { const v = ukAmtK(o, curM, k); if (Math.abs(v) >= 0.5) R.push(`<tr><td>${{ s: 'שונטל', c: 'קונפורטי', k: 'אשראי' }[k]}</td><td class="n">${mdxBtn(it, k, curM, MDF(v))}</td></tr>`); } });
       return `<div class="md-det"><h2>${esc(it.name)}</h2><div class="md-sub">לא משויך לשום שורה ברווח והפסד · ${esc(M[curM])}</div>
         <div class="md-ans r">אין לו שורה ברווח והפסד</div>
         <table class="md-t"><tbody>${R.join('')}</tbody></table>
@@ -1165,13 +1426,13 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
       const sc = SK.length ? SK.map(([k, l]) => { const o = SR[mm][k]; if (!o) return '<td class="n sx na">—</td>'; const eq = Math.abs((tv || 0) - o.v) <= 1, main = sr && Math.abs(sr.v - o.v) < 0.005 && sr.l.indexOf(l.replace('🔒 ', '')) >= 0;
         const spr = !eq && Math.abs(tv || 0) >= 1 ? [12, 6, 4, 3, 2].find(n => Math.abs(o.v / n - tv) <= 1) : null, spp = !eq && !spr ? mdSpread(PS, mm) : 0, eqs = Math.abs(spp) >= 1 && Math.abs((tv || 0) - spp - o.v) <= 1;
         const pl = eq || spr || eqs || RO ? null : mdPlan(it, PS, k, o.v, mm);
-        return `<td class="n sx${eq ? ' eq' : ''}${main ? ' main' : ''}">${MDF(o.v)}${k === 'l' && o.ok ? '<small>אושר</small>' : ''}${o.nx != null ? `<small>${o.inv ? 'חשבונית' : 'חיוב'} ${esc(M[o.nx])}</small>` : ''}${eq ? '<small class="g">✓ זהה</small>' : spr ? `<small class="g">÷${spr} = ${MDF(r2(o.v / spr))} בחודש</small>` : eqs ? `<small class="g">✓ + ${MDF(r2(spp))} חלק שנתי</small>` : !pl && multi && !RO && /^p:/.test(it.path) ? `<button class="md-pk" data-mdpickrow='${esc(JSON.stringify({ ps: PS, m: mm, v: o.v, l: l.replace('🔒 ', '') }))}' title="לבחור לאיזו שורה של הספק לרשום את ${MDF(o.v)}">← לרשום…</button>` : pl ? `<button class="md-pk" data-mdpick='${esc(JSON.stringify(pl))}' data-m="${mm}" data-l="${esc(l.replace('🔒 ', ''))}" data-v="${o.v}" title="לרשום ${MDF(o.v)} ברווח והפסד ב${esc(M[mm])}${pl.length > 1 ? ' — ' + pl.map(x => esc(mdLbl(x[0], mdBase(it))) + ' ' + esc(String(x[1]))).join(' · ') : ''}">← לרשום</button>` : `<small>הפרש ${MDF(r2((tv || 0) - o.v))}</small>`}</td>`; }).join('') : '<td class="n sx na">—</td>';
+        return `<td class="n sx${eq ? ' eq' : ''}${main ? ' main' : ''}">${mdxBtn(it, k, mm, MDF(o.v))}${k === 'l' && o.ok ? '<small>אושר</small>' : ''}${o.nx != null ? `<small>${o.inv ? 'חשבונית' : 'חיוב'} ${esc(M[o.nx])}</small>` : ''}${eq ? '<small class="g">✓ זהה</small>' : spr ? `<small class="g">÷${spr} = ${MDF(r2(o.v / spr))} בחודש</small>` : eqs ? `<small class="g">✓ + ${MDF(r2(spp))} חלק שנתי</small>` : !pl && multi && !RO && /^p:/.test(it.path) ? `<button class="md-pk" data-mdpickrow='${esc(JSON.stringify({ ps: PS, m: mm, v: o.v, l: l.replace('🔒 ', '') }))}' title="לבחור לאיזו שורה של הספק לרשום את ${MDF(o.v)}">← לרשום…</button>` : pl ? `<button class="md-pk" data-mdpick='${esc(JSON.stringify(pl))}' data-m="${mm}" data-l="${esc(l.replace('🔒 ', ''))}" data-v="${o.v}" title="לרשום ${MDF(o.v)} ברווח והפסד ב${esc(M[mm])}${pl.length > 1 ? ' — ' + pl.map(x => esc(mdLbl(x[0], mdBase(it))) + ' ' + esc(String(x[1]))).join(' · ') : ''}">← לרשום</button>` : `<small>הפרש ${MDF(r2((tv || 0) - o.v))}</small>`}</td>`; }).join('') : '<td class="n sx na">—</td>';
       const nE = []; for (const [k, ic] of [['cnote', '💬'], ['cnoteU', '✍️']]) { const by = {}; PS.forEach(p => { const t = ((D[k] || {})[p] || {})[String(mm)]; if (t) (by[t] = by[t] || []).push(p); }); const ks = Object.keys(by); ks.forEach(t => nE.push({ k, ic, t, ps: by[t], lb: multi && (ks.length > 1 || by[t].length < PS.length) ? by[t].map(LB).join(' / ') : '' })); }
       const nts = nE.map(x => x.t), cst = mdCmp(it, mm);
       /* ✓ / ✗ לכל חודש (איילת 25.11: «אפשרויות לשינוי שלי ולא הכל דרכך») */
       const okJ = st => esc(JSON.stringify({ ps: PS, m: mm, un: st }));
       const okB = RO ? '' : cst.st === 'marked' ? `<button class="md-okb un" data-mdok='${okJ(1)}' title="ביטול האישור">↩ ביטול</button>` : cst.st === 'diff' || cst.st === 'miss' || (cst.st === 'none' && Math.abs(tv || 0) >= 0.5) ? `<span class="md-okw"><button class="md-okb" data-mdok='${okJ(0)}' title="הסכום ברווח והפסד נכון">✓ נכון</button><button class="md-okb bad" data-mdbad='${esc(JSON.stringify({ p: PS[0], m: mm }))}' title="לא נכון — לכתוב למה">✗</button></span>` : '';
-      R.push(`<tr class="${cst.st === 'diff' ? 'rb' : ''}${mm === curM ? ' cur' : ''}"><td class="mo">${M[mm]}${nE.length ? `<button class="md-nic" data-mdnp='${esc(JSON.stringify(nE.map(x => ({ k: x.k, ps: x.ps, m: mm, ic: x.ic, t: (x.lb ? x.lb + ': ' : '') + x.t }))))}' title="${esc(nts.join(' · '))}">${nE.some(x => x.k === 'cnoteU') ? '✍️' : '💬'}</button>` : ''}</td>${sc}${vals}<td>${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '<span class="md-s na">צפי — עוד אין חשבונית</span>' : mdSt2(cst)}${okB}</td><td>${nd ? `<details class="md-dd"><summary>📄 ${nd}</summary>${mdDocs(it, mm, PS)}</details>` : '<span class="na">—</span>'}</td></tr>`);
+      R.push(`<tr class="${cst.st === 'diff' ? 'rb' : ''}${mm === curM ? ' cur' : ''}"><td class="mo">${M[mm]}${nE.length ? `<button class="md-nic" data-mdnp='${esc(JSON.stringify(nE.map(x => ({ k: x.k, ps: x.ps, m: mm, ic: x.ic, t: (x.lb ? x.lb + ': ' : '') + x.t }))))}' title="${esc(nts.join(' · '))}">${nE.some(x => x.k === 'cnoteU') ? '✍️' : '💬'}</button>` : ''}</td>${sc}${vals}<td>${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '<span class="md-s na">צפי — עוד אין חשבונית</span>' : cst.st === 'diff' ? mdxBtn(it, 'gap', mm, 'פער ' + nf2.format(Math.abs(cst.d || 0)), 'md-s bad') : mdSt2(cst)}${okB}</td><td>${nd ? `<details class="md-dd"><summary>📄 ${nd}</summary>${mdDocs(it, mm, PS)}</details>` : '<span class="na">—</span>'}</td></tr>`);
       /* ההערה — אייקון 💬 ליד החודש, בלי שורה צהובה נפרדת (איילת 25.11: «זה ממש מעמיס על החלון») */
     }
     /* סה״כ לכל עמודה (איילת 22.12: «אין סה"כ לכל עמודה»). מקור שאין לו את כל החודשים — כתוב כמה חודשים נספרו, כדי שלא ישוו אותו לסה״כ הרשום */
@@ -2561,7 +2822,7 @@ function open(rest){
     PEEK={}; Object.keys(docs).forEach(function(k){ PEEK[k]={stamp:docs[k].stamp}; });
     VIEW=g.can_edit===false;   /* צפייה בלבד (pl_users.can_edit) — השרת כבר שלח את הנתונים במצב «לצפייה בלבד» וחוסם שמירה */
     var html=patch(build(rest==='asa'?asaWords(g.code):g.code,docs));
-    window.__PLC_BRIDGE={handle:makeHandle(),rest:rest,openDoc:openDoc,xlsDocs:xlsDocs,view:VIEW};
+    window.__PLC_BRIDGE={handle:makeHandle(),rest:rest,openDoc:openDoc,xlsDocs:xlsDocs,view:VIEW,srcInfo:function(vs){ return rpc('pl_src_info',{p_rest:rest,p_vendors:vs}); }};   /* srcInfo — קריאה בלבד: מתי נקבע קיבוע ומתי נקלטו חשבוניות (25.12.2026) */
     if(VIEW) $('back').classList.add('hid');
     document.title=(g.title||'רווח והפסד')+' · ענן';
     $('rsel').innerHTML=a.map(function(x){ return '<option value="'+esc(x.rest)+'"'+(x.rest===rest?' selected':'')+'>'+esc(NAMES[x.rest]||x.rest)+'</option>'; }).join('');
