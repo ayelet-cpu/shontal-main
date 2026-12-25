@@ -33,6 +33,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .list small{display:block;font-weight:400;color:var(--ink2);font-size:12px}
 .lookb{border:1px solid var(--line);background:transparent;border-radius:9px;height:30px;min-width:34px;cursor:pointer;font-size:15px;margin-inline-start:auto}
 .lookb+a{margin-inline-start:0}
+#rtabs{display:flex;gap:2px}#rtabs button{border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;height:32px;padding:0 13px;border-radius:9px;cursor:pointer;white-space:nowrap}#rtabs button:hover{background:rgba(106,87,222,.10);color:var(--ink)}#rtabs button[aria-current]{background:rgba(106,87,222,.16);color:var(--acc);font-weight:700}#rtabs button:focus-visible{outline:2px solid var(--acc)}
+#rtabs:not(:empty)+#rsel{display:none}@media (max-width:820px){#rtabs{display:none}#rtabs:not(:empty)+#rsel{display:block}}
 @media (max-width:600px){.bar .st{max-width:40vw}.bar b{display:none}}
 .dv{position:fixed;inset:0;z-index:9999;background:rgba(20,18,40,.55);display:flex;align-items:center;justify-content:center}
 .dv .box{background:#fff;border-radius:12px;width:min(960px,96vw);height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.35)}
@@ -46,7 +48,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 </style>
 </head>
 <body>
-<div class="bar hid" id="bar"><b>רווח והפסד</b><select id="rsel" aria-label="מסעדה"></select><span class="st" id="st">טוען…</span><button type="button" class="lookb" id="lookBtn" title="מראה: פחות עומס / המראה הקודם">🎨</button><a href="mission.html" id="back">מרכז הבקרה ←</a></div>
+<div class="bar hid" id="bar"><b>רווח והפסד</b><nav id="rtabs" aria-label="מסעדות"></nav><select id="rsel" aria-label="מסעדה"></select><span class="st" id="st">טוען…</span><button type="button" class="lookb" id="lookBtn" title="מראה: פחות עומס / המראה הקודם">🎨</button><a href="mission.html" id="back">מרכז הבקרה ←</a></div>
 <div id="view"></div>
 <!-- «פחות עומס» (איילת 05.11.2026, אחרי בדיקת עיצוב): מוזרק לסוף כל מסעדה. רק מראה — לא נוגע בחישובים ובנתונים, ולא בהדפסה/PDF.
      1) בשורת הכפתורים בחוץ רק ביטול / החזרה / PDF / שמירה; הדפסה, אקסל, גיבוי ועותק לשליחה — בתוך «⬇ ייצוא ועוד ▾».
@@ -512,7 +514,9 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
       } else if (cat[it.path] === 'r' && invOk(it)) cat[it.path] = 'g';
     });
     done.forEach(it => { cat[it.path] = 'd'; });
-    return { todo, done, cat, all: todo.concat(done) };
+    /* «דורש טיפול» מוצג בשני שמות (איילת 25.12): פער שטרם הוסבר = הרשום שונה מהמקור · דורש בדיקה = כל סיבה אחרת. אותה קבוצה ואותם תנאים, רק השם */
+    const sub = {}; todo.concat(done).forEach(it => { const c = cat[it.path]; sub[it.path] = c === 'r' ? (!it.uk && mdCmp(it, curM).st === 'diff' ? 'gap' : 'need') : { o: 'wait', g: 'ok', d: 'done' }[c]; });
+    return { todo, done, cat, sub, all: todo.concat(done) };
   }
   /* איילת 23.12: הסכום תואם לחשבוניות, וההפרש היחיד הוא חיוב אשראי (תשלום של חודש אחר) או ספק שמפוצל לכמה שורות → תקין, לא «דורש טיפול» */
   /* לפי מה בודקים את הספק (איילת 23.12):
@@ -595,20 +599,22 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     const vs = [amtOf(it)]; if (!it.uk) [it.s, it.c, it.k].forEach(c => { if (has(c)) vs.push(c.raw); });
     return vs.some(v => v != null && (Math.abs(Math.abs(v) - Math.abs(+n)) < 1 || Math.abs(v).toFixed(2).replace('.00', '').includes(n)));
   }
+  const UXR = { r: 0, o: 1, g: 2, d: 2 }, UX_ALL = /^(g|ok|done|every)$/;   /* בעיות בראש הרשימה */
+  const UXL = { need: 'דורש בדיקה', gap: 'פער שטרם הוסבר', wait: 'ממתין להחלטה', ok: 'תקין', done: 'אושר' };
   let LAST = null;
   function build() {
     const U = universe(), q = (ui.aq || '').trim(), af = ui.aF || '';
     const ukOn = !af || ['exp', 'kk', 'nosrc', 'anydiff'].includes(af);
     const pass = it => (it.uk ? ukOn : (!af || !AFP[af] || AFP[af](it))) && matchQ(it, q)
       && (!ui.au2T || topic(it) === ui.au2T) && (!ui.au2R || reasons(it, U.cat[it.path]).some(r => r[0] === ui.au2R));
-    const n = { r: 0, o: 0, g: 0, d: 0 }; U.all.forEach(it => { n[U.cat[it.path]]++; });
+    const n = { r: 0, o: 0, g: 0, d: 0, gap: 0, need: 0, wait: 0, ok: 0, done: 0 }; U.all.forEach(it => { n[U.cat[it.path]]++; n[U.sub[it.path]]++; });
     const st = ui.au2St || 'r';
-    const inMain = c => st === 'all' ? (c === 'r' || c === 'o') : st === 'g' ? (c === 'g' || c === 'd') : c === st;
+    const inMain = (c, p) => st === 'every' ? true : /^(gap|need|ok|done)$/.test(st) ? U.sub[p] === st : st === 'all' ? (c === 'r' || c === 'o') : st === 'g' ? (c === 'g' || c === 'd') : c === st;
     const so = ui.au2S || 'sev';
-    const S = { sev: (a, b) => (U.cat[a.path] === U.cat[b.path] ? 0 : U.cat[a.path] === 'r' ? -1 : U.cat[b.path] === 'r' ? 1 : 0) || sev(b) - sev(a) || Math.abs(amtOf(b) || 0) - Math.abs(amtOf(a) || 0),
+    const S = { sev: (a, b) => UXR[U.cat[a.path]] - UXR[U.cat[b.path]] || sev(b) - sev(a) || Math.abs(amtOf(b) || 0) - Math.abs(amtOf(a) || 0),
       amt: (a, b) => Math.abs(amtOf(b) || 0) - Math.abs(amtOf(a) || 0), name: (a, b) => a.name.localeCompare(b.name, 'he'), ord: (a, b) => (a.uk ? -1 : a.ord || 0) - (b.uk ? -1 : b.ord || 0) };
-    const main = U.all.filter(it => inMain(U.cat[it.path]) && pass(it)).sort(S[so] || S.sev);
-    const okL = st === 'g' ? [] : U.all.filter(it => (U.cat[it.path] === 'g' || U.cat[it.path] === 'd') && pass(it)).sort((a, b) => (U.cat[a.path] === 'g' ? -1 : 1) - (U.cat[b.path] === 'g' ? -1 : 1) || a.name.localeCompare(b.name, 'he'));
+    const main = U.all.filter(it => inMain(U.cat[it.path], it.path) && pass(it)).sort(S[so] || S.sev);
+    const okL = UX_ALL.test(st) ? [] : U.all.filter(it => (U.cat[it.path] === 'g' || U.cat[it.path] === 'd') && pass(it)).sort((a, b) => (U.cat[a.path] === 'g' ? -1 : 1) - (U.cat[b.path] === 'g' ? -1 : 1) || a.name.localeCompare(b.name, 'he'));
     /* «עבור לבא» בחלון הגדול ו«לאשר את כל הירוקות» — לפי הסדר שעל המסך, וכל השורות שלא סומנו נשארות ברשימה */
     const vis = main.filter(it => U.cat[it.path] !== 'd').map(it => it.path);
     AUD_ORDER = vis.concat(U.todo.map(it => it.path).filter(p => !vis.includes(p)));
@@ -896,8 +902,8 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
   document.head.insertAdjacentHTML('beforeend', `<style id="au2L2Css">
 table.l2>thead>tr>th{top:0!important}table.l2 td{vertical-align:top}table.l2 td.l2-nm{cursor:pointer;min-width:190px}table.l2 td.l2-nm b{color:#2f2566;font-size:14.5px}table.l2 td.l2-nm small{display:block;color:#7a7390;font-size:12px;margin-right:16px}
 .l2-tw{display:inline-block;width:16px;color:#6d28d9}table.l2 tr.l2-r:hover td{background:#fbfaff}table.l2 tr.l2-open>td{background:#f6f3ff}
-.l2n{direction:ltr;text-align:left!important;font-variant-numeric:tabular-nums;white-space:nowrap}.l2n.pl{font-weight:800;font-size:14.5px}.l2n.ok{color:#15803d}.l2n.bad{color:#b42318;font-weight:700}.l2n.na,.na{color:#b8b3c6}.l2n.uk{color:#b42318;direction:rtl;text-align:right!important;font-weight:600}
-th.l2h{text-align:left!important}th.lk,td.lk{background:#f3effd!important}td.lk{font-weight:800}.l2-lok{font-style:normal;color:#15803d;margin-left:3px}.l2n sup{color:#7a7390}
+.l2n{direction:ltr;text-align:left!important;font-variant-numeric:tabular-nums;white-space:nowrap}.l2n.pl{font-weight:700;font-size:14.5px}.l2n.ok{color:#15803d}.l2n.bad{color:#b42318;font-weight:700}.l2n.na,.na{color:#b8b3c6}.l2n.uk{color:#b42318;direction:rtl;text-align:right!important;font-weight:600}
+th.l2h{text-align:left!important}th.lk,td.lk{background:#f3effd!important}td.lk{font-weight:700}.l2-lok{font-style:normal;color:#15803d;margin-left:3px}.l2n sup{color:#7a7390}
 .l2-sp{font-size:11px;color:#7a7390;font-weight:500}
 .l2-s{font-size:12.5px;font-weight:700;white-space:nowrap}.l2-s.ok{color:#15803d}.l2-s.bad{color:#b42318}.l2-s.na{color:#8c86a0;font-weight:500}.l2-s.d{color:#5d5675}
 .l2-why{min-width:180px;max-width:380px}.l2-ans{font-size:12px;color:#34466b;background:#f2f8fc;border-radius:6px;padding:3px 7px;margin-top:4px;max-height:3.2em;overflow:hidden}
@@ -1000,6 +1006,9 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     return { st: Math.abs(d) <= 1 ? 'ok' : 'diff', d, ci, tot, sr };
   }
   function mdSt2(r) { return r.st === 'marked' ? '<span class="md-s d">✓ אושר</span>' : r.st === 'ok' ? '<span class="md-s ok">✓ תואם</span>' : r.st === 'diff' ? `<span class="md-s bad">פער ${nf2.format(Math.abs(r.d || 0))}</span>` : r.st === 'miss' ? '<span class="md-s bad">חסר החודש</span>' : '<span class="md-s na">אין מקור</span>'; }
+  /* אותם מצבים בדיוק (mdCmp), בשמות שאיילת ביקשה 25.12. «אין מקור» נשאר כתוב כסיבה */
+  const uxMs = (r, tv) => r.st === 'marked' ? '<span class="md-s d">✓ אושר</span>' : r.st === 'ok' ? '<span class="md-s ok" title="הסכום הרשום תואם למקור">תקין</span>' : r.st === 'miss' ? '<span class="md-s need">דורש בדיקה</span>' : Math.abs(tv || 0) >= 0.5 ? '<span class="md-s wait">ממתין להחלטה</span>' : '<span class="md-s na">אין מקור</span>';
+  const uxWhy = (r, tv) => r.st === 'miss' ? '<small>חסר החודש</small>' : r.st === 'none' && Math.abs(tv || 0) >= 0.5 ? '<small>אין מקור</small>' : '';
   /* כל מקור בעמודה משלו (איילת 24.11: «מה רשום ברווח והפסד? מה החשבוניות? קיבוע? קונפורטי? אפשרות לבחור את מה שאני רוצה») */
   const MD_SK = [['l', '🔒 קיבוע'], ['s', 'שונטל'], ['c', 'קונפורטי'], ['k', 'אשראי']];
   /* אשראי — סכום החיובים בחודש (שורות דוח: בלי מע״מ) */
@@ -1324,8 +1333,11 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     const back = MDXC ? MDXC.from : from; if (MDXC) MDXC(true);
     const ov = document.createElement('div'); ov.id = 'mdxOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'mdxT');
     const B0 = mdxBody(it, o.k, o.m, undefined), net = !it.uk && /^rep:/.test(it.path);
-    ov.innerHTML = `<div class="mdx" dir="rtl"><div class="mdx-hd"><div class="mdx-h"><div class="mdx-k">${esc(D.restaurant || '')} · ${M[o.m]} ${EMBED.year}</div><h3 id="mdxT">${esc(it.uk ? it.name : mdName(it))} — ${MDX_L[o.k]}</h3></div><div class="mdx-v"><small>${o.k === 'gap' ? 'הפער בטבלה' : 'הסכום בטבלה'}${net ? ' · בלי מע״מ' : ''}</small><b class="${o.k === 'gap' ? 'gap' : ''}">₪ ${mdxA(B0.v)}</b></div><button type="button" class="mdx-x" aria-label="סגירה">✕</button></div><div class="mdx-b" tabindex="0">${B0.h}</div></div>`;
+    ov.innerHTML = `<div class="mdx" dir="rtl"><div class="mdx-hd"><div class="mdx-h"><div class="mdx-k">${esc(D.restaurant || '')} · ${M[o.m]} ${EMBED.year}</div><h3 id="mdxT">${esc(it.uk ? it.name : mdName(it))} — ${MDX_L[o.k]}</h3></div><div class="mdx-v"><small>${o.k === 'gap' ? 'הפער בטבלה' : 'הסכום בטבלה'}${net ? ' · בלי מע״מ' : ''}</small><b class="${o.k === 'gap' ? 'gap' : ''}">₪ ${mdxA(B0.v)}</b></div><button type="button" class="mdx-x" aria-label="סגירה">✕</button></div><div class="mdx-b" tabindex="0">${B0.h}</div><div class="mdx-ft"></div></div>`;
     document.body.appendChild(ov);
+    /* סיכום קבוע בתחתית: אותו סכום ואותה בדיקה שבגוף החלון */
+    const ftr = () => { const ft = ov.querySelector('.mdx-ft'), t = ov.querySelector('.mdx-b .mdx-tie'); ft.innerHTML = `<b>${o.k === 'gap' ? 'פער' : 'סה״כ'} ₪ ${mdxA(B0.v)}</b>${t ? '' : `<span>${o.k === 'gap' ? 'פער שטרם הוסבר — לא בהכרח טעות' : ''}</span>`}<button type="button" class="mdx-c2">סגירה</button>`; if (t) ft.insertBefore(t, ft.lastChild); };
+    ftr();
     const box = ov.querySelector('.mdx'), body = ov.querySelector('.mdx-b'), x = ov.querySelector('.mdx-x');
     const close = keep => { window.removeEventListener('keydown', key, true); ov.remove(); MDXC = null; if (!keep && back && back.isConnected) try { back.focus({ preventScroll: true }); } catch (e) { } };
     const key = e => {
@@ -1334,10 +1346,10 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     };
     close.from = back; MDXC = close; window.addEventListener('keydown', key, true);
     ov.addEventListener('mousedown', e => { ov._d = e.target === ov; });
-    ov.addEventListener('click', e => { if ((e.target === ov && ov._d !== false) || e.target.closest('.mdx-x')) close(); });
+    ov.addEventListener('click', e => { if ((e.target === ov && ov._d !== false) || e.target.closest('.mdx-x,.mdx-c2')) close(); });
     ['wheel', 'touchmove'].forEach(t => ov.addEventListener(t, e => { if (!e.target.closest('.mdx-b')) e.preventDefault(); }, { passive: false }));   /* הטבלה שמאחור לא זזה */
     x.focus({ preventScroll: true });
-    if (!it.uk && (o.k === 's' || o.k === 'l' || o.k === 'gap')) mdxInfo(mdxVs(it)).then(inf => { if (!ov.isConnected) return; const st = body.scrollTop; body.innerHTML = mdxBody(it, o.k, o.m, inf).h; body.scrollTop = st; });
+    if (!it.uk && (o.k === 's' || o.k === 'l' || o.k === 'gap')) mdxInfo(mdxVs(it)).then(inf => { if (!ov.isConnected) return; const st = body.scrollTop; body.innerHTML = mdxBody(it, o.k, o.m, inf).h; ftr(); body.scrollTop = st; });
   }
   window.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-mdx],[data-mdxdoc]'); if (!b) return;
@@ -1361,7 +1373,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
 #mdxOv .mdx-t td{padding:8px 10px;border-top:1px solid #e6e0f3;vertical-align:top;overflow-wrap:anywhere;background:none;color:inherit;text-align:right}
 #mdxOv .mdx-t th.n,#mdxOv .mdx-t td.n{text-align:left;white-space:nowrap}
 #mdxOv .mdx-t tr.sub td{border-top:0;padding-top:0;font-size:12.5px;color:#4d4468}#mdxOv .mdx-t tr.sub.hd td{border-top:1px solid #d9d1ec;padding-top:8px;background:#f0ebfa}#mdxOv .mdx-t tr.off td{color:#6d6586}
-#mdxOv .mdx-t tfoot td{background:#ebe5f7;font-weight:800;border-top:2px solid #cbbfe6}#mdxOv .mdx-t tfoot tr.l td{font-weight:500;border-top:1px solid #d9d1ec}
+#mdxOv .mdx-t tfoot td{background:#ebe5f7;font-weight:700;border-top:2px solid #cbbfe6}#mdxOv .mdx-t tfoot tr.l td{font-weight:500;border-top:1px solid #d9d1ec}
 #mdxOv small{display:block;font-size:12px;color:#5f5779;font-weight:400}
 #mdxOv .mdx-n{font-variant-numeric:tabular-nums;unicode-bidi:isolate;white-space:nowrap}#mdxOv .cr .mdx-n.neg,#mdxOv tfoot tr.l .mdx-n.neg{color:#15803d}#mdxOv .mdx-v .mdx-n.neg{color:inherit}
 #mdxOv .mdx-na{color:#6d6586;font-size:12.5px}#mdxOv .mdx-late{font-weight:700;text-decoration:underline;text-underline-offset:3px}#mdxOv .mdx-eq{color:#15803d;font-weight:700}
@@ -1383,8 +1395,8 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     if (it.uk) {
       const o = it.uk, R = [];
       ['s', 'c', 'k'].forEach(k => { if (o.src[k].length) { const v = ukAmtK(o, curM, k); if (Math.abs(v) >= 0.5) R.push(`<tr><td>${{ s: 'שונטל', c: 'קונפורטי', k: 'אשראי' }[k]}</td><td class="n">${mdxBtn(it, k, curM, MDF(v))}</td></tr>`); } });
-      return `<div class="md-det"><h2>${esc(it.name)}</h2><div class="md-sub">לא משויך לשום שורה ברווח והפסד · ${esc(M[curM])}</div>
-        <div class="md-ans r">אין לו שורה ברווח והפסד</div>
+      return `<div class="md-det"><div class="ux-dh"><h2>${esc(it.name)}</h2>${uxP(it)}</div><div class="md-sub">לא משויך לשום שורה ברווח והפסד · ${esc(M[curM])}</div>
+        <div class="md-ans r need">אין לו שורה ברווח והפסד</div>
         <table class="md-t"><tbody>${R.join('')}</tbody></table>
         <details class="md-dd"><summary>📄 המסמכים</summary>${(o.docs || []).map(x => `<div class="au2-inv">${docLink(x)} <b>${esc(x[1] || '')}</b> · ${dmy(x[2])} · ₪${nf2.format(x[3])}</div>`).join('') || '—'}</details>
         <div class="md-act"><button class="au2-b pri" data-act="ukMap" data-k="${esc(o.key)}">🔗 שיוך לשורה</button><button class="au2-b" data-act="ukNew" data-k="${esc(o.key)}">➕ ספק חדש</button><button class="au2-b rej" data-au2no="${P}">✕ לא שייך</button></div></div>`;
@@ -1400,13 +1412,13 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     else if (c === 'g' || c === 'd' || r0.st === 'ok' || r0.st === 'marked') ans = `<div class="md-ans g">✓ ${M[curM]} <b>${MDF(multi ? plTot(curM) : ci0.v)}</b>${(r0.sr || src0) && /^p:/.test(it.path) ? ' = ' + esc((r0.sr || src0).l.replace(/^🔒\s*/, '').replace(/\s*\(.*\)$/, '')) : ''}${c === 'd' || r0.st === 'marked' ? ' · אושר' : ''}</div>`;
     else if (r0.st === 'none' && PS.some(p => estOn(p, curM))) ans = `<div class="md-ans b">⚠️ ${M[curM]} — צפי, עוד אין חשבונית</div>`;
     else if (r0.st === 'none') { const t0 = plTot(curM); let same = 0; for (let m2 = 0; m2 <= 11; m2++) if (Math.abs(plTot(m2) - t0) <= 1 && Math.abs(t0) >= 1) same++; ans = `<div class="md-ans b">${same >= 3 ? `${M[curM]} ${MDF(t0)} — חלק חודשי קבוע` : `${M[curM]} — אין מקור להשוואה`}</div>`; }
-    else ans = `<div class="md-ans r" title="${esc(((si.bad || []).length ? si.bad : rs.slice(1).map(r => r[1])).join(' · '))}"><b>${esc(rs[0] ? rs[0][1] : 'לבדיקה')}</b></div>`;
+    else ans = `<div class="md-ans r${r0.st === 'diff' ? '' : ' need'}" title="${esc(((si.bad || []).length ? si.bad : rs.slice(1).map(r => r[1])).join(' · '))}"><b>${esc(rs[0] ? rs[0][1] : 'לבדיקה')}</b></div>`;
     const KSH = !payKind(it) && mdShift(it, mm => multi ? plTot(mm) : cellInfo(it, mm).v), SLSH = mdShiftSL(it);
     const SR = {}; for (let mm = curM; mm >= ST0(); mm--) if (!MDIGN(mm)) SR[mm] = mdSrcs(it, mm, cellInfo(it, mm), KSH);
     const SK = MD_SK.filter(([k]) => Object.values(SR).some(o => o[k]));
     const nS = Math.max(SK.length, 1);
-    const head = `<tr><th rowspan="2">חודש</th><th colspan="${nS}" class="hsrc">מקורות${/^rep:/.test(it.path) ? ' — בלי מע״מ' : ''}<small>«← לרשום» כותב את הסכום</small></th><th colspan="${multi ? PS.length + 1 : 1}" class="hpl">רשום ברווח והפסד<small>לחיצה על סכום = עריכה</small></th><th rowspan="2">מצב</th><th rowspan="2">מסמכים</th></tr>`
-      + `<tr>${SK.length ? SK.map(([k, l]) => `<th class="hsrc2">${l}${k === 'k' && KSH ? '<small>נגבה בחודש שאחרי</small>' : (k === 's' || k === 'l') && SLSH[k] ? '<small>חשבונית החודש הבא = פעילות החודש</small>' : k === 'l' ? '<small>הסכום שנקבע לחודש</small>' : k === 's' ? '<small>סכום החשבוניות</small>' : ''}</th>`).join('') : '<th class="hsrc2">—</th>'}${multi ? PS.map(p => `<th class="hpl2">${esc(LB(p))}</th>`).join('') + '<th class="hpl2 tot">סה״כ</th>' : '<th class="hpl2 tot">סה״כ</th>'}</tr>`;
+    const head = `<tr><th rowspan="2">חודש</th><th colspan="${nS}" class="hsrc" title="לחיצה על סכום — הפירוט שלו. «← לרשום» כותב את הסכום ברווח והפסד">מקורות${/^rep:/.test(it.path) ? ' — בלי מע״מ' : ''}</th><th colspan="${multi ? PS.length + 1 : 1}" class="hpl" title="לחיצה על סכום = עריכה">רשום ברווח והפסד</th><th rowspan="2">מצב</th><th rowspan="2">מסמכים</th></tr>`
+      + `<tr>${SK.length ? SK.map(([k, l]) => `<th class="hsrc2"${k === 'l' ? ' title="הסכום שנקבע לחודש"' : k === 's' ? ' title="סכום החשבוניות"' : ''}>${l}${k === 'k' && KSH ? '<small>נגבה בחודש שאחרי</small>' : (k === 's' || k === 'l') && SLSH[k] ? '<small>חשבונית החודש הבא = פעילות החודש</small>' : ''}</th>`).join('') : '<th class="hsrc2">—</th>'}${multi ? PS.map(p => `<th class="hpl2">${esc(LB(p))}</th>`).join('') + '<th class="hpl2 tot">סה״כ</th>' : '<th class="hpl2 tot">סה״כ</th>'}</tr>`;
     const R = [];
     for (let mm = curM; mm >= ST0(); mm--) {
       if (MDIGN(mm)) continue;
@@ -1426,13 +1438,13 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
       const sc = SK.length ? SK.map(([k, l]) => { const o = SR[mm][k]; if (!o) return '<td class="n sx na">—</td>'; const eq = Math.abs((tv || 0) - o.v) <= 1, main = sr && Math.abs(sr.v - o.v) < 0.005 && sr.l.indexOf(l.replace('🔒 ', '')) >= 0;
         const spr = !eq && Math.abs(tv || 0) >= 1 ? [12, 6, 4, 3, 2].find(n => Math.abs(o.v / n - tv) <= 1) : null, spp = !eq && !spr ? mdSpread(PS, mm) : 0, eqs = Math.abs(spp) >= 1 && Math.abs((tv || 0) - spp - o.v) <= 1;
         const pl = eq || spr || eqs || RO ? null : mdPlan(it, PS, k, o.v, mm);
-        return `<td class="n sx${eq ? ' eq' : ''}${main ? ' main' : ''}">${mdxBtn(it, k, mm, MDF(o.v))}${k === 'l' && o.ok ? '<small>אושר</small>' : ''}${o.nx != null ? `<small>${o.inv ? 'חשבונית' : 'חיוב'} ${esc(M[o.nx])}</small>` : ''}${eq ? '<small class="g">✓ זהה</small>' : spr ? `<small class="g">÷${spr} = ${MDF(r2(o.v / spr))} בחודש</small>` : eqs ? `<small class="g">✓ + ${MDF(r2(spp))} חלק שנתי</small>` : !pl && multi && !RO && /^p:/.test(it.path) ? `<button class="md-pk" data-mdpickrow='${esc(JSON.stringify({ ps: PS, m: mm, v: o.v, l: l.replace('🔒 ', '') }))}' title="לבחור לאיזו שורה של הספק לרשום את ${MDF(o.v)}">← לרשום…</button>` : pl ? `<button class="md-pk" data-mdpick='${esc(JSON.stringify(pl))}' data-m="${mm}" data-l="${esc(l.replace('🔒 ', ''))}" data-v="${o.v}" title="לרשום ${MDF(o.v)} ברווח והפסד ב${esc(M[mm])}${pl.length > 1 ? ' — ' + pl.map(x => esc(mdLbl(x[0], mdBase(it))) + ' ' + esc(String(x[1]))).join(' · ') : ''}">← לרשום</button>` : `<small>הפרש ${MDF(r2((tv || 0) - o.v))}</small>`}</td>`; }).join('') : '<td class="n sx na">—</td>';
+        return `<td class="n sx${eq ? ' eq' : ''}${main ? ' main' : ''}">${mdxBtn(it, k, mm, MDF(o.v))}<span class="ux-l2">${k === 'l' && o.ok ? '<small>אושר</small>' : ''}${o.nx != null ? `<small>${o.inv ? 'חשבונית' : 'חיוב'} ${esc(M[o.nx])}</small>` : ''}${eq ? '<small class="g">✓ זהה</small>' : spr ? `<small class="g">÷${spr} = ${MDF(r2(o.v / spr))} בחודש</small>` : eqs ? `<small class="g">✓ + ${MDF(r2(spp))} חלק שנתי</small>` : !pl && multi && !RO && /^p:/.test(it.path) ? `<button class="md-pk" data-mdpickrow='${esc(JSON.stringify({ ps: PS, m: mm, v: o.v, l: l.replace('🔒 ', '') }))}' title="לבחור לאיזו שורה של הספק לרשום את ${MDF(o.v)}">← לרשום…</button>` : pl ? `<button class="md-pk" data-mdpick='${esc(JSON.stringify(pl))}' data-m="${mm}" data-l="${esc(l.replace('🔒 ', ''))}" data-v="${o.v}" title="לרשום ${MDF(o.v)} ברווח והפסד ב${esc(M[mm])}${pl.length > 1 ? ' — ' + pl.map(x => esc(mdLbl(x[0], mdBase(it))) + ' ' + esc(String(x[1]))).join(' · ') : ''}">← לרשום</button>` : `<small>הפרש ${MDF(r2((tv || 0) - o.v))}</small>`}</span></td>`; }).join('') : '<td class="n sx na">—</td>';
       const nE = []; for (const [k, ic] of [['cnote', '💬'], ['cnoteU', '✍️']]) { const by = {}; PS.forEach(p => { const t = ((D[k] || {})[p] || {})[String(mm)]; if (t) (by[t] = by[t] || []).push(p); }); const ks = Object.keys(by); ks.forEach(t => nE.push({ k, ic, t, ps: by[t], lb: multi && (ks.length > 1 || by[t].length < PS.length) ? by[t].map(LB).join(' / ') : '' })); }
       const nts = nE.map(x => x.t), cst = mdCmp(it, mm);
       /* ✓ / ✗ לכל חודש (איילת 25.11: «אפשרויות לשינוי שלי ולא הכל דרכך») */
       const okJ = st => esc(JSON.stringify({ ps: PS, m: mm, un: st }));
       const okB = RO ? '' : cst.st === 'marked' ? `<button class="md-okb un" data-mdok='${okJ(1)}' title="ביטול האישור">↩ ביטול</button>` : cst.st === 'diff' || cst.st === 'miss' || (cst.st === 'none' && Math.abs(tv || 0) >= 0.5) ? `<span class="md-okw"><button class="md-okb" data-mdok='${okJ(0)}' title="הסכום ברווח והפסד נכון">✓ נכון</button><button class="md-okb bad" data-mdbad='${esc(JSON.stringify({ p: PS[0], m: mm }))}' title="לא נכון — לכתוב למה">✗</button></span>` : '';
-      R.push(`<tr class="${cst.st === 'diff' ? 'rb' : ''}${mm === curM ? ' cur' : ''}"><td class="mo">${M[mm]}${nE.length ? `<button class="md-nic" data-mdnp='${esc(JSON.stringify(nE.map(x => ({ k: x.k, ps: x.ps, m: mm, ic: x.ic, t: (x.lb ? x.lb + ': ' : '') + x.t }))))}' title="${esc(nts.join(' · '))}">${nE.some(x => x.k === 'cnoteU') ? '✍️' : '💬'}</button>` : ''}</td>${sc}${vals}<td>${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '<span class="md-s na">צפי — עוד אין חשבונית</span>' : cst.st === 'diff' ? mdxBtn(it, 'gap', mm, 'פער ' + nf2.format(Math.abs(cst.d || 0)), 'md-s bad') : mdSt2(cst)}${okB}</td><td>${nd ? `<details class="md-dd"><summary>📄 ${nd}</summary>${mdDocs(it, mm, PS)}</details>` : '<span class="na">—</span>'}</td></tr>`);
+      R.push(`<tr class="${cst.st === 'diff' ? 'rb' : cst.st === 'miss' ? 'rm' : ''}${mm === curM ? ' cur' : ''}"><td class="mo">${M[mm]}${nE.length ? `<button class="md-nic" data-mdnp='${esc(JSON.stringify(nE.map(x => ({ k: x.k, ps: x.ps, m: mm, ic: x.ic, t: (x.lb ? x.lb + ': ' : '') + x.t }))))}' title="${esc(nts.join(' · '))}">${nE.some(x => x.k === 'cnoteU') ? '✍️' : '💬'}</button>` : ''}</td>${sc}${vals}<td class="ux-st">${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '<span class="md-s na">צפי — עוד אין חשבונית</span>' : cst.st === 'diff' ? mdxBtn(it, 'gap', mm, 'פער ' + nf2.format(Math.abs(cst.d || 0)), 'md-s bad') : uxMs(cst, tv)}<span class="ux-l2">${okB}${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '' : uxWhy(cst, tv)}</span></td><td>${nd ? `<details class="md-dd"><summary>📄 ${nd}</summary>${mdDocs(it, mm, PS)}</details>` : '<span class="na">—</span>'}</td></tr>`);
       /* ההערה — אייקון 💬 ליד החודש, בלי שורה צהובה נפרדת (איילת 25.11: «זה ממש מעמיס על החלון») */
     }
     /* סה״כ לכל עמודה (איילת 22.12: «אין סה"כ לכל עמודה»). מקור שאין לו את כל החודשים — כתוב כמה חודשים נספרו, כדי שלא ישוו אותו לסה״כ הרשום */
@@ -1442,21 +1454,31 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     const ln = lineNote(it.path);
     const acts = c === 'd' ? `<button class="au2-b" data-act="audUn" data-p="${P}">↩ החזרה לבדיקה</button>`
       : `<button class="au2-b pri" data-act="audOkRow" data-p="${P}" data-md="1">✓ אישור ${M[curM]}</button>`;
-    return `<div class="md-det"><h2>${esc(mdName(it))}</h2><div class="md-sub">${esc(topic(it))}${catTxt(it) ? ' · ' + esc(catTxt(it)) : ''}${payKind(it) ? ' · נבדק לפי האשראי' : ''}${multi ? ' · רשום ב: ' + PS.map(p => esc(LB(p))).join(' / ') : ''}</div>${ans}
+    return `<div class="md-det"><div class="ux-dh"><h2>${esc(mdName(it))}</h2>${uxP(it)}</div><div class="md-sub">${esc(topic(it))}${catTxt(it) ? ' · ' + esc(catTxt(it)) : ''}${payKind(it) ? ' · נבדק לפי האשראי' : ''}${multi ? ' · רשום ב: ' + PS.map(p => esc(LB(p))).join(' / ') : ''}</div>${ans}
       <div class="md-act top">${acts}<input class="au2-note md-ni" data-p="${P}" data-m="${curM}" value="${esc(a.note || '')}" placeholder="הערה ל${M[curM]}…"><button class="au2-b dots" data-act="audOpen" data-p="${P}" title="החלון המלא: בחירת סכום ממקור, עריכה, פירוט החישוב">⋯ החלון המלא</button></div>
       <div class="md-tw"><table class="md-t"><thead>${head}</thead><tbody>${R.join('')}</tbody>${foot}</table></div>
       ${ln ? `<div class="md-ln">${mdNoteHtml('💬', ln, null)}</div>` : ''}
     </div>`;
   }
+  const uxP = it => { const k = LAST && LAST.U.sub[it.path]; return k ? `<span class="ux-p ${k}">${UXL[k]}</span>` : ''; };
+  const uxFilt = () => !!((ui.aq || '').trim() || ui.au2T || ui.au2R || ui.aF);
+  const uxNone = B => uxFilt() ? '<div class="md-none"><b>אין ספקים שמתאימים לסינון</b><button type="button" class="ux-clr" data-uxclr>ניקוי הסינון</button></div>'
+    : !B.tot ? `<div class="md-none"><b>אין נתונים ל${M[curM]}</b>אפשר לבחור חודש אחר למעלה.</div>`
+    : B.st === 'r' ? `<div class="md-none"><b>אין ספקים שדורשים טיפול ב${M[curM]}</b>${B.n.wait ? `${B.n.wait} ממתינים להחלטה.` : 'הכל תקין.'}</div>` : '<div class="md-none"><b>אין ספקים במצב הזה</b></div>';
   function mdHtml(B, sp) {
     const L0 = B.main.concat(B.U.all.filter(x => !B.main.includes(x) && x.path === sp)), seenK = new Set();
     /* ספק מפוצל — פריט אחד ברשימה (איילת 24.11: «טמפו 100% עם החלוקה») */
     const L = L0.filter(it => { if (it.uk) return true; const k = mdPaths(it).slice().sort().join('|'); if (seenK.has(k)) return false; seenK.add(k); return true; });
     if (sp && !L.some(x => x.path === sp)) { const rep = L.find(x => !x.uk && mdPaths(x).includes(sp)); if (rep) sp = rep.path; }
     const sel = L.find(x => x.path === sp) || L[0] || null; if (sel) ui.au2P = sel.path;
-    const dot = c => `<i class="md-dot ${c}"></i>`;
-    const li = L.map(it => { const c = B.U.cat[it.path], r = it.uk ? null : mdCmp(it, curM), dc = it.uk ? 'r' : r.st === 'ok' || r.st === 'marked' ? 'g' : r.st === 'diff' || r.st === 'miss' ? 'r' : 'o'; return `<div class="md-it${sel && it.path === sel.path ? ' on' : ''}" data-mdp="${esc(it.path)}">${dot(dc)}<b>${esc(mdName(it))}</b><small class="${dc}">${it.uk ? 'לא משויך' : r.st === 'diff' ? 'פער ' + nf2.format(Math.abs(r.d || 0)) : r.st === 'ok' ? '✓ תואם — לאשר' : r.st === 'miss' ? 'חסר החודש' : r.st === 'none' ? 'אין מקור' : ''}</small></div>`; }).join('') || '<div class="md-none">אין כאן ספקים 🎉</div>';
-    return `<div class="md"><div class="md-list" id="mdList"><div class="md-lh">${L.length} ספקים · ${M[curM]}</div>${li}</div>${mdDetail(sel, sel ? B.U.cat[sel.path] : '')}</div>`;
+    /* שם · מצב וסיבה · סכום הפער. המצב = הקבוצה שבסיכום למעלה, כך שהמספרים תמיד מסתדרים */
+    const inM = new Set(B.main.map(x => x.path)), nL = L.filter(x => inM.has(x.path)).length;
+    const li = L.map(it => { const k = B.U.sub[it.path], c = B.U.cat[it.path], r = it.uk ? null : mdCmp(it, curM), rs = c === 'r' || c === 'o' ? reasons(it, c) : [];
+      const why = k === 'need' ? (r && r.st === 'miss' ? 'חסר החודש' : (rs[0] || [])[1] || '') : k === 'wait' ? (r && r.st === 'none' && mdPaths(it).some(p => estOn(p, curM)) ? 'צפי' : (rs[0] || [])[1] || '') : k === 'gap' ? ((rs.find(x => /^(s|c|k|lk|w|t|sc)$/.test(x[0])) || [])[1] || '') : '';
+      const eq = c === 'r' && r && (r.st === 'ok' || r.st === 'marked') ? 'הסכום הרשום תואם למקור הראשי. ' : '';
+      const v = k === 'gap' ? Math.abs(r.d || 0) : it.uk ? Math.abs(ukAmt0(it) || 0) : null, sm = k === 'gap' ? (why || UXL.gap) : UXL[k] + (why ? ' · ' + why : '');
+      return `<div class="md-it${sel && it.path === sel.path ? ' on' : ''}" data-mdp="${esc(it.path)}" role="button" tabindex="0" title="${esc(mdName(it) + ' — ' + UXL[k] + (rs.length ? '\n' + eq + rs.map(x => x[1]).join(' · ') : ''))}"><i class="md-dot ${k}"></i><span class="ux-n"><b>${esc(mdName(it))}</b><small>${esc(sm)}</small></span>${v != null ? `<span class="ux-v"${it.uk ? ' style="color:inherit"' : ''}>${nf2.format(v)}</span>` : ''}</div>`; }).join('');
+    return `<div class="md"><div class="md-list" id="mdList"><div class="md-lh">${nL} ספקים${B.main.length > nL ? ` <small>(${B.main.length} שורות — ספק מפוצל מוצג פעם אחת)</small>` : ''}</div>${nL ? '' : uxNone(B)}${li}</div>${mdDetail(sel, sel ? B.U.cat[sel.path] : '')}</div>`;
   }
   window.addEventListener('click', e => {
     const x = e.target.closest && e.target.closest('.au2 [data-mdp]'); if (!x) return;
@@ -1584,12 +1606,12 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
 table.md-t th{background:#f4f1fb;color:#5d5675;font-weight:600;padding:8px;text-align:right;font-size:12.5px;white-space:nowrap;position:static}
 table.md-t td{padding:8px;border-bottom:1px solid #f0edf6;vertical-align:top;background:#fff}
 table.md-t td.n{direction:ltr;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}table.md-t td.n small{display:block;color:#8c86a0;font-size:11px;direction:rtl;text-align:right}
-table.md-t td.src{font-weight:800;font-size:15px;background:#f7f7f9}table.md-t td.tot{font-weight:800;font-size:15px;background:#efe9ff!important;color:#2f2566}table.md-t th.hsrc{background:#ececf1}table.md-t th small{display:block;font-weight:400;font-size:11px;color:#8c86a0}table.md-t th.hpl{background:#e3d9fb;color:#2f2566;text-align:center;font-size:13.5px}table.md-t th.hpl2{background:#efe9ff;color:#4a3d99}table.md-t th.hpl2.tot{color:#2f2566;font-weight:800}table.md-t td.mo{font-weight:700;white-space:nowrap}
+table.md-t td.src{font-weight:700;font-size:15px;background:#f7f7f9}table.md-t td.tot{font-weight:700;font-size:15px;background:#efe9ff!important;color:#2f2566}table.md-t th.hsrc{background:#ececf1}table.md-t th small{display:block;font-weight:400;font-size:11px;color:#8c86a0}table.md-t th.hpl{background:#e3d9fb;color:#2f2566;text-align:center;font-size:13.5px}table.md-t th.hpl2{background:#efe9ff;color:#4a3d99}table.md-t th.hpl2.tot{color:#2f2566;font-weight:700}table.md-t td.mo{font-weight:700;white-space:nowrap}
 table.md-t tr.rb td:first-child{box-shadow:inset -3px 0 0 #b42318}table.md-t tr.cur td{background:#fbfaff}
 .md-s{font-weight:700;white-space:nowrap;font-size:13px}.md-s.ok{color:#15803d}.md-s.bad{color:#b42318}.md-s.na{color:#8c86a0;font-weight:500}.md-s.d{color:#5d5675}
 .md-dd summary{cursor:pointer;color:#6d28d9;white-space:nowrap}.md-dd .au2-inv{font-size:12.5px;white-space:nowrap}
 .md-ln{margin-top:8px;color:#455b6b;font-size:13px}.md-note{font-size:12.5px;color:#455b6b;margin-top:4px}.md-it small.g{color:#15803d}.md-it small.o{color:#b45309}
-table.md-t th.hsrc2{background:#ececf1;font-size:12px}table.md-t td.sx{background:#f7f7f9;font-weight:600}table.md-t td.sx.main{font-weight:800}table.md-t td.sx.eq{background:#eef8f1}table.md-t td.sx.na{color:#b8b3c6;font-weight:400}
+table.md-t th.hsrc2{background:#ececf1;font-size:12px}table.md-t td.sx{background:#f7f7f9;font-weight:600}table.md-t td.sx.main{font-weight:700}table.md-t td.sx.eq{background:#eef8f1}table.md-t td.sx.na{color:#b8b3c6;font-weight:400}
 table.md-t td.sx small.g{color:#15803d;font-weight:700}.md-pk{display:block;margin-top:3px;font:inherit;font-size:11.5px;padding:1px 8px;border:1px solid #6d28d9;background:#fff;color:#6d28d9;border-radius:6px;cursor:pointer;direction:rtl}.md-pk:hover{background:#6d28d9;color:#fff}
 table.md-t tr.hn td{border-bottom:none}table.md-t tr.md-nr td{font-size:12.5px;color:#5b4a14;background:#fffbea!important;padding:3px 8px 8px;line-height:1.5}.md-nr td:last-child{max-width:0}.md-nt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;cursor:help}.md-sn{display:block;color:#8a6d00;font-size:11.5px;font-weight:600}
 table.md-t td.n small.pok{color:#15803d}table.md-t td.n small.pbad{color:#b42318;font-weight:700}
@@ -1600,7 +1622,7 @@ table.md-t td.ed{cursor:pointer}table.md-t td.ed:hover{box-shadow:inset 0 0 0 2p
 .md-nb{flex:none;font:inherit;font-size:11px;border:none;background:transparent;cursor:pointer;opacity:.55;padding:0 3px}.md-nb:hover{opacity:1}
 .md-okw{display:flex;gap:4px;margin-top:4px}.md-okb{font:inherit;font-size:11.5px;border:1px solid #15803d;color:#15803d;background:#fff;border-radius:6px;padding:1px 7px;cursor:pointer;margin-top:4px}.md-okw .md-okb{margin-top:0}.md-okb:hover{background:#15803d;color:#fff}.md-okb.bad{border-color:#b42318;color:#b42318}.md-okb.bad:hover{background:#b42318;color:#fff}.md-okb.un{border-color:#8c86a0;color:#5d5675;display:block}table.md-t tr .md-okb.un{visibility:hidden}table.md-t tr:hover .md-okb.un{visibility:visible}
 .md-ivs{margin-top:4px}.md-iv{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:12.5px;padding:2px 0;max-width:230px;border-bottom:1px solid #f4f1fb}.md-iv .md-mvb{margin-right:auto}.md-sel{display:flex;gap:6px;align-items:center;margin-top:5px;border-top:1px dashed #e3ddf3;padding-top:4px;font-size:12.5px}.md-sel .md-pk{display:inline-block;margin:0}
-.md-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.md-act.top{margin:10px 0 12px}table.md-t tfoot td{background:#e6e2f3;border-top:2px solid #b9abe6;border-bottom:none;font-weight:800;font-size:15px;color:#2f2566}table.md-t tfoot td.tot{background:#d9cdfa!important}table.md-t tfoot td small{display:block;font-weight:400;font-size:11px;color:#6b6480}.md-act .md-ni{flex:1;min-width:180px;border:1px solid #e3ddf3;border-radius:8px;padding:7px 10px;font:inherit}
+.md-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.md-act.top{margin:10px 0 12px}table.md-t tfoot td{background:#e6e2f3;border-top:2px solid #b9abe6;border-bottom:none;font-weight:700;font-size:15px;color:#2f2566}table.md-t tfoot td.tot{background:#d9cdfa!important}table.md-t tfoot td small{display:block;font-weight:400;font-size:11px;color:#6b6480}.md-act .md-ni{flex:1;min-width:180px;border:1px solid #e3ddf3;border-radius:8px;padding:7px 10px;font:inherit}
 </style>`);
   function selPath(B) {
     const ok = p => p && B.U.all.some(x => x.path === p);
@@ -1839,29 +1861,30 @@ body.sideMode td.ed{cursor:default!important}
     const st = B.st, opt = (v, l, cur) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`;
     const hidN = typeof ukHidden === 'function' ? ukHidden().length : 0;
     const selN = Object.keys(ui.au2Sel || {}).filter(p => ui.au2Sel[p]).length;
-    let h = `<div class="au2"><div class="au2-top"><div><h1>בדיקת שורה-שורה</h1><div class="au2-sub">רווח והפסד מול שונטל, קונפורטי, אשראי ובקרת השכר — לפי חודשים${EXT.shontal && EXT.shontal.asOf ? ' · שונטל נכון ל-' + esc(EXT.shontal.asOf) : ''}</div></div><div class="au2-tools">${monthPicker()}<button class="au2-b sm" data-mdmode="${MD() ? 'grid' : 'md'}" title="${MD() ? 'כל החודשים בעמודות' : 'רשימה קבועה + הספק שנבחר'}">${MD() ? '▦ לפי חודשים' : '📋 רשימה + ספק'}</button><button class="au2-b sm" data-act="bdView" data-v="table" title="התצוגה הקודמת — כל המקורות בעמודות לחודש אחד">☰ התצוגה הקודמת</button></div></div>`;
-    h += `<div class="au2-kpis"><div class="au2-k t"><span>סה"כ בבדיקה · ${M[curM]}</span><b>${tot}</b><small title="«שורות בדוח» = מה שנספר עד היום ב«נבדקו X מתוך…». ספק לא משויך = מופיע בשונטל/קונפורטי/אשראי ואין לו שורה">${tot - B.nUk} שורות בדוח + ${B.nUk} ספקים לא משויכים · סומנו ${n.d}</small><i class="au2-bar"><i style="width:${Pc(n.d)}%"></i></i></div>
-      <button class="au2-k r${st === 'r' ? ' on' : ''}" data-au2st="r"><span>⚠ דורשות טיפול</span><b>${n.r}</b><small>${Pc(n.r)}% · הפרש, אזהרה או ספק לא משויך</small></button>
-      <button class="au2-k o${st === 'o' ? ' on' : ''}" data-au2st="o"><span>⏱ ממתינות להתאמה</span><b>${n.o}</b><small>${Pc(n.o)}% · אין מקור להשוואה או סכום 0</small></button>
-      <button class="au2-k g${st === 'g' ? ' on' : ''}" data-au2st="g"><span>✓ תקינות</span><b>${okN}</b><small>${Pc(okN)}% · ${n.g} לאישור · ${n.d} סומנו</small></button></div>`;
-    h += `<div class="au2-bar2"><div class="au2-f">
-      <input class="search" id="aq" placeholder="🔍 חיפוש ספק או סכום…" value="${esc(ui.aq || '')}">
+    const seg = (v, l, c) => `<button type="button" class="${st === v ? 'on' : ''}" data-au2st="${v}" aria-pressed="${st === v}">${l} ${c}</button>`;
+    const sm = (v, k, l, c, sub) => `<button type="button" class="${k}${c ? '' : ' z'}${st === v || (st === 'r' && (v === 'gap' || v === 'need')) || (st === 'g' && (v === 'ok' || v === 'done')) || (st === 'all' && /^(gap|need|o)$/.test(v)) ? ' on' : ''}" data-au2st="${v}" title="${esc(l + ' — ' + sub)}"><b>${c}</b><span>${l}</span><small>${sub}</small></button>`;
+    const nMore = [ui.au2T, ui.au2R, ui.aF].filter(Boolean).length + (ui.aAll ? 1 : 0), so0 = ui.au2S || 'sev';
+    let h = `<div class="au2"><div class="ux-hd"><div class="ux-ti"><h1>${esc(D.restaurant || '')}</h1><span class="ux-mo"><button type="button" data-uxm="-1" aria-label="החודש הקודם" title="החודש הקודם"${curM <= 0 ? ' disabled' : ''}>›</button><select id="uxM" aria-label="חודש">${M.map((x, i) => `<option value="${i}"${i === curM ? ' selected' : ''}>${x} ${EMBED.year}</option>`).join('')}</select><button type="button" data-uxm="1" aria-label="החודש הבא" title="החודש הבא"${curM >= 11 ? ' disabled' : ''}>‹</button></span><div class="ux-as">בדיקת שורה-שורה מול שונטל, קונפורטי, אשראי ובקרת השכר${EXT.shontal && EXT.shontal.asOf ? ' · שונטל נכון ל-' + esc(EXT.shontal.asOf) : ''}</div></div><div class="au2-tools">${monthPicker()}<button class="au2-b sm" data-mdmode="${MD() ? 'grid' : 'md'}" title="${MD() ? 'כל החודשים בעמודות' : 'רשימה קבועה + הספק שנבחר'}">${MD() ? '▦ לפי חודשים' : '📋 רשימה + ספק'}</button><button class="au2-b sm" data-act="bdView" data-v="table" title="התצוגה הקודמת — כל המקורות בעמודות לחודש אחד">☰ התצוגה הקודמת</button></div></div>`;
+    h += `<div class="ux-sum">${sm('every', 'all', 'בבדיקה', tot, `${tot - B.nUk} שורות + ${B.nUk} לא משויכים`)}${sm('need', 'need', UXL.need, n.need, 'חסר, לא משויך או אזהרה')}${sm('gap', 'gap', UXL.gap, n.gap, 'לא בהכרח טעות')}${sm('o', 'wait', UXL.wait, n.o, 'אין מקור או סכום 0')}${sm('ok', 'ok', UXL.ok, n.g, 'תואם, עוד לא אושר')}${sm('done', 'done', UXL.done, n.d, `${Pc(n.d)}% מהבדיקה`)}</div>`;
+    h += `<div class="ux-bar"><input class="search" id="aq" placeholder="חיפוש ספק או סכום" aria-label="חיפוש ספק או סכום" value="${esc(ui.aq || '')}">
+      <span class="ux-seg" role="group" aria-label="מה להציג">${seg('r', 'דורשים טיפול', n.r)}${seg('all', 'כל הפתוחים', n.r + n.o)}${seg('every', 'הכל', tot)}</span>
+      <select id="au2S" class="au2-sel" aria-label="מיון">${opt('sev', 'מיון: בעיות בראש', so0)}${opt('amt', 'מיון: סכום החודש', so0)}${opt('name', 'מיון: שם', so0)}${opt('ord', 'מיון: סדר הדוח', so0)}</select>
+      ${uxFilt() ? '<button type="button" class="ux-clr" data-uxclr>ניקוי הסינון</button>' : ''}
+      <details class="ux-more" id="uxMore"${ui.uxMore ? ' open' : ''}><summary>עוד סינונים${nMore ? ` (${nMore} פעילים)` : ''}</summary><div class="ux-mb">
       <select id="au2R" class="au2-sel"><option value="">סיבת הבדיקה: הכל</option>${RSN.map(r => opt(r[0], r[1], ui.au2R || '')).join('')}</select>
       <select id="au2T" class="au2-sel"><option value="">נושא: הכל</option>${tps.map(t => opt(t, t, ui.au2T || '')).join('')}</select>
-      <select id="au2S" class="au2-sel">${opt('sev', 'מיון: חומרה (ההפרש הגדול למעלה)', ui.au2S || 'sev')}${opt('amt', 'מיון: סכום החודש', ui.au2S || 'sev')}${opt('name', 'מיון: שם', ui.au2S || 'sev')}${opt('ord', 'מיון: סדר הדוח', ui.au2S || 'sev')}</select>
-      <select id="au2V" class="au2-sel" title="כמה חודשים להציג בעמודות">${opt('ytd', 'תצוגה: מתחילת השנה', ui.au2V || 'ytd')}${opt('6', 'תצוגה: 6 חודשים אחרונים', ui.au2V || 'ytd')}${opt('3', 'תצוגה: 3 חודשים אחרונים', ui.au2V || 'ytd')}${opt('cur', 'תצוגה: רק ' + M[curM], ui.au2V || 'ytd')}</select></div>
-      <div class="au2-f2"><span class="au2-tabs"><button class="r${st === 'r' ? ' on' : ''}" data-au2st="r">⚠ דורשות טיפול (${n.r})</button><button class="o${st === 'o' ? ' on' : ''}" data-au2st="o">⏱ ממתינות להתאמה (${n.o})</button><button class="a${st === 'all' ? ' on' : ''}" data-au2st="all">כל הפתוחות (${n.r + n.o})</button><button class="g${st === 'g' ? ' on' : ''}" data-au2st="g">✓ תקינות (${okN})</button></span>
-      <span class="au2-sp"></span><span class="au2-lg"><i class="lg diff"></i>הפרש מהמקור <i class="lg miss"></i>חסר החודש / לא משויך <i class="lg ok"></i>✓ תואם <b class="au2-mk">✓</b> סומן · בתא: ש=שונטל ק=קונפורטי א=אשראי ב=בקרת שכר מ=מיסים</span>
+      <select class="au2-sel" id="aF" title="סינון נוסף">${opt('', 'הצגה: הכל', ui.aF || '')}${opt('ncl', '🤖 הערות לבדיקת קלוד', ui.aF || '')}${opt('nme', '🙋 הערות לעצמי', ui.aF || '')}${opt('note', 'רק עם הערה', ui.aF || '')}${opt('anydiff', 'רק עם הפרש (מכל מקור)', ui.aF || '')}${opt('exp', 'רק הוצאות', ui.aF || '')}${opt('nosrc', 'הוצאות בלי מקור שנבחר', ui.aF || '')}${CC ? opt('kk', 'רק עם אשראי', ui.aF || '') : ''}</select>
+      ${MD() ? '' : `<select id="au2V" class="au2-sel" title="כמה חודשים להציג בעמודות">${opt('ytd', 'תצוגה: מתחילת השנה', ui.au2V || 'ytd')}${opt('6', 'תצוגה: 6 חודשים אחרונים', ui.au2V || 'ytd')}${opt('3', 'תצוגה: 3 חודשים אחרונים', ui.au2V || 'ytd')}${opt('cur', 'תצוגה: רק ' + M[curM], ui.au2V || 'ytd')}</select>`}
       <label class="small" title="ברירת מחדל: רק שורות הגיוניות — יש סכום החודש, היה סכום בחודש הקודם, או הפרש"><input type="checkbox" id="aAll"${ui.aAll ? ' checked' : ''}> גם שורות 0</label>
-      <select class="au2-sel sm" id="aF" title="סינון נוסף">${opt('', 'הצגה: הכל', ui.aF || '')}${opt('ncl', '🤖 הערות לבדיקת קלוד', ui.aF || '')}${opt('nme', '🙋 הערות לעצמי', ui.aF || '')}${opt('note', 'רק עם הערה', ui.aF || '')}${opt('anydiff', 'רק עם הפרש (מכל מקור)', ui.aF || '')}${opt('exp', 'רק הוצאות', ui.aF || '')}${opt('nosrc', 'הוצאות בלי מקור שנבחר', ui.aF || '')}${CC ? opt('kk', 'רק עם אשראי', ui.aF || '') : ''}</select>
-      ${hidN ? `<button class="au2-b sm" data-act="ukHidList" title="ספקים שסימנת «לא נכנס — תמיד»">🙈 ${hidN} מוסתרים</button>` : ''}</div></div>`;
+      ${hidN ? `<button class="au2-b sm" data-act="ukHidList" title="ספקים שסימנת «לא נכנס — תמיד»">🙈 ${hidN} מוסתרים</button>` : ''}
+      ${MD() ? '' : '<span class="au2-lg"><i class="lg diff"></i>הפרש מהמקור <i class="lg miss"></i>חסר החודש / לא משויך <i class="lg ok"></i>✓ תואם <b class="au2-mk">✓</b> סומן · בתא: ש=שונטל ק=קונפורטי א=אשראי ב=בקרת שכר מ=מיסים</span>'}</div></details></div>`;
     if (selN) h += `<div class="au2-bulk"><b>${selN} נבחרו</b><button class="au2-b pri sm" data-au2bulk>✓ לסמן תקין את כל ${selN}</button><button class="au2-b sm" data-au2clr>ניקוי בחירה</button></div>`;
     if (MD()) { h += mdHtml(B, sp) + `</div>`; setTimeout(mdRestore, 0); return h; }   /* 📋 רשימה + ספק (איילת 24.11) */
     const head = all => `<thead><tr><th class="au2-ck">${all ? '<input type="checkbox" data-au2all title="בחירת כל השורות בטבלה" aria-label="בחירת הכל">' : ''}</th><th class="au2-nmh">ספק / שורה</th><th class="au2-okh">אישור</th><th class="au2-cmph" title="החודש שנבדק — מה רשום ברווח והפסד ומה אומר כל מקור">${M[curM]} <small>(נבדק)</small></th>${MS.map(mm => `<th class="au2-mh${mm === curM ? ' cur' : ''}">${M[mm]}</th>`).join('')}<th class="au2-mh cum" title="מתחילת השנה עד ${esc(M[curM])}">מצטבר</th><th>סימנים</th><th>סיבה</th><th class="au2-nth">הערה</th><th></th></tr></thead>`;
     const nc = (MS.length + 7) + 2;
     const RW = it => L2() ? l2Row(it, B.U.cat[it.path]) : rowHtml(it, B.U.cat[it.path], sp, MS), HD = all => L2() ? l2Head(false) : head(all);
     h += `<div class="au2-tw${L2() ? ' l2w' : ''}" id="au2Tw"><table class="au2-t ${L2() ? 'l2' : 'au2-m'}">${HD(true)}<tbody>${B.main.map(RW).join('') || `<tr><td colspan="${nc}" class="au2-none">${(ui.aq || ui.au2T || ui.au2R || ui.aF) ? 'אין שורות שמתאימות לחיפוש / לסינון' : 'אין כאן שורות 🎉'}</td></tr>`}</tbody></table></div>`;
-    if (st !== 'g') {
+    if (!UX_ALL.test(st)) {
       const gL = B.okL.filter(it => B.U.cat[it.path] === 'g'), gN = gL.filter(it => (sureInfo(it) || {}).sure).length, gI = gL.length - gN;
       h += `<details class="au2-ok"${ui.au2GO ? ' open' : ''} id="au2G"><summary><span class="au2-okc">✓</span><b>שורות תקינות (${B.okL.length})</b><small>${gN} תואמות בכל המקורות — ממתינות לאישור${gI ? ` · ${gI} לאישור בשורה` : ''} · ${B.okL.length - gL.length} כבר סומנו</small><span class="au2-sp"></span>${gN ? `<button class="au2-b g sm" data-act="audOkAllSure" title="מסמן תקין את כל השורות שכל המקורות שלהן תואמים">✓ לאשר את כל ${gN} התואמות</button>` : ''}</summary>
         <div class="au2-tw g">${ui.au2GO ? `<table class="au2-t ${L2() ? 'l2' : 'au2-m'}">${HD(false)}<tbody>${B.okL.map(RW).join('') || `<tr><td colspan="${nc}" class="au2-none">אין</td></tr>`}</tbody></table>` : ''}</div></details>`;
@@ -1870,6 +1893,105 @@ body.sideMode td.ed{cursor:default!important}
     setTimeout(restoreScroll, 0);
     return h;
   }
+  /* כפתורי התצוגה החדשים — משנים רק מה מוצג (ui), לא נתונים */
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.au2 [data-uxm],.au2 [data-uxclr]'); if (!t) return;
+    if (t.dataset.uxm) { const x = curM + (+t.dataset.uxm); if (x < 0 || x > 11) return; curM = x; ui.au2M = null; }
+    else { ui.aq = ''; ui.au2T = ''; ui.au2R = ''; ui.aF = ''; }
+    render();
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'uxM') { curM = +e.target.value; ui.au2M = null; render(); } });
+  /* טבלה רחבה נגללת לרוחב בתוך המסגרת — שם «sticky» לא עובד מול הדף, ולכן הכותרת מוזזת עם הגלילה */
+  const uxHead = () => { const w = document.querySelector('.au2 .md-tw'), h = w && w.querySelector('thead'); if (!h) return; let y = 0; if (w.classList.contains('ux-w')) { const tb = document.getElementById('topbar'), b = Math.max(tb && getComputedStyle(tb).position === 'sticky' ? tb.getBoundingClientRect().bottom : 0, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--audTop')) || 0), r = w.getBoundingClientRect(); y = Math.max(0, Math.min(b - r.top, r.height - h.offsetHeight * 2.5)); } h.style.transform = y ? `translateY(${Math.round(y)}px)` : ''; };
+  const uxFit = () => { const w = document.querySelector('.au2 .md-tw'); if (!w) return; const k = (document.querySelector('.md-det h2') || {}).textContent, sv = ui.uxTw && ui.uxTw.k === k ? ui.uxTw : { x: 0 }, x = sv.x; w.onscroll = () => { ui.uxTw = { k, x: w.scrollLeft }; }; w.classList.remove('ux-w'); const t = w.querySelector('table'); if (t && t.offsetWidth > w.clientWidth + 1) { w.classList.add('ux-w'); w.scrollLeft = x; } uxHead(); };
+  window.addEventListener('resize', uxFit); window.addEventListener('scroll', uxHead, { passive: true }); new MutationObserver(uxFit).observe($('#main'), { childList: true });
+  document.addEventListener('toggle', e => { if (e.target.id === 'uxMore') ui.uxMore = e.target.open; }, true);
+  document.addEventListener('keydown', e => {
+    const x = e.target.classList && e.target.classList.contains('md-it') ? e.target : null; if (!x) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); x.click(); setTimeout(() => { const o = document.querySelector('#mdList .md-it.on'); if (o) o.focus({ preventScroll: true }); }, 0); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const L = [...document.querySelectorAll('#mdList .md-it')], n = L[L.indexOf(x) + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) n.focus(); }
+  });
+  /* מעבר בין מסעדות נשאר באותה לשונית ובאותו חודש */
+  window.__plPos = () => ({ t: tab, m: curM });
+  try { const g = window.__PLC && window.__PLC.go; if (g && document.querySelector(`#nav button[data-tab="${CSS.escape(String(g.t))}"]`)) { tab = g.t; if (g.m >= 0 && g.m <= 11) curM = g.m; setTimeout(render, 0); } } catch (x) { }
+  document.head.insertAdjacentHTML('beforeend', `<style id="uxCss">
+@media screen{
+html:has(#main .au2),body:has(#main .au2){background:#f5f1ea!important}body:has(#main .au2) #topbar{background:#fcfaf6!important;opacity:1}body:has(#main .au2) #navMonth{display:none!important}
+.au2{--ap:#5f45a8;--ap2:#4d3790;--aps:#f0ebf7;--apl:#ddd3ea;--ar:#a5352a;--ars:#f8e9e4;--ao:#8a5a0c;--aos:#f8eed9;--ag:#3a6b4a;--ags:#e8f0e6;--al:#e4dccf;--sf:#fcfaf6;--sf2:#f3ede3;--hd:#ebe3d6;--ink:#2a2520;--mut:#6a6158;color:var(--ink);padding-bottom:64px;font-size:14.5px}
+.au2 .ux-hd{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin:0 0 12px}
+.au2 .ux-ti{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.au2 .ux-ti h1{margin:0;font:700 26px/1.15 "Segoe UI",Heebo,Arial,sans-serif;color:var(--ink)}
+.au2 .ux-mo{display:inline-flex;align-items:center;background:var(--sf);border:1px solid var(--al);border-radius:10px;overflow:hidden}
+.au2 .ux-mo button{border:0;background:none;color:var(--ap2);font:inherit;font-size:20px;line-height:1;width:36px;height:38px;cursor:pointer}.au2 .ux-mo button:hover:not([disabled]){background:var(--aps)}.au2 .ux-mo button[disabled]{opacity:.3;cursor:default}
+.au2 .ux-mo select{border:0;background:none;font:700 16px/1 "Segoe UI",Heebo,Arial,sans-serif;color:var(--ink);height:38px;padding:0 6px;cursor:pointer}
+.au2 .ux-as{flex-basis:100%;font-size:13px;color:var(--mut)}
+.au2 .au2-tools{gap:6px}.au2 .au2-b{background:var(--sf);border-color:var(--al);color:var(--ap2)}.au2 .au2-b:hover{background:var(--aps)}.au2 .au2-b.pri{background:var(--ap);border-color:var(--ap);color:#fff}.au2 .au2-b.pri:hover{background:var(--ap2)}.au2 .au2-b.g{background:var(--ag);border-color:var(--ag);color:#fff}.au2 .au2-b.rej{color:var(--ar)}
+/* סיכום — רצועה אחת, כל חלק הוא גם סינון */
+.au2 .ux-sum{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--sf);border:1px solid var(--al);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.au2 .ux-sum button{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;text-align:right;border:0;background:none;font:inherit;color:inherit;padding:10px 16px;cursor:pointer;min-width:0}
+.au2 .ux-sum button:hover{background:var(--sf2)}.au2 .ux-sum b{font-size:25px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;grid-row:1/3}
+.au2 .ux-sum span{font-size:14px;font-weight:700;line-height:1.25}.au2 .ux-sum small{font-size:12.5px;color:var(--mut);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au2 .ux-sum .need b{color:var(--ar)}.au2 .ux-sum .gap b{color:var(--ao)}.au2 .ux-sum .wait b{color:#5a5f6e}.au2 .ux-sum .ok b,.au2 .ux-sum .done b{color:var(--ag)}.au2 .ux-sum .z b{color:#a39a8e}
+.au2 .ux-sum .on{background:var(--hd)}.au2 .ux-sum .on span{color:var(--ink)}
+.au2 .ux-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:12px}
+.au2 .ux-bar input.search{flex:1 1 220px;max-width:340px;height:38px;border:1px solid var(--al);border-radius:10px;background:var(--sf);padding:0 12px;font:inherit;box-sizing:border-box;margin:0}
+.au2 .ux-seg{display:inline-flex;background:var(--hd);border-radius:10px;padding:3px}.au2 .ux-seg button{border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:#4d453c;border-radius:8px;height:32px;padding:0 13px;cursor:pointer;white-space:nowrap}.au2 .ux-seg button.on{background:var(--sf);color:var(--ap2);box-shadow:0 1px 2px rgba(60,45,20,.16)}
+.au2 .au2-sel{height:38px;border:1px solid var(--al);border-radius:10px;background-color:var(--sf);font:inherit;font-size:14px;color:var(--ink)}
+.au2 .ux-more>summary{list-style:none;cursor:pointer;height:38px;display:inline-flex;align-items:center;gap:6px;color:var(--ap2);font-weight:600;font-size:14px;padding:0 6px}.au2 .ux-more>summary::-webkit-details-marker{display:none}.au2 .ux-more>summary::after{content:"▾"}.au2 .ux-more[open]>summary::after{content:"▴"}
+.au2 .ux-more[open]{flex-basis:100%;order:9}.au2 .ux-mb{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:2px 0 4px}.au2 .ux-clr{border:0;background:none;color:var(--ap2);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* רשימת הספקים */
+.au2 .md{grid-template-columns:316px minmax(0,1fr);gap:12px}
+.au2 .md-list,.au2 .md-det{background:var(--sf);border-color:var(--al)}
+.au2 .md-lh{background:var(--hd);color:var(--ink);border:0;padding:10px 14px;font-size:14px;z-index:1}.au2 .md-lh small{font-weight:400;color:var(--mut);font-size:12.5px}
+.au2 .md-it{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:0 10px;height:52px;padding:0 14px;border-bottom:1px solid #eee7dc;align-items:center;box-sizing:border-box}
+.au2 .md-it:hover{background:var(--sf2)}.au2 .md-it.on{background:var(--aps);box-shadow:inset -3px 0 0 var(--ap)}.au2 .md-it:focus-visible{outline:2px solid var(--ap);outline-offset:-2px}
+.au2 .md-it .ux-n{min-width:0}.au2 .md-it b,.au2 .md-it .ux-n small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.au2 .md-it b{color:var(--ink);font-size:14.5px;line-height:1.35}
+.au2 .md-it small{margin:0;font-size:12.5px;line-height:1.35;color:var(--mut)}.au2 .md-it .ux-v{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;color:var(--ao)}
+.au2 .md-dot{background:#a39a8e}.au2 .md-dot.need{background:var(--ar)}.au2 .md-dot.gap{background:#c98a1e}.au2 .md-dot.wait{background:none;box-shadow:inset 0 0 0 2px #868b99}.au2 .md-dot.ok,.au2 .md-dot.done{background:#5b9470}
+.au2 .md-none{padding:22px 16px;color:var(--mut);line-height:1.6}.au2 .md-none b{display:block;color:var(--ink)}
+/* הספק שנבחר */
+.au2 .md-det{padding:16px 18px 18px}.au2 .ux-dh{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.au2 .md-det h2{color:var(--ink);font-size:21px;line-height:1.25}.au2 .md-sub{color:var(--mut);margin:2px 0 10px;font-size:13.5px}
+.au2 .ux-p{display:inline-block;font-size:13px;font-weight:700;border-radius:7px;padding:2px 10px;white-space:nowrap;background:#ece9ee;color:#4f5464}.au2 .ux-p.need{background:var(--ars);color:var(--ar)}.au2 .ux-p.gap{background:var(--aos);color:var(--ao)}.au2 .ux-p.ok,.au2 .ux-p.done{background:var(--ags);color:var(--ag)}
+.au2 .md-ans{border:0;border-radius:8px;padding:8px 12px;margin:0 0 10px;background:var(--sf2)!important;color:var(--ink)!important}.au2 .md-ans.g b{color:var(--ag)}.au2 .md-ans.r b{color:var(--ao)}.au2 .md-ans.r.need b{color:var(--ar)}
+.au2 .md-act.top{margin:0 0 14px}.au2 .md-act .md-ni{background:#fffdfa;border-color:var(--al);height:38px;box-sizing:border-box}
+/* הטבלה */
+.au2 .md-tw{background:none}.au2 table.md-t{background:none!important;border-collapse:separate;border-spacing:0;font-size:14.5px}
+.au2 .md-tw thead{position:sticky;top:var(--audTop,0px);z-index:3}
+.au2 .md-tw thead th,.au2 .md-tw thead th[class]{background:var(--hd);color:#4d453c;font-size:13px;font-weight:700;padding:7px 12px;border:0;text-align:right;position:static}
+.au2 .md-tw thead tr:last-child th{box-shadow:inset 0 -1px 0 #cfc3b1}.au2 .md-tw thead tr:first-child th[rowspan]{box-shadow:inset 0 -1px 0 #cfc3b1;vertical-align:bottom}
+.au2 .md-tw thead tr:first-child th:first-child{border-radius:0 8px 0 0}.au2 .md-tw thead tr:first-child th:last-child{border-radius:8px 0 0 0}
+.au2 .md-tw thead th.hsrc{font-weight:600;color:var(--mut);padding-bottom:0}.au2 .md-tw thead th.hpl,.au2 .md-tw thead th.hpl2{background:#e2d9ec;color:var(--ap2)}.au2 .md-tw thead th.hpl{padding-bottom:0}
+.au2 .md-tw thead th small{color:var(--mut);font-size:12px;font-weight:400}
+.au2 .md-tw tbody td{height:54px;box-sizing:border-box;padding:7px 12px;border-bottom:1px solid #ebe4d8;background:var(--sf);vertical-align:top;line-height:1.4}
+.au2 .md-tw tbody tr:hover td{background:var(--sf2)}.au2 .md-tw tbody tr.cur td{background:#f8f3ea}.au2 .md-tw td.mo{font-size:14.5px}
+.au2 .md-tw tbody td.sx,.au2 .md-tw tbody td.sx.eq{background:var(--sf);font-weight:500}.au2 .md-tw tbody tr:hover td.sx{background:var(--sf2)}.au2 .md-tw tbody tr.cur td.sx{background:#f8f3ea}.au2 .md-tw td.sx.main{font-weight:700}.au2 .md-tw td.sx.na,.au2 .md-tw .na{color:#a0978b}
+.au2 .md-tw tbody td.tot,.au2 .md-tw tbody td.tot.ed:not(.est){background:#f2edf7!important;color:var(--ink);font-size:15px}
+.au2 .md-tw tr.rb td:first-child{box-shadow:inset -3px 0 0 #d9a64a}.au2 .md-tw tr.rm td:first-child{box-shadow:inset -3px 0 0 var(--ar)}
+.au2 .ux-l2{display:flex;align-items:center;gap:6px;min-height:19px;direction:rtl;white-space:nowrap}.au2 .md-tw td.n small,.au2 .md-tw .ux-l2 small{font-size:12px;color:var(--mut);display:inline}.au2 .md-tw td.n.ed small{display:block}
+.au2 .md-tw td.sx small.g,.au2 .md-tw td.n small.pok{color:var(--ag);font-weight:600}.au2 .md-tw td.n small.pbad{color:var(--ar)}
+.au2 .md-tw .md-pk{margin:0;border:0;background:none;color:var(--ap);padding:0;font-size:12.5px;font-weight:600}.au2 .md-tw .md-pk:hover{background:none;color:var(--ap2);text-decoration:underline}
+.au2 .md-s{font-size:13.5px}.au2 .md-s.ok{color:var(--ag)}.au2 .md-s.d{color:var(--ag)}.au2 .md-s.bad{color:var(--ao)}.au2 .md-s.need{color:var(--ar)}.au2 .md-s.na,.au2 .md-s.wait{color:#5a5f6e;font-weight:600}
+.au2 .md-okw{margin:0;gap:6px}.au2 .md-tw .md-okb{margin:0;font-size:12.5px;line-height:1.3;padding:0 8px;background:none;border-color:#b9cdbd;color:var(--ag)}.au2 .md-tw .md-okb:hover{background:var(--ag);color:#fff}.au2 .md-tw .md-okb.bad{border-color:#dfbfb8;color:var(--ar)}.au2 .md-tw .md-okb.bad:hover{background:var(--ar);color:#fff}
+.au2 table.md-t tr .md-okb.un{visibility:visible;border:0;padding:0;color:var(--mut);display:inline}.au2 table.md-t tr .md-okb.un:hover{background:none;color:var(--ap2);text-decoration:underline}
+.au2 table.md-t tfoot td,.au2 table.md-t tfoot td.tot{background:var(--hd)!important;border-top:0;box-shadow:inset 0 1px 0 #cfc3b1;color:var(--ink);padding:9px 12px}.au2 table.md-t tfoot td.tot{background:#e2d9ec!important}.au2 .md-tw table.md-t tfoot td small{color:var(--mut);font-size:12px;display:block;font-weight:400}
+.au2 .md-dd summary{color:var(--ap2)}.au2 .mdx-a{border-bottom:1px dotted #a99f92}.au2 .mdx-a:hover{color:var(--ap2);border-bottom-style:solid}
+.au2 button:focus-visible,.au2 select:focus-visible,.au2 input:focus-visible,.au2 summary:focus-visible{outline:2px solid var(--ap);outline-offset:1px}
+/* טבלה רחבה מהמסך: נגללת בתוך המסגרת, והכותרות ועמודת החודש נשארות */
+.au2 .md-tw.ux-w{overflow-x:auto!important;overflow-y:hidden!important}.au2 .md-tw.ux-w thead{position:relative;top:0}.au2 .md-tw.ux-w tbody td.mo,.au2 .md-tw.ux-w thead tr:first-child th:first-child,.au2 .md-tw.ux-w tfoot td:first-child{position:sticky;right:0;z-index:1}
+/* לפי חודשים */
+.au2 .au2-tw{background:var(--sf);border-color:var(--al)}.au2 table.au2-m th{background:var(--hd);color:#4d453c;border-bottom:1px solid #cfc3b1}.au2 table.au2-m td{border-bottom-color:#ebe4d8;color:var(--ink)}.au2 table.au2-m tbody tr td,.au2 table.au2-m tbody tr:nth-child(even) td{background-color:var(--sf)}
+.au2 table.au2-m tbody tr td.au2-c.st-diff{background:#fbf4e4!important;color:var(--ink)}.au2 table.au2-m tbody tr td.au2-c.st-diff.big{background:#f6e8c9!important;font-weight:700}.au2 table.au2-m tbody tr td.au2-c.st-miss,.au2 table.au2-m tbody tr td.au2-c.st-uk{background:var(--ars)!important;color:var(--ar)}.au2 .au2-dfm,.au2 .au2-clx.df b,.au2 .au2-sl2 .df,.au2 .au2-c .df{color:var(--ao)!important}.au2 .au2-clx.gap.df{background:#f8eed9}.au2 .lg.diff{background:#f6e8c9;border-color:#dfc58c}.au2 .lg.miss{background:var(--ars);border-color:#dfbfb8}.au2 table.au2-m tbody tr.sel td:not(.au2-c){background-color:var(--aps)}.au2 table.au2-m th.cum{background:#e6ddcf}
+.au2 details.au2-ok{background:var(--ags);border-color:#cfdccd}
+}
+@media screen and (min-width:1001px) and (max-width:1300px){.au2 .md{grid-template-columns:264px minmax(0,1fr)}.au2 .md-tw thead th,.au2 .md-tw tbody td,.au2 table.md-t tfoot td{padding-inline:8px!important}.au2 .ux-sum button{padding:9px 10px;column-gap:8px}}
+@media screen and (max-width:1000px){.au2 .md{display:block}.au2 .md-list{position:static;max-height:286px;margin-bottom:12px}.au2 .ux-sum{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (max-width:600px){.au2 .ux-sum button{padding:8px 10px;column-gap:7px}.au2 .ux-sum b{font-size:20px}.au2 .ux-sum span{font-size:13px}.au2 .ux-sum small{display:none}.au2 .ux-bar input.search{max-width:none;flex-basis:100%}.au2 .ux-seg{width:100%}.au2 .ux-seg button{flex:1;padding:0 4px;height:40px}.au2 .md-det{padding:12px}.au2 .md-act .md-ni{flex-basis:100%;order:3}.au2 .ux-mo button{width:44px;height:44px}.au2 .au2-tools{flex-wrap:wrap}}
+/* חלון הפירוט — אותם גוונים, סיכום קבוע בתחתית */
+@media screen{#mdxOv{background:rgba(42,34,24,.42)}#mdxOv .mdx{background:#f8f4ee;color:#2a2520}#mdxOv .mdx-hd{background:#ebe3d6;border-bottom:0}#mdxOv h3,#mdxOv h4{color:#2a2520}#mdxOv .mdx-k,#mdxOv .mdx-v small,#mdxOv small,#mdxOv .mdx-load{color:#6a6158}#mdxOv .mdx-v b{color:#2a2520}#mdxOv .mdx-v b.gap{color:#8a5a0c}
+#mdxOv .mdx-x{background:#fcfaf6;border-color:#d8cdbc;color:#2a2520}#mdxOv table.mdx-t{background:#fcfaf6;border-color:#e4dccf}#mdxOv .mdx-t th{background:#efe8dc;color:#4d453c}#mdxOv .mdx-t td{border-top-color:#ebe4d8}#mdxOv .mdx-t tfoot td{background:#efe8dc;border-top:1px solid #cfc3b1}#mdxOv .mdx-t tfoot tr.l td{border-top-color:#e4dccf}#mdxOv .mdx-t tr.sub td,#mdxOv .mdx-no{color:#574e45}#mdxOv .mdx-t tr.sub.hd td{background:#f3ede3;border-top-color:#e4dccf}#mdxOv .mdx-t tr.off td,#mdxOv .mdx-na{color:#776e64}
+#mdxOv .mdx-pt{background:#efe8dc}#mdxOv .mdx-pt.me{background:#e2d9ec}#mdxOv .mdx-doc{color:#4d3790!important}#mdxOv .mdx-ft{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:11px 20px;background:#ebe3d6;font-size:14px}#mdxOv .mdx-ft .mdx-tie{margin:0;flex:1}#mdxOv .mdx-ft .mdx-tie b{margin:0}#mdxOv .mdx-ft>b{font-size:16px;white-space:nowrap}#mdxOv .mdx-ft>span{flex:1;color:#574e45}#mdxOv .mdx-ft .mdx-c2{height:36px;padding:0 18px;border:0;border-radius:9px;background:#5f45a8;color:#fff;font:inherit;font-weight:700;cursor:pointer}}
+@media screen and (max-width:760px){#mdxOv .mdx-t tr{border-top-color:#e4dccf}#mdxOv .mdx-t tfoot tr:last-child{background:#efe8dc}#mdxOv .mdx-ft{padding:9px 14px}#mdxOv .mdx-ft .mdx-c2{height:44px}}
+</style>`);
   /* המיקום בטבלה נשמר גם אחרי פעולה שמציירת מחדש */
   document.addEventListener('scroll', e => { const t = e.target; if (t && t.id === 'au2Tw') { ui.au2Sc = [t.scrollTop, t.scrollLeft]; } }, true);
   function restoreScroll() {
@@ -2089,7 +2211,7 @@ ${q}`)) { e.stopImmediatePropagation(); e.preventDefault(); }
 
   document.head.insertAdjacentHTML('beforeend', `<style id="au2Css">
 .au2{--ap:#6d28d9;--ap2:#5b21b6;--aps:#f4f0ff;--apl:#e7e0f7;--ar:#b42318;--ars:#fdeeec;--ao:#b45309;--aos:#fff4e5;--ag:#15803d;--ags:#ecf8ef;--al:#ebe7f3;color:#1f1a2e}
-.au2-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:2px 0 12px}.au2-top h1{margin:0;font-size:22px;font-weight:800;color:#1f1a2e}.au2-sub{font-size:13px;color:#6b6480;margin-top:2px}
+.au2-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:2px 0 12px}.au2-top h1{margin:0;font-size:22px;font-weight:700;color:#1f1a2e}.au2-sub{font-size:13px;color:#6b6480;margin-top:2px}
 .au2-tools{display:flex;gap:8px;align-items:center}
 .au2-kpis{display:grid;grid-template-columns:1.1fr repeat(3,1fr);gap:10px;margin-bottom:12px}
 .au2-k{display:flex;flex-direction:column;gap:2px;text-align:right;border:1px solid var(--al);border-radius:12px;padding:10px 14px;background:#fff;font:inherit;color:inherit;min-width:0}
@@ -2127,7 +2249,7 @@ details.au2-ok{margin-top:12px;border:1px solid #cfe9d6;background:var(--ags);bo
 details.au2-ok>summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:9px 12px;list-style:none}details.au2-ok>summary::-webkit-details-marker{display:none}
 details.au2-ok>summary::after{content:'▾';color:var(--ag);font-size:14px}details.au2-ok[open]>summary::after{content:'▴'}
 details.au2-ok summary b{color:var(--ag)}details.au2-ok summary small{color:#4a6b55;font-size:12px}
-.au2-okc{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ag);color:#fff;font-weight:800;font-size:13px}
+.au2-okc{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ag);color:#fff;font-weight:700;font-size:13px}
 details.au2-ok table.au2-t{background:#fff;border-radius:0 0 12px 12px}
 .au2-b{border:1px solid var(--apl);background:#fff;color:var(--ap2);border-radius:9px;padding:7px 14px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .au2-b:hover{background:var(--aps)}.au2-b.sm{padding:4px 10px;font-size:12.5px}.au2-b.pri{background:var(--ap);border-color:var(--ap);color:#fff}.au2-b.pri:hover{background:var(--ap2)}
@@ -2141,13 +2263,13 @@ details.au2-ok table.au2-t{background:#fff;border-radius:0 0 12px 12px}
 .au2-al{border-radius:10px;padding:9px 12px;font-size:13px;border:1px solid}.au2-al b{display:block;font-size:14.5px;margin-bottom:2px}
 .au2-al.r{background:var(--ars);border-color:#f6cfc9;color:#7a271a}.au2-al.r b{color:var(--ar)}.au2-al.o{background:var(--aos);border-color:#f5d9ae;color:#7a4a0c}.au2-al.o b{color:var(--ao)}.au2-al.g{background:var(--ags);border-color:#bfe3c8;color:#24573a}.au2-al.g b{color:var(--ag)}
 .au2-cmp{display:grid;grid-template-columns:1fr 34px 1fr;gap:6px;align-items:stretch}
-.au2-cd{border:1px solid var(--al);border-radius:10px;padding:8px 10px;min-width:0}.au2-ch{font-size:12.5px;font-weight:800;color:#3b3352;margin-bottom:6px}
+.au2-cd{border:1px solid var(--al);border-radius:10px;padding:8px 10px;min-width:0}.au2-ch{font-size:12.5px;font-weight:700;color:#3b3352;margin-bottom:6px}
 .au2-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ap);font-size:18px;text-align:center}.au2-mid small{font-size:10.5px;color:var(--ar);line-height:1.3}.au2-mid small b{direction:ltr;display:inline-block}
 .au2-kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0;border-bottom:1px dashed #efebf6}.au2-kv span{color:#7a7390}.au2-kv b{font-weight:600;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.au2-big{font-size:15px;font-weight:800!important;direction:ltr;font-variant-numeric:tabular-nums}
+.au2-big{font-size:15px;font-weight:700!important;direction:ltr;font-variant-numeric:tabular-nums}
 .au2-sr{padding-bottom:4px}.au2-sd{font-size:12px;color:#5d5675;padding:2px 0 0}.au2-doc{font-size:11.5px;color:#6b6480}.au2-doc a{text-decoration:none}
 .au2-ok{color:var(--ag);font-weight:600}.au2-bad{color:var(--ar);font-weight:700}
-.au2-sg,.au2-nt{border:1px solid var(--al);border-radius:10px;padding:8px 10px}.au2-sh{font-size:13px;font-weight:800;color:#3b3352;margin-bottom:6px}.au2-sh small{font-weight:600;color:#6b6480;margin-inline-start:6px}
+.au2-sg,.au2-nt{border:1px solid var(--al);border-radius:10px;padding:8px 10px}.au2-sh{font-size:13px;font-weight:700;color:#3b3352;margin-bottom:6px}.au2-sh small{font-weight:600;color:#6b6480;margin-inline-start:6px}
 .au2-so{display:flex;align-items:center;gap:8px;border:1px solid #efebf6;border-radius:9px;padding:6px 8px;margin-top:5px;cursor:pointer}.au2-so.on{border-color:var(--ap);background:var(--aps)}.au2-so input{accent-color:var(--ap)}
 .au2-sl{flex:1;min-width:0;display:flex;flex-direction:column}.au2-sl small{font-size:11.5px;color:#6b6480}.au2-sv{direction:ltr;font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
 .au2-pc{font-size:11.5px;font-weight:700;border-radius:10px;padding:1px 8px;background:#f1f0f4;color:#5d5675;white-space:nowrap}.au2-pc.hi{background:var(--ags);color:var(--ag)}
@@ -2162,7 +2284,7 @@ details.au2-ok table.au2-t{background:#fff;border-radius:0 0 12px 12px}
 .au2.pnopen .au2-tw{margin-left:min(520px,40vw)}
 .au2-tw.g{max-height:70vh;border:0;border-radius:0 0 12px 12px}
 table.au2-m{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
-table.au2-m th{position:sticky;top:0;z-index:3;background:#f3f0fa;color:#3b3352;font-size:12.5px;font-weight:800;text-align:right;padding:8px 8px;border-bottom:2px solid #ddd5ee;white-space:nowrap}
+table.au2-m th{position:sticky;top:0;z-index:3;background:#f3f0fa;color:#3b3352;font-size:12.5px;font-weight:700;text-align:right;padding:8px 8px;border-bottom:2px solid #ddd5ee;white-space:nowrap}
 table.au2-m td{padding:5px 8px;border-bottom:1px solid #ece8f3;vertical-align:middle;text-align:right;background:#fff;color:#1f1a2e}
 table.au2-m tbody tr:nth-child(even) td{background:#fcfbfe}
 table.au2-m td.au2-ck,table.au2-m th.au2-ck{position:sticky;right:0;z-index:2;width:28px;min-width:28px}table.au2-m th.au2-ck{z-index:4}
@@ -2172,10 +2294,10 @@ table.au2-m th.au2-mh{text-align:left;direction:rtl;min-width:84px}table.au2-m t
 table.au2-m td.au2-c{direction:ltr;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums;cursor:pointer;min-width:84px;position:relative}
 table.au2-m td.au2-c:hover{outline:2px solid #c9b8f3;outline-offset:-2px}
 table.au2-m td.au2-c.cur{background:#f7f3ff;font-weight:700}table.au2-m tbody tr:nth-child(even) td.au2-c.cur{background:#f4effe}
-table.au2-m td.au2-c.st-diff{background:#fdeeec!important;color:#9b2c1f}table.au2-m td.au2-c.st-diff.big{background:#fbdcd7!important;font-weight:800}
+table.au2-m td.au2-c.st-diff{background:#fdeeec!important;color:#9b2c1f}table.au2-m td.au2-c.st-diff.big{background:#fbdcd7!important;font-weight:700}
 table.au2-m td.au2-c.st-miss,table.au2-m td.au2-c.st-uk{background:#fff3e0!important;color:#8a4b08}
 table.au2-m td.au2-c.csel{outline:2px solid var(--ap)!important;outline-offset:-2px}
-.au2-z{color:#b9b3c8}.au2-c i{font-style:normal;font-size:10.5px;margin-left:4px}.au2-okm{color:#3f9a5c}.au2-dfm{color:#b42318;font-weight:800}.au2-mk{color:#fff;background:#3f9a5c;border-radius:50%;padding:0 3px;font-size:9.5px!important;font-style:normal}
+.au2-z{color:#b9b3c8}.au2-c i{font-style:normal;font-size:10.5px;margin-left:4px}.au2-okm{color:#3f9a5c}.au2-dfm{color:#b42318;font-weight:700}.au2-mk{color:#fff;background:#3f9a5c;border-radius:50%;padding:0 3px;font-size:9.5px!important;font-style:normal}
 table.au2-m td.au2-cum{direction:ltr;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700;background:#f8f7fb;color:#3b3352;min-width:96px}
 table.au2-m td.au2-chk{white-space:nowrap}.au2-chk .bd-ch{font-size:11px}
 table.au2-m td.au2-why{white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
@@ -2184,15 +2306,15 @@ table.au2-m td.au2-ntc{min-width:170px;max-width:220px;white-space:nowrap}.au2-n
 tr.au2-r.sel td{background:#f1ebff!important}tr.au2-r.sel td.au2-c.st-diff{background:#f6d9d4!important}tr.au2-r.r-d td{color:#5d5675}
 .au2-pn{position:fixed;left:10px;top:calc(var(--audTop,0px) + 8px);bottom:10px;width:min(510px,39vw);max-height:none;z-index:30;box-shadow:0 10px 34px rgba(50,30,100,.18)}
 .au2-mt{display:flex;flex-wrap:wrap;gap:4px}.au2-mt button{border:1px solid var(--al);background:#fff;border-radius:8px;padding:2px 8px;font:inherit;font-size:12px;cursor:pointer;color:#3b3352}
-.au2-mt button.st-diff{background:#fdeeec;border-color:#f2c6bf;color:#9b2c1f}.au2-mt button.st-ok{background:#ecf8ef;border-color:#bfe3c8}.au2-mt button.st-miss,.au2-mt button.st-uk{background:#fff3e0}.au2-mt button.on{outline:2px solid var(--ap);font-weight:800}
+.au2-mt button.st-diff{background:#fdeeec;border-color:#f2c6bf;color:#9b2c1f}.au2-mt button.st-ok{background:#ecf8ef;border-color:#bfe3c8}.au2-mt button.st-miss,.au2-mt button.st-uk{background:#fff3e0}.au2-mt button.on{outline:2px solid var(--ap);font-weight:700}
 table.au2-edt{border-collapse:collapse;margin-top:6px;width:100%}table.au2-edt td.au2-ed{border:1px dashed #c9b8f3;border-radius:8px;padding:5px 8px;cursor:pointer;direction:ltr;text-align:left;font-weight:700;background:#faf8ff}table.au2-edt td.au2-ed span{font-size:11.5px;color:var(--ap2);font-weight:600}table.au2-edt td.au2-ed input{width:100%;font:inherit;direction:ltr}
 @media(max-width:1100px){.au2.pnopen .au2-tw{margin-left:0}.au2-pn{width:min(520px,94vw)}}
 
 table.au2-m td.au2-c{min-width:104px;vertical-align:top;padding-top:6px}
 .au2-pl{font-size:13.5px}.au2-sl2{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1px 6px;margin-top:2px;font-size:10.8px;font-weight:500;color:#5d5675;direction:rtl}
-.au2-sl2 span{white-space:nowrap}.au2-sl2 .ok{color:#2f7d4f}.au2-sl2 .df{color:#b42318;font-weight:800}
+.au2-sl2 span{white-space:nowrap}.au2-sl2 .ok{color:#2f7d4f}.au2-sl2 .df{color:#b42318;font-weight:700}
 table.au2-m td.au2-c.st-diff .au2-sl2 .ok{color:#2f7d4f}
-.au2-okb2{border:1px solid #c9b8f3;background:#fff;color:var(--ap2);border-radius:8px;padding:2px 9px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;margin-inline-end:6px;white-space:nowrap}
+.au2-okb2{border:1px solid #c9b8f3;background:#fff;color:var(--ap2);border-radius:8px;padding:2px 9px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;margin-inline-end:6px;white-space:nowrap}
 .au2-okb2:hover{background:var(--ap);color:#fff;border-color:var(--ap)}.au2-okb2.g{background:#ecf8ef;border-color:#9fd0ad;color:#15803d}.au2-okb2.g:hover{background:#15803d;color:#fff}
 .au2-done{font-size:12px;font-weight:700;color:#15803d;margin-inline-end:4px}.au2-un{border:1px solid var(--al);background:#fff;border-radius:6px;cursor:pointer;font-size:11px;padding:0 5px;margin-inline-end:6px}
 #audOv .aud-modal.au2big{width:min(80vw,1500px)!important;min-height:84vh;padding:0 18px 10px!important;font-size:14px}
@@ -2201,7 +2323,7 @@ table.au2-m td.au2-c.st-diff .au2-sl2 .ok{color:#2f7d4f}
 #audOv .au2big table.aud-ht th,#audOv .au2big table.aud-ht td{font-size:13.5px;padding:5px 8px;vertical-align:top}
 #audOv .au2big table.aud-ht thead th{position:sticky;top:52px;z-index:2;background:#f3f0fa}
 #audOv .au2big tr.au2-hm>td{background:#f1ebff!important;box-shadow:inset 0 2px 0 #c9b8f3,inset 0 -2px 0 #c9b8f3}
-#audOv .au2big .aud-df,#audOv .au2big .hdf-d{font-weight:800}
+#audOv .au2big .aud-df,#audOv .au2big .hdf-d{font-weight:700}
 td.au2-invc{min-width:240px;max-width:380px;white-space:normal}.au2-inv{font-size:12.5px;margin:1px 0;color:#2b2540}.au2-inv a.aud-doc{font-size:16px;text-decoration:none}.au2-inv.cc{color:#4a5a6b}
 .au2-noinv{font-size:12px;color:#b45309;background:#fff4e5;border-radius:6px;padding:1px 6px}
 #audOv .au2big .am-foot{gap:10px;padding:10px 0 8px}#audOv .au2big .am-foot .btn{font-size:14px;padding:8px 16px}
@@ -2209,19 +2331,19 @@ td.au2-invc{min-width:240px;max-width:380px;white-space:normal}.au2-inv{font-siz
 #audOv .au2big .am-foot [data-act="rowNotPL"],#audOv .au2big .am-foot [data-act="ukOk"]{color:#b42318;border-color:#f2c6bf}
 
 table.au2-m td.au2-cmpx{cursor:pointer;border-inline-end:2px solid #e4dcf7;min-width:200px;max-width:240px;background:#fbfaff;border-inline-start:2px solid #e4dcf7;vertical-align:top;padding:5px 9px}
-table.au2-m th.au2-cmph small{font-weight:600;color:#6b5aa6}table.au2-m th.au2-cmph,table.au2-m th.au2-okh{background:#efe9fb;color:#3b2a74;font-weight:800}
+table.au2-m th.au2-cmph small{font-weight:600;color:#6b5aa6}table.au2-m th.au2-cmph,table.au2-m th.au2-okh{background:#efe9fb;color:#3b2a74;font-weight:700}
 .au2-clx{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.55;white-space:nowrap}
 .au2-clx span{color:#4b4463}.au2-clx b{font-variant-numeric:tabular-nums;direction:ltr;font-weight:700;color:#221c33}
 .au2-clx.pl{border-bottom:1px dashed #d9d0ef;margin-bottom:2px;padding-bottom:1px}.au2-clx.pl span,.au2-clx.pl b{font-weight:700;color:#2b1d63}
-.au2-clx.ok b{color:#1d7a43}.au2-clx i{font-style:normal;color:#1d7a43;font-weight:800}
-.au2-clx.df b{color:#b42318;font-weight:800}.au2-clx.pl.df b{font-size:12px}
+.au2-clx.ok b{color:#1d7a43}.au2-clx i{font-style:normal;color:#1d7a43;font-weight:700}
+.au2-clx.df b{color:#b42318;font-weight:700}.au2-clx.pl.df b{font-size:12px}
 .au2-clx.gap{border-top:1px solid #e4dcf7;margin-top:2px;padding-top:1px}.au2-clx.gap span{font-weight:700;color:#2b1d63}.au2-clx.gap.df{background:#fff1ef;border-radius:5px;padding:1px 4px}
 .au2-clx.none{color:#8a7f9f;font-size:12px;justify-content:flex-start}
 table.au2-m td.au2-okx{min-width:118px;text-align:center;vertical-align:middle;background:#fbfaff;border-inline-end:2px solid #e4dcf7}
-.au2-bigok{display:block;width:104px;margin:0 auto;border:0;border-radius:10px;background:var(--ap,#6d28d9);color:#fff;font:inherit;font-size:15.5px;font-weight:800;padding:9px 6px;cursor:pointer;box-shadow:0 2px 6px rgba(109,40,217,.28)}
+.au2-bigok{display:block;width:104px;margin:0 auto;border:0;border-radius:10px;background:var(--ap,#6d28d9);color:#fff;font:inherit;font-size:15.5px;font-weight:700;padding:9px 6px;cursor:pointer;box-shadow:0 2px 6px rgba(109,40,217,.28)}
 .au2-bigok:hover{filter:brightness(1.1)}.au2-bigok.g{background:#15803d;box-shadow:0 2px 6px rgba(21,128,61,.28)}
 .au2-bigok.uk{background:#fff;color:#b42318;border:2px solid #f2c6bf;box-shadow:none;font-size:13.5px}
-.au2-bigdone{font-size:15px;font-weight:800;color:#15803d;margin-bottom:3px}
+.au2-bigdone{font-size:15px;font-weight:700;color:#15803d;margin-bottom:3px}
 
 .au2-bigok.no{background:#fff;color:#b42318;border:2px solid #f2b8ae;box-shadow:none;font-size:14px;padding:5px 4px;line-height:1.25}
 .au2-bigok.no small{display:block;font-size:10.5px;font-weight:600;color:#8a3b30}
@@ -2229,19 +2351,19 @@ table.au2-m td.au2-okx{min-width:118px;text-align:center;vertical-align:middle;b
 .au2-ukx{display:block;width:104px;margin:4px auto 0;border:1px solid #c9b8f3;background:#fff;color:#4c2a9e;border-radius:8px;font:inherit;font-size:12px;font-weight:700;padding:3px 4px;cursor:pointer;white-space:nowrap}
 .au2-ukx:hover{background:#f1ebff}
 
-.au2-spl{font-style:normal;font-size:10.5px;font-weight:800;color:#5b21b6;background:#efe7ff;border-radius:5px;padding:0 3px;margin-inline-start:3px;white-space:nowrap}
+.au2-spl{font-style:normal;font-size:10.5px;font-weight:700;color:#5b21b6;background:#efe7ff;border-radius:5px;padding:0 3px;margin-inline-start:3px;white-space:nowrap}
 .au2-splb{background:#f5f0ff;border:1px solid #d9caf7;border-radius:10px;padding:8px 12px;margin:6px 0 8px;font-size:13.5px;color:#2b1d63;line-height:1.7}
 .au2-splb small{display:block;color:#5d5675;font-size:12px}
-.au2-splok{color:#15803d;font-weight:800}.au2-splno{color:#b45309;font-weight:800}
-.au2-splt{font-size:11.5px;font-weight:800;color:#5b21b6;margin-top:2px;white-space:nowrap}
-.au2-splh{display:inline-block;margin-inline-start:8px;font-size:12.5px;font-weight:800;color:#5b21b6;background:#efe7ff;border:1px solid #d9caf7;border-radius:999px;padding:1px 9px;vertical-align:middle}
+.au2-splok{color:#15803d;font-weight:700}.au2-splno{color:#b45309;font-weight:700}
+.au2-splt{font-size:11.5px;font-weight:700;color:#5b21b6;margin-top:2px;white-space:nowrap}
+.au2-splh{display:inline-block;margin-inline-start:8px;font-size:12.5px;font-weight:700;color:#5b21b6;background:#efe7ff;border:1px solid #d9caf7;border-radius:999px;padding:1px 9px;vertical-align:middle}
 
 #audOv tfoot.au2-sum td{background:#f5f0ff;border-top:2px solid #d9caf7;font-size:13.5px;padding:6px 8px;vertical-align:middle}
 #audOv tfoot.au2-sum tr.ytd td{background:#ede5ff}
 #audOv tfoot.au2-sum tr.hint td{background:#fbfaff;color:#6b5aa6;font-size:12.5px;border-top:2px solid #d9caf7}
-#audOv tfoot.au2-sum td.au2-sl{font-weight:800;color:#2b1d63;white-space:normal;min-width:150px}
-#audOv tfoot.au2-sum .au2-sok{color:#15803d;font-weight:800;font-size:12px;white-space:nowrap}
-#audOv .au2-spl{font-size:11px;color:#6b6480;font-weight:600;margin-top:2px;white-space:nowrap}#audOv tfoot.au2-sum .au2-sdf{color:#b42318;font-weight:800;font-size:12px;background:#fff1ef;border-radius:5px;padding:0 4px;white-space:nowrap}
+#audOv tfoot.au2-sum td.au2-sl{font-weight:700;color:#2b1d63;white-space:normal;min-width:150px}
+#audOv tfoot.au2-sum .au2-sok{color:#15803d;font-weight:700;font-size:12px;white-space:nowrap}
+#audOv .au2-spl{font-size:11px;color:#6b6480;font-weight:600;margin-top:2px;white-space:nowrap}#audOv tfoot.au2-sum .au2-sdf{color:#b42318;font-weight:700;font-size:12px;background:#fff1ef;border-radius:5px;padding:0 4px;white-space:nowrap}
 input.au2-sm{accent-color:#6d28d9;width:15px;height:15px;vertical-align:middle;cursor:pointer}
 </style>`);
 })();
@@ -2822,11 +2944,16 @@ function open(rest){
     PEEK={}; Object.keys(docs).forEach(function(k){ PEEK[k]={stamp:docs[k].stamp}; });
     VIEW=g.can_edit===false;   /* צפייה בלבד (pl_users.can_edit) — השרת כבר שלח את הנתונים במצב «לצפייה בלבד» וחוסם שמירה */
     var html=patch(build(rest==='asa'?asaWords(g.code):g.code,docs));
-    window.__PLC_BRIDGE={handle:makeHandle(),rest:rest,openDoc:openDoc,xlsDocs:xlsDocs,view:VIEW,srcInfo:function(vs){ return rpc('pl_src_info',{p_rest:rest,p_vendors:vs}); }};   /* srcInfo — קריאה בלבד: מתי נקבע קיבוע ומתי נקלטו חשבוניות (25.12.2026) */
+    var go=null; try{ go=JSON.parse(sessionStorage.getItem('pnl-go')||'null'); sessionStorage.removeItem('pnl-go'); }catch(_){}
+    window.__PLC_BRIDGE={go:go,handle:makeHandle(),rest:rest,openDoc:openDoc,xlsDocs:xlsDocs,view:VIEW,srcInfo:function(vs){ return rpc('pl_src_info',{p_rest:rest,p_vendors:vs}); }};   /* srcInfo — קריאה בלבד: מתי נקבע קיבוע ומתי נקלטו חשבוניות (25.12.2026) */
     if(VIEW) $('back').classList.add('hid');
     document.title=(g.title||'רווח והפסד')+' · ענן';
     $('rsel').innerHTML=a.map(function(x){ return '<option value="'+esc(x.rest)+'"'+(x.rest===rest?' selected':'')+'>'+esc(NAMES[x.rest]||x.rest)+'</option>'; }).join('');
-    $('rsel').onchange=function(){ location.search='?r='+encodeURIComponent(this.value); };
+    /* מעבר למסעדה אחרת — נשארים באותה לשונית ובאותו חודש (25.12.2026) */
+    var goR=function(x){ if(x===rest) return; try{ var w=$('fr')&&$('fr').contentWindow, p=w&&w.__plPos&&w.__plPos(); if(p) sessionStorage.setItem('pnl-go',JSON.stringify(p)); }catch(_){} location.search='?r='+encodeURIComponent(x); };
+    $('rsel').onchange=function(){ goR(this.value); };
+    $('rtabs').innerHTML=a.length>1?a.map(function(x){ return '<button type="button" data-r="'+esc(x.rest)+'"'+(x.rest===rest?' aria-current="page"':'')+'>'+esc(NAMES[x.rest]||x.rest)+'</button>'; }).join(''):'';
+    $('rtabs').onclick=function(e){ var b=e.target.closest('button'); if(b) goR(b.dataset.r); };
     $('bar').classList.remove('hid');
     var u=(docs.data||{}).updated_by, at=(docs.data||{}).updated_at;
     setSt((VIEW?'👁 צפייה בלבד':'☁ בענן')+(at?' · עודכן '+new Date(at).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})+(u?' ('+u+')':''):''),'ok');
