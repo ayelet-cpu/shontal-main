@@ -2509,12 +2509,12 @@ G.PLCTL={flat,diff};
   /* «חסר מסמך»: נסגר לבד רק כשהמסמכים באותה שורה ובאותו חודש שווים לסכום הרשום עד האגורה. כל הבדל = נשאר פתוח ומחכה להחלטה */
   function cNdSt(x) {
     const p = x.key, mm = x.m, it = mctx(mm).byP[p] || { path: p }, PS = PSof(p), tot = r2(PS.reduce((t, q) => t + ((mctx(mm).byP[q] || {}).val || 0), 0)), L = cMonthDocs(p, mm), sum = r2(L.reduce((t, d) => t + d[3], 0));
-    const g = cGap(Object.assign({}, it, { path: p, uk: null }), mm, tot, { l: 'שונטל', v: sum }) || { L: [], e: 0, open: tot - sum }, has = r2(sum + g.e), inc = g.L.some(y => y.detail.status === 'accepted' || y.detail.moved || y.detail.type === 'split');
+    const g = cGap(Object.assign({}, it, { path: p, uk: null }), mm, tot, { l: 'שונטל', v: sum }) || { L: [], e: 0, open: tot - sum }, has = r2(sum + g.e), inc = g.L.some(y => (y.detail.status === 'accepted' || y.detail.moved || y.detail.type === 'split') && cPhase(y) !== 'gone'), stale = g.L.some(y => cPhase(y) === 'changed');
     const sig = JSON.stringify([tot, has, L.map(cKey).sort()]), o = { tot, sum: has, d: r2(tot - has), L, sig, it }, f = x.detail.fin;
     if (x.detail.status === 'done') { if (f && f.sig === sig) return Object.assign(o, { st: 'done' }); o.re = 1; }
     if (!L.length && !inc) return Object.assign(o, { st: 'wait', oth: cNdOther(p, mm, tot) });
     const pro = L.filter(d => /עסקה|משלוח|הצעת|הזמנה|פרופורמה/.test(d[4] || '') && !cOut(cDecOf(p, mm, d))), un = g.L.some(y => cPhase(y) === 'changed' || (cPhase(y) === 'same' && (/^(amount|other)$/.test(y.detail.type) || y.detail.ded === 'unknown')));
-    return Object.assign(o, { pro: pro.length, un, st: Math.abs(o.d) < 0.005 && Math.abs(tot) >= 0.005 && !pro.length && !un ? 'ok' : 'diff' });
+    return Object.assign(o, { pro: pro.length, un, stale, st: Math.abs(o.d) < 0.005 && Math.abs(tot) >= 0.005 && !pro.length && !un ? 'ok' : 'diff' });
   }
   /* אותו ספק ואותו סכום, אבל בחודש או בשורה אחרים — רמז בלבד, לא סוגר */
   function cNdOther(p, mm, tot) {
@@ -2649,7 +2649,7 @@ G.PLCTL={flat,diff};
       if (md === 'manual' && !mt) return cErr(o, 'צריך לבחור את סוג הסיבה.'); if (md !== 'source' && why.length < 3) return cErr(o, 'צריך לכתוב הסבר.');
       if (cl.length && !o.querySelector('[data-cl]').checked) return cErr(o, 'זה חודש קודם — צריך לסמן את התיבה.');
       cErr(o, ''); const srcs = A.length ? cSrcs(c0.p, c0.m).o : {};
-      cCommit({ need, rs: x => x.au ? (x.au.st === 'ok' ? { type: 'match', reason: 'תואם למקור' } : { type: 'explained', reason: why || 'אושר יחד עם הסכום' }) : md === 'source' && cCell(x.k) ? { type: 'source', reason: '', src: { l: s.l, v: typeof x.a === 'number' ? x.a : s.v, tot: s.v }, srcs } : md === 'manual' && cCell(x.k) ? { type: 'manual', mtype: mt, reason: why, srcs } : { type: undoing ? 'undo' : 'struct', reason: why || (s ? 'לפי ' + s.l : 'שינוי יחד עם הסכום'), ref: undoing ? ((CS.log.find(z => z.key === x.k) || {}).seq) : undefined } }, b, o);
+      cCommit({ need, rs: x => x.au ? (x.au.st === 'ok' ? { type: 'match', reason: 'תואם למקור' } : { type: 'explained', reason: why || 'אושר יחד עם הסכום' }) : md === 'source' && cCell(x.k) ? { type: 'source', reason: '', src: { l: s.l, v: cEv(x.a), tot: s.v }, srcs } : md === 'manual' && cCell(x.k) ? { type: 'manual', mtype: mt, reason: why, srcs } : { type: undoing ? 'undo' : 'struct', reason: why || (s ? 'לפי ' + s.l : 'שינוי יחד עם הסכום'), ref: undoing ? ((CS.log.find(z => z.key === x.k) || {}).seq) : undefined } }, b, o);
     };
   }
   async function cQuiet() { for (let i = 0; i < 100 && autoBusy; i++) await new Promise(r => setTimeout(r, 100)); clearTimeout(autoT); if (autoBusy) throw new Error('שמירה קודמת עוד לא הסתיימה'); }
@@ -2768,7 +2768,7 @@ G.PLCTL={flat,diff};
   function cNdDecide(dec) {
     const x = CS.decs.find(z => z.dec === dec); if (!x) return; const z = cNdSt(x), can = z.L.length && Math.abs(z.d) >= 0.005 && !z.pro && !z.un && PSof(x.key).length === 1;
     const o = cOpen('חסר מסמך — הגיע מסמך שלא תואם', `<div class="c-doc"><b>${esc(x.label)}</b><span>${M[x.m]}</span></div><div class="c-tw"><table class="c-t"><thead><tr><th>רשום ברווח והפסד</th><th class="n">במסמכים שהגיעו</th><th class="n">הפרש</th></tr></thead><tbody><tr><td><b>${cMoney(z.tot)}</b></td><td class="n">${cMoney(z.sum)}</td><td class="n"><b>${cMoney(z.d)}</b></td></tr></tbody></table></div>${z.L.map(d => `<p class="c-no">${esc(d[4] || 'מסמך')} ${esc(d[1])} · ${dmy(d[2])} · ₪${cMoney(d[3])}</p>`).join('')}${z.pro ? '<p class="c-warn">הגיע חשבון עסקה. הוא לא מחליף חשבונית.</p>' : ''}
-      <fieldset class="c-q"><legend>מה נכון?</legend><label><input type="radio" name="nx" value="wait"> עוד חסר מסמך — להשאיר פתוח</label>${can ? '<label><input type="radio" name="nx" value="fix"> המסמך נכון — לתקן את הסכום הרשום לפי המסמך</label>' : ''}<label><input type="radio" name="nx" value="ok"> זה המסמך, וההפרש מוסבר — לסגור עם הסבר</label></fieldset><p class="c-no">המסמך לא שייך להוצאה הזו? לסגור כאן וללחוץ «מה נכון?» ליד המסמך.</p><label class="c-f" data-w hidden>הסבר להפרש (חובה)<textarea data-r></textarea></label>${cIdent()}<p class="c-err" role="alert" hidden></p><div class="c-a"><button type="button" class="c-ok">להמשיך</button><button type="button" data-cx>ביטול</button></div>`); cIdBind(o);
+      <fieldset class="c-q"><legend>מה נכון?</legend><label><input type="radio" name="nx" value="wait"> עוד חסר מסמך — להשאיר פתוח</label>${can ? '<label><input type="radio" name="nx" value="fix"> המסמך נכון — לתקן את הסכום הרשום לפי המסמך</label>' : ''}${z.stale ? '' : '<label><input type="radio" name="nx" value="ok"> זה המסמך, וההפרש מוסבר — לסגור עם הסבר</label>'}</fieldset>${z.stale ? '<p class="c-warn">מסמך שכבר הוחלט עליו השתנה בשונטל. קודם צריך להחליט עליו מחדש.</p>' : ''}<p class="c-no">המסמך לא שייך להוצאה הזו? לסגור כאן וללחוץ «מה נכון?» ליד המסמך.</p><label class="c-f" data-w hidden>הסבר להפרש (חובה)<textarea data-r></textarea></label>${cIdent()}<p class="c-err" role="alert" hidden></p><div class="c-a"><button type="button" class="c-ok">להמשיך</button><button type="button" data-cx>ביטול</button></div>`); cIdBind(o);
     const nx = () => (o.querySelector('[name=nx]:checked') || {}).value; o.addEventListener('change', () => { o.querySelector('[data-w]').hidden = nx() !== 'ok'; });
     o.querySelector('.c-ok').onclick = () => { const v = nx(), why = o.querySelector('[data-r]').value.trim(); if (!v) return cErr(o, 'צריך לבחור מה נכון.'); if (v === 'wait') return cClose(); if (v === 'fix') { cClose(); const cs = cellsOf(x.key); return cGate('תיקון לפי המסמך: ' + x.label, () => { cs[x.m] = z.sum; }, {}); } if (why.length < 3) return cErr(o, 'צריך לכתוב הסבר.');
       cCommit(null, null, o, [{ rest: cREST, dec, reason: why, detail: { status: 'done', fin: { sig: z.sig, tot: z.tot, docs: z.sum, d: z.d } } }]); };
@@ -3186,12 +3186,15 @@ function patch(html){
 /* 🛡 בקרת שינויים (26.12.2026): שמירה של הסכומים וההיסטוריה יחד, וזיהוי מבצע. מפתח הזיהוי נשמר רק בזיכרון של הלשונית */
 var CTL=null;
 function makeCtl(rest,rests){
-  var sess=null,name='',last=0,asked=0,IDLE=30*60*1000;
+  var sess=null,name='',last=0,asked=0,busy=0,IDLE=30*60*1000;
+  /* סגירה או רענון באמצע שמירה: הדפדפן שואל קודם */
+  addEventListener('beforeunload',function(e){ if(busy){ e.preventDefault(); e.returnValue=''; } });
   function live(){ if(last&&Date.now()-last>IDLE){ sess=null; name=''; asked=0; last=0; } return !!sess; }
   function wait(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
   function done(r){ if(r&&r.ok){ last=Date.now(); if(sess){ if(r.state!=='verified') { sess=null; name=''; asked=0; } } var st=(r.stamps||{})[rest]; if(st){ BASE=st; if(PEEK&&PEEK.data) PEEK.data.stamp=st; } setSt('☁ נשמר בענן · '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}),'ok'); } else if(r&&r.changed) setSt('⚠ הנתונים עודכנו בענן בינתיים','warn'); return r; }
   /* הרשת נפלה: קודם בודקים אם השמירה הושלמה, ורק אם לא — שולחים שוב עם אותו מספר פעולה */
-  async function save(op,items,events,desc){
+  async function save(op,items,events,desc){ busy++; try{ return await save1(op,items,events,desc); } finally{ busy--; } }
+  async function save1(op,items,events,desc){
     var body={p_op:op,p_items:items,p_events:events,p_sess:live()?sess:null,p_desc:desc||''}; setSt('שומרת בענן…','');
     for(var n=0;;n++){
       try{ return done(await rpc('pl_ctl_save',body)); }
