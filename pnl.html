@@ -369,7 +369,7 @@ table tr:not(.tot):not(.big):not(.sub):not(.pct) td.neg{color:var(--ink)!importa
     else if (hxOk) out.push(`<div><b>₪${hxN(Math.round(val))}</b>${of(lk)} · לפי הקיבוע${docs.length ? '' : ' · אין חשבוניות בשונטל'}</div>`);
     else if (docs.length) out.push(`<div>${cnt}: <b>₪${hxN(tot)}</b>${eqLk}${whole}</div>`);
     else if (lk !== null) out.push(`<div>קיבוע ₪${hxN(lk)} · אין חשבוניות בשונטל${whole}</div>`);
-    if (docs.length && lk !== null && !near(tot, lk)) out.push(`<div style="color:#b3261e"><b>פער: קיבוע ₪${hxN(lk)}, חשבוניות ₪${hxN(tot)} (${hxN(tot - lk)})</b></div>`);
+    if (docs.length && lk !== null && !near(tot, lk)) out.push(`<div style="color:#b3261e"><b>הפרש: קיבוע ₪${hxN(lk)}, חשבוניות ₪${hxN(tot)} (${hxN(tot - lk)})</b></div>`);
     if (docs.length) { const one = docs.every(x => x[0] === docs[0][0]);
       out.push('<div class="hx-dl">' + docs.map(x => `<div>${docLink(x)} ${one ? '' : esc(x[0]) + ' · '}${esc(x[1])} · ${dmy(x[2])} · ₪${hxN(x[3])}${x[4] && x[4] !== 'חשבונית מס' ? ' · ' + esc(x[4]) : ''}</div>`).join('') + '</div>'); }
 </script>
@@ -498,6 +498,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
 
   /* כל מה שבבדיקה — מריצים את השרשרת הקיימת בלי חיפוש/סינון, ולוקחים ממנה את השורות */
   function universe() {
+    arFix();
     const sv = { aq: ui.aq, aF: ui.aF, aView: ui.aView };
     ui.aq = ''; ui.aF = ''; ui.aView = 'board';
     try { _base(); } finally { ui.aq = sv.aq; ui.aF = sv.aF; ui.aView = sv.aView; }
@@ -517,7 +518,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     done.forEach(it => { cat[it.path] = 'd'; });
     if (cB) todo.forEach(it => { cat[it.path] = cCat(it, cat[it.path]); });
     /* «דורש טיפול» מוצג בשני שמות (איילת 25.12): פער שטרם הוסבר = הרשום שונה מהמקור · דורש בדיקה = כל סיבה אחרת. אותה קבוצה ואותם תנאים, רק השם */
-    const sub = {}; todo.concat(done).forEach(it => { const c = cat[it.path]; sub[it.path] = c === 'r' ? (!it.uk && mdCmp(it, curM).st === 'diff' ? 'gap' : 'need') : { o: 'wait', g: 'ok', d: 'done' }[c]; });
+    const sub = {}; todo.concat(done).forEach(it => { const c = cat[it.path]; sub[it.path] = c === 'r' ? (!it.uk && (r => r.st === 'diff' && !r.ci.nd)(mdCmp(it, curM)) ? 'gap' : 'need') : { o: 'wait', g: 'ok', d: 'done' }[c]; });
     return { todo, done, cat, sub, all: todo.concat(done) };
   }
   /* איילת 23.12: הסכום תואם לחשבוניות, וההפרש היחיד הוא חיוב אשראי (תשלום של חודש אחר) או ספק שמפוצל לכמה שורות → תקין, לא «דורש טיפול» */
@@ -542,7 +543,9 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     return (K[it.path] = same >= 2 && same > prev ? 'auto' : '');
   }
   function invOk(it) {
-    if (it.uk || !/^p:/.test(it.path)) return false;
+    if (it.uk) return false;
+    if (/^rep:/.test(it.path)) { try { return cellInfo(it, curM).st === 'ok' && !it.miss && reasons(it, 'r').every(([k]) => /^(s|c0|sc|k|lk)$/.test(k)); } catch (e) { return false; } }
+    if (!/^p:/.test(it.path)) return false;
     try {
       const rs = reasons(it, 'r'); if (!rs.length) return false;
       if (!rs.every(([k]) => k === 'k' || k === 'zero' || ((k === 's' || k === 'lk') && (Math.abs(it.s.raw || 0) < 0.005 || mdPaths(it).length > 1)))) return false;
@@ -561,8 +564,10 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     if (it.uk) { out.push(['uk', 'לא משויך לשורה']); return out; }
     if (it.miss) out.push(['miss', 'חסר החודש']);
     if (it.changed) out.push(['chg', 'השתנה מאז הסימון']);
-    if (it.s && it.s.st === 'diff') { const iv = has(it.s) ? invSum(it, curM, it.s.raw) : null; out.push(iv != null && Math.abs(iv - it.s.raw) > 1 ? ['lk', `הקיבוע ${nf2.format(it.s.raw)}, החשבוניות בשונטל ${nf2.format(iv)}`] : ['s', 'הפרש משונטל']); }
-    if (it.c && it.c.st === 'diff') out.push(['c', 'הפרש מקונפורטי']);
+    const c0 = /^rep:/.test(it.path) ? cellInfo(it, curM) : null, s0 = !!c0 && has(it.s) && Math.abs(it.s.raw || 0) < 0.005;
+    if (it.s && it.s.st === 'diff' && s0) { if (c0.nd) out.push(['nd', gapNo(it, c0)]); else if (c0.st === 'ok') out.push(['s', 'אין חשבונית בשונטל, תואם למקור אחר']); }
+    else if (it.s && it.s.st === 'diff') { const iv = has(it.s) ? invSum(it, curM, it.s.raw) : null; out.push(iv != null && Math.abs(iv - it.s.raw) > 1 ? ['lk', `הקיבוע ${nf2.format(it.s.raw)}, החשבוניות בשונטל ${nf2.format(iv)}`] : ['s', 'הפרש משונטל']); }
+    if (it.c && it.c.st === 'diff') out.push(c0 && Math.abs(it.c.raw || 0) < 0.005 ? ['c0', 'אין סכום בקונפורטי'] : ['c', 'הפרש מקונפורטי']);
     if (it.k && it.k.st === 'diff') out.push(['k', 'הפרש מאשראי']);
     const L = has(it.s) ? lockOf(it, curM) : null;
     if (L && L.amt != null && Math.abs(L.amt - it.s.raw) > 1) out.push(['lk', 'קיבוע גיול שונה']);
@@ -579,7 +584,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     if (!out.length && c === 'o') out.push(['none', 'אין מקור להשוואה']);
     return out;
   }
-  const RSN = [['uk', 'לא משויך לשורה'], ['s', 'הפרש משונטל'], ['c', 'הפרש מקונפורטי'], ['k', 'הפרש מאשראי'], ['w', 'הפרש מבקרת שכר'], ['t', 'הפרש ממיסים מרו״ח'], ['lk', 'קיבוע גיול שונה'], ['sc', 'שונטל ≠ קונפורטי'], ['miss', 'חסר החודש'], ['chg', 'השתנה מאז הסימון'], ['zero', 'סכום 0'], ['q', 'שאלה פתוחה לקלוד'], ['none', 'אין מקור להשוואה']];
+  const RSN = [['uk', 'לא משויך לשורה'], ['nd', 'אין חשבונית בשונטל'], ['s', 'הפרש משונטל'], ['c', 'הפרש מקונפורטי'], ['k', 'הפרש מאשראי'], ['w', 'הפרש מבקרת שכר'], ['t', 'הפרש ממיסים מרו״ח'], ['lk', 'קיבוע גיול שונה'], ['sc', 'שונטל ≠ קונפורטי'], ['miss', 'חסר החודש'], ['chg', 'השתנה מאז הסימון'], ['zero', 'סכום 0'], ['q', 'שאלה פתוחה לקלוד'], ['none', 'אין מקור להשוואה']];
   /* חומרה = כמה כסף בבעיה (ההפרש הגדול ביותר מכל מקור) */
   function sev(it) {
     if (it.uk) return Math.abs(ukAmt0(it) || 0);
@@ -602,7 +607,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     return vs.some(v => v != null && (Math.abs(Math.abs(v) - Math.abs(+n)) < 1 || Math.abs(v).toFixed(2).replace('.00', '').includes(n)));
   }
   const UXR = { r: 0, o: 1, g: 2, d: 2 }, UX_ALL = /^(g|ok|done|every)$/;   /* בעיות בראש הרשימה */
-  const UXL = { need: 'דורש בדיקה', gap: 'פער שטרם הוסבר', wait: 'ממתין להחלטה', ok: 'תקין', done: 'אושר' };
+  const UXL = { need: 'דורש בדיקה', gap: 'הפרש שטרם הוסבר', wait: 'ממתין להחלטה', ok: 'תקין', done: 'אושר' };
   let LAST = null;
   function build() {
     const U = universe(), q = (ui.aq || '').trim(), af = ui.aF || '';
@@ -634,7 +639,62 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     const L = []; for (let mm = curM; mm >= from; mm--) L.push(mm); return L;   /* החודש הנוכחי ראשון (איילת 22.11: «תהפוך את סדר החודשים») */
   }
   let MC = {}, SPL = {};
-  function mctx(mm) { if (MC[mm]) return MC[mm]; const byP = {}; ukAI(mm).forEach(x => { byP[x.path] = x; }); return (MC[mm] = { byP, kag: CC ? ccAgg(mm) : null }); }
+  /* ---------- ארנונה ומע״מ (איילת 27.12.2026: «לא ברור מאיפה הסכומים ומה נכון») ----------
+     תצוגה והשוואה בלבד. הכל בזיכרון: D ומה ששמור בענן לא משתנים.
+     1. בארנונה אין מע״מ — לא מחלקים את המקור ב-1.18. בשאר שורות הדוח ההשוואה היא תמיד בלי מע״מ, כמו בעמודות.
+     2. חשבון ארנונה דו-חודשי מוצג חצי בכל חודש שלו, ורק לפי רישום: החישוב בתא (הסכום ÷ 2) או הערה שנוקבת במספר החשבון ובתקופה. אין רישום = נשאר בחודש ההפקה, בלי ניחוש. */
+  const arX = p => /^rep:/.test(p || '') && /^ארנונה$/.test(String((au2Line(p) || {}).name || '').trim());
+  const rowV = p => /^rep:/.test(p || '') && !arX(p) ? ((D.settings && D.settings.vat) || 1.18) : 1;
+  const AR_MN = ['ינו', 'פבר', 'מרץ', 'אפר', 'מאי', 'יונ', 'יול', 'אוג', 'ספט', 'אוק', 'נוב', 'דצמ'];
+  function arNote(num) {   /* התקופה שכתובה בהערה, במשפט שנוקב במספר החשבון */
+    if (String(num || '').length < 5) return null; const F = new Set(), mn = AR_MN.join('|'), re = new RegExp('(' + mn + ')[א-ת]*[׳\']?\\s*[–-]\\s*(' + mn + ')', 'g'), rd = /(?:^|[^\d.])1\.(\d{1,2})\s*[–-]\s*(?:28|29|30|31)\.(\d{1,2})/g;
+    for (const q of ['cnote', 'cnoteU']) for (const p in D[q] || {}) if (arX(p)) for (const m in D[q][p] || {}) String(D[q][p][m] || '').split(/\s+·\s+|;|\n|\.\s+/).forEach(t => { if (!t.split(/[^\d]+/).includes(String(num))) return; const L = []; for (const x of t.matchAll(re)) L.push([AR_MN.indexOf(x[1]), AR_MN.indexOf(x[2])]); for (const x of t.matchAll(rd)) L.push([x[1] - 1, x[2] - 1]); if (L.length === 1 && L[0][1] === L[0][0] + 1) F.add(L[0].join()); });
+    return F.size === 1 ? [...F][0].split(',').map(Number) : null;
+  }
+  const arCell = (p, m, v) => mdxTerms((cellsOf(p) || [])[m]).t.some(t => Math.abs(t.n - v) < 0.011 && Math.abs(t.f - 0.5) < 1e-9);
+  function arMonths(p, d) {
+    const H = M.map((x, i) => i).filter(i => arCell(p, i, d[3])), N = arNote(d[1]);
+    if (N) return H.every(i => N.includes(i)) ? { ms: N } : null;
+    return H.length === 2 && H[1] === H[0] + 1 ? { ms: H } : H.length === 1 ? { ms: H, one: 1 } : null;
+  }
+  function arGroup(g, p) {
+    const o = Object.assign({}, g, { f: 1, m: {}, lk: {}, __o: g }), put = (m, d) => { const e = o.m[m] = o.m[m] || [0, []]; e[1].push(d); e[0] = r2(e[0] + d[3]); }, LK = (m, v, ok, ar) => { const e = o.lk[m]; o.lk[m] = Object.assign([e && e[0] != null ? r2(e[0] + v) : v, ok], ar ? { ar } : {}); };
+    for (const m in g.m || {}) { const L = g.m[m][1] || [], S = r2(L.reduce((t, d) => t + d[3], 0)), P = L.map(d => arMonths(p, d)), k = (g.lk || {})[m], mv = k && k[0] != null && P.length && P.every(Boolean) && Math.abs(k[0] - S) <= 1;
+      L.forEach((d, i) => { if (!P[i]) { put(m, d); return; } P[i].ms.forEach(q => { const c = d.slice(); c[3] = r2(d[3] / 2); c.ar = { full: d[3], ms: P[i].ms, one: P[i].one, sm: +m }; put(q, c); }); });
+      if (mv) L.forEach((d, i) => P[i].ms.forEach(q => LK(q, r2(k[0] * d[3] / S / 2), k[1], { sm: +m, full: k[0], ms: P[i].ms }))); }
+    for (const m in g.lk || {}) if (!Object.values(o.lk).some(x => x.ar && x.ar.sm === +m)) LK(m, g.lk[m][0], g.lk[m][1]);
+    return o;
+  }
+  let ARK = null;
+  function arFix() {
+    try {
+      const A = ((D.report || {}).fixed || []).filter(l => arX('rep:fixed:' + l.id)).map(l => 'rep:fixed:' + l.id), k = JSON.stringify([A.map(p => [cellsOf(p), (D.cnote || {})[p], (D.cnoteU || {})[p]]), ((D.settings && D.settings.vat) || 1.18)]);
+      if (k === ARK) return; ARK = k;
+      for (const kind of ['shontal', 'comforty']) { const G = (EXT[kind] || {}).groups; if (!G) continue;
+        G.forEach((g, i) => { const o = g.__o || g; if (!(o.paths || []).some(p => /^rep:/.test(p))) return; let n = null;
+          if (o.paths.every(arX)) n = kind === 'shontal' ? arGroup(o, o.paths[0]) : Object.assign({}, o, { f: 1, __o: o });
+          else if (((o.v || []).length || (o.names || []).length) && Math.abs((o.f || 1) - 1 / ((D.settings && D.settings.vat) || 1.18)) > 1e-6) n = Object.assign({}, o, { f: 1 / ((D.settings && D.settings.vat) || 1.18), __o: o });   /* מוזיאון (בלי ספק בקבוצה) — הסכומים כבר בלי מע״מ, לא נוגעים */
+          if (!n) return; G[i] = n; o.paths.forEach(p => { if (IDX[kind] && (IDX[kind][p] === g || IDX[kind][p] === o)) IDX[kind][p] = n; }); }); }
+    } catch (e) { console.error('arFix', e); }
+  }
+  /* חיוב ארנונה באשראי הוא תשלום של חודשיים — נשאר בחודש החיוב, ומושווה גם לחצי ממנו */
+  const _ccAr = ccCmp; ccCmp = function (it, agg) {
+    const r = _ccAr(it, agg); if (!r || !arX(it.path)) return r; const v = it.val || 0, near = x => Math.abs(x - v) <= 1, one = r.list.find(l => near(l.v / 2)) || null, half = near(r.raw / 2) || (!near(r.raw) && Math.abs(r.raw / 2 - v) < Math.abs(r.raw - v));
+    return Object.assign({}, r, { st: near(r.raw) || near(r.raw / 2) || one ? 'ok' : 'diff', diff: r2(v - (half ? r.raw / 2 : r.raw)), half, one });
+  };
+  const _exAr = extCmp; extCmp = function (kind, it, byPath, m) { const r = _exAr(kind, it, byPath, m); if (!r || /na|none/.test(r.st) || !arX(it.path)) return r; const d = r2((r.mine != null ? r.mine : it.val) - r.raw); return Object.assign({}, r, { other: r.raw, diff: d, st: Math.abs(d) <= 1 ? 'ok' : 'diff' }); };
+  const _pkAr = pkTd; pkTd = function (it, kind, c) { if (kind !== 'k' || !c || !arX(it.path) || /na|none/.test(c.st)) return _pkAr(it, kind, c); const v = c.half ? r2(c.raw / 2) : c.raw, ok = c.st === 'ok'; return `<td class="aud-pk${ok ? ' same' : ''}" title="${esc(c.tip || '')}"><div class="num">₪${nf2.format(c.raw)} <span class="small muted">(${c.n})</span></div>${c.half ? `<div class="small muted">÷2 = ₪${nf2.format(v)} בחודש</div>` : ''}${ok ? '<div class="aud-ok">✓ זהה</div>' : `<div class="aud-df small">הפרש ₪${nf2.format(c.diff)}</div>`}</td>`; };
+  const _svAr = srcVal; srcVal = function (it, kind, mm) { if (kind !== 'k' || !arX(it.path)) return _svAr(it, kind, mm); const c = cellInfo(it, mm).k; return has(c) ? (c.half ? r2(c.raw / 2) : c.raw) : null; };
+  const arHx = c => c.one ? `${nf2.format(c.one.v)} ÷ 2` : c.half ? `${nf2.format(c.raw)} ÷ 2 = ${nf2.format(r2(c.raw / 2))}` : '';   /* חיוב של חודשיים — כותבים את החישוב, לא «זהה» לסכום אחר */
+  const _chAr = ccHtml; ccHtml = function (k) { const h = k && arHx(k); if (!h) return _chAr(k); return k.st === 'ok' ? `<span class="aud-ok" title="${esc(k.tip)}">✓ אשראי ${h}</span>` : `<span class="aud-df" title="${esc(k.tip)}">אשראי ${h} · הפרש ₪${nf2.format(k.diff)}</span>`; };
+  /* תשלום באשראי בחודש סמוך, שבדיוק חצי ממנו רשום כאן */
+  function arPaid(p, mm, v) { if (!CC) return null; return CC.lines.find(l => ccPath(l) === p && Math.abs(ccMon(l) - mm) <= 1 && Math.abs(l.v / 2 - v) <= 0.011 && arCell(p, mm, l.v)) || null; }
+  const arMs = a => a.ms.map(i => M[i]).join('–') + (a.one ? ' (החודש השני לא רשום)' : '');
+  /* מה כתוב במקום «פער»: אין מסמך / הפרש ומול מה. nd = הספק מחובר למקור, ואין בו שום סכום לחודש */
+  const gapNo = (it, ci) => ci.nd === 'c' ? 'אין סכום בקונפורטי' : arX(it.path) ? 'לא מאומת — אין חשבונית בשונטל' : 'אין חשבונית בשונטל';
+  const gapSrc = r => { const l = String((r.sr && r.sr.l) || (r.ci && r.ci.dl) || '').replace(/^🔒\s*/, '').replace(/\s*\(.*\)$/, ''); return l ? ' מול ' + (/^קיבוע/.test(l) ? 'ה' + l : l) : ''; };
+  const gapTxt = (it, r) => r.ci && r.ci.nd ? gapNo(it, r.ci) : 'הפרש ' + nf2.format(Math.abs(r.d || 0)) + gapSrc(r);
+  function mctx(mm) { if (MC[mm]) return MC[mm]; arFix(); const byP = {}; ukAI(mm).forEach(x => { byP[x.path] = x; }); return (MC[mm] = { byP, kag: CC ? ccAgg(mm) : null }); }
   /* תא אחד (שורה × חודש): הסכום, ומה המקורות אומרים באותו חודש — אותה השוואה כמו בטבלת החודשים בחלון הגדול */
   function cellInfo(it, mm) {
     if (it.uk) { const o = it.uk; let v = 0; ['c', 's', 'k'].forEach(k => { if (!v && o.src[k].length) v = ukAmtK(o, mm, k); }); return { v, st: Math.abs(v) >= 0.5 ? 'uk' : 'none' }; }
@@ -644,12 +704,16 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     const cC = cur ? it.c : (EXT.comforty ? extCmp('comforty', x, C.byP, mm) : null);
     const kC = cur ? it.k : (CC ? ccCmp(x, C.kag) : null);
     let w = null; try { w = typeof salOf === 'function' ? salOf(it.path, mm) : null; } catch (e) { }
-    const ds = [], ok = [], tip = [];
-    [[sC, 'שונטל'], [cC, 'קונפורטי'], [kC, 'אשראי']].forEach(([c, l]) => { if (!has(c)) return; if (c.st === 'diff') { ds.push(Math.abs(c.diff || 0)); tip.push(`${l} ${nf2.format(c.raw)} — הפרש ${nf2.format(c.diff)}`); } else { ok.push(l); tip.push(`${l} ${nf2.format(c.raw)} ✓`); } });
-    if (w) { if (Math.abs(w.amt - x.val) > 1) { ds.push(Math.abs(w.amt - x.val)); tip.push(`${w.lbl} ${nf2.format(w.amt)} — הפרש ${nf2.format(x.val - w.amt)}`); } else { ok.push(w.lbl); tip.push(`${w.lbl} ✓`); } }
+    const ds = [], ok = [], tip = [], rep = /^rep:/.test(it.path), nds = []; let dl = '', dm = -1;
+    const add = (d, l) => { ds.push(Math.abs(d)); if (Math.abs(d) > dm) { dm = Math.abs(d); dl = l; } };
+    [[sC, 'שונטל'], [cC, 'קונפורטי'], [kC, 'אשראי']].forEach(([c, l]) => { if (!has(c)) return; if (rep && c.st === 'diff' && c !== kC && Math.abs(c.raw || 0) < 0.005) { nds.push(c === sC ? 's' : 'c'); return; } if (c.st === 'diff') { add(c.diff || 0, c === sC && Math.abs(c.lkAdd || 0) > 0 ? 'קיבוע' : l); tip.push(`${l} ${nf2.format(c.raw)} — הפרש ${nf2.format(c.diff)}`); } else { ok.push(l); tip.push(`${l} ${nf2.format(c.raw)} ✓`); } });
+    if (w) { if (Math.abs(w.amt - x.val) > 1) { add(w.amt - x.val, w.lbl || 'בקרת שכר'); tip.push(`${w.lbl} ${nf2.format(w.amt)} — הפרש ${nf2.format(x.val - w.amt)}`); } else { ok.push(w.lbl); tip.push(`${w.lbl} ✓`); } }
+    let paid = null; if (rep && !ds.length && !ok.length && nds.length && arX(it.path)) { paid = arPaid(it.path, mm, x.val); if (paid) ok.push('אשראי'); }
+    const nd = !ds.length && !ok.length && nds.length ? nds[0] : '';   /* אין שום מקור לחודש — לא «הפרש» */
+    if (nd) { ds.push(Math.abs(x.val || 0)); tip.push(gapNo(it, { nd })); }
     const a = audGet(mm, it.path), marked = !!(a && a.ok && Math.abs((a.val || 0) - x.val) <= 0.5);
     const miss = cur && it.miss;
-    return { v: x.val, st: miss ? 'miss' : ds.length ? 'diff' : ok.length ? 'ok' : 'none', d: ds.length ? Math.max(...ds) : 0, marked, tip: tip.join('\n'), s: sC, c: cC, k: kC, w, x };
+    return { v: x.val, st: miss ? 'miss' : ds.length ? 'diff' : ok.length ? 'ok' : 'none', d: ds.length ? Math.max(...ds) : 0, marked, tip: tip.join('\n'), s: sC, c: cC, k: kC, w, x, dl, nd, paid };
   }
   function cumOf(it) { let t = 0; for (let mm = ST0(); mm <= curM; mm++) t += cellInfo(it, mm).v || 0; return t; }
   function au2Line(path) {
@@ -703,7 +767,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
         if (ci.w) { n++; const df = Math.abs(ci.w.amt - ci.v) > 1; L.push(ln(ci.w.lbl || (ci.w.kind === 't' ? 'מיסים' : 'בקרת שכר'), money(ci.w.amt), df ? 'df' : 'ok', df ? '' : ' <i>✓</i>')); }
         if (!n) L.push('<div class="au2-clx none">אין מקור להשוואה</div>');
         const gap = ci.d || 0;
-        if (n) L.push(ln('פער', gap >= 0.5 ? money(gap) : '0 ✓', gap >= 0.5 ? 'gap df' : 'gap ok'));
+        if (ci.nd) L.push(ln('מצב', gapNo(it, ci), 'gap df')); else if (n) L.push(ln('הפרש', gap >= 0.5 ? money(gap) : '0 ✓', gap >= 0.5 ? 'gap df' : 'gap ok'));
       }
       return `<td class="au2-cmpx" data-au2open="${P}" title="לחיצה — פרטי ההתאמה של ${esc(M[curM])}">${L.join('')}</td>`;
     })();
@@ -725,7 +789,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
       return rows;
     }
     const g = IDX.shontal[it.path], e = g && g.m[String(m)], inv = e ? e[1] : [];
-    const diffTxt = c => c.st === 'ok' ? '<span class="au2-ok">✓ תואם</span>' : `<span class="au2-bad">הפרש ${ils(c.diff)}</span>`;
+    const diffTxt = c => c.st === 'ok' ? `<span class="au2-ok">✓ תואם${arHx(c) ? ' · ' + arHx(c) : ''}</span>` : `<span class="au2-bad">הפרש ${ils(c.diff)}</span>`;
     if (has(it.s)) rows.push(['שונטל', it.s.raw, diffTxt(it.s) + (it.s.n > 1 ? `<div class="au2-doc">משותף ל-${it.s.n} שורות בדוח — ההשוואה על כולן יחד</div>` : '') + inv.slice(0, 8).map(d => `<div class="au2-doc">${d[8] ? docLink(d) : d[9] ? '☁️' : ''} ${esc(d[1] || '')} · ${dmy(d[2])} · ${ils(d[3])}${d[4] && d[4] !== 'חשבונית מס' ? ' · ' + esc(d[4]) : ''}</div>`).join('') + (inv.length > 8 ? `<div class="au2-doc">ועוד ${inv.length - 8}…</div>` : '')]);
     const L = has(it.s) ? lockOf(it, m) : null;
     if (L && L.amt != null) rows.push(['קיבוע גיול', L.amt, (Math.abs(L.amt - it.s.raw) <= 1 ? '<span class="au2-ok">✓ = החשבוניות</span>' : `<span class="au2-bad">שונה מהחשבוניות ב-${ils(L.amt - it.s.raw)}</span>`) + (L.ok ? ' · <span class="au2-ok">הגיול אושר</span>' : '')]);
@@ -767,7 +831,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
     const raw = it.uk ? null : (cellsOf(it.path) || [])[mm], fx = raw !== null && raw !== undefined && raw !== '' && PL.isFormula(raw) ? rawShow(raw) : '', cn = ((D.cnote || {})[it.path] || {})[mm];
     const left = it.uk ? '<div class="au2-kv"><span>שורה</span><b>אין שורה ברווח והפסד</b></div>' : `<div class="au2-kv"><span>סכום</span><b class="au2-big">${ils(ci.v)}</b></div>${fx ? `<div class="au2-kv"><span>בתא</span><b dir="ltr">${esc(fx)}</b></div>` : ''}${cn ? `<div class="au2-kv"><span>פירוט</span><b>${esc(cn)}</b></div>` : ''}${a.ok ? `<div class="au2-kv"><span>${!it.uk && cOldOk(mm, it.path) ? 'אושר במערכת הקודמת' : 'סומן'}</span><b>${a.at ? new Date(a.at).toLocaleDateString('he-IL') : '✓'}${a.src ? ' · ' + esc(a.src) : ''}</b></div>` : ''}${editCell(it, mm)}`;
     const rows = []; const g = IDX.shontal[it.path], e = g && g.m[String(mm)], inv = e ? e[1] : [];
-    const dt = c => c.st === 'ok' ? '<span class="au2-ok">✓ תואם</span>' : `<span class="au2-bad">הפרש ${ils(c.diff)}</span>`;
+    const dt = c => c.st === 'ok' ? `<span class="au2-ok">✓ תואם${arHx(c) ? ' · ' + arHx(c) : ''}</span>` : `<span class="au2-bad">הפרש ${ils(c.diff)}</span>`;
     if (!it.uk) {
       if (has(ci.s)) rows.push(['שונטל', ci.s.raw, dt(ci.s) + inv.slice(0, 8).map(d => `<div class="au2-doc">${d[8] ? docLink(d) : d[9] ? '☁️' : ''} ${esc(d[1] || '')} · ${dmy(d[2])} · ${ils(d[3])}</div>`).join('')]);
       const lk = g && g.lk && g.lk[String(mm)]; if (lk && lk[0] != null) rows.push(['קיבוע גיול', lk[0], (lk[1] ? '<span class="au2-ok">הגיול אושר</span>' : '')]);
@@ -847,7 +911,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
   }
   function l2St(ci) {
     if (ci.marked) return '<span class="l2-s d">✓ סומן</span>';
-    return ci.st === 'ok' ? '<span class="l2-s ok">✓ תואם</span>' : ci.st === 'diff' ? `<span class="l2-s bad">פער ₪${nf2.format(ci.d || 0)}</span>` : ci.st === 'miss' ? '<span class="l2-s bad">חסר החודש</span>' : ci.st === 'uk' ? '<span class="l2-s bad">לא משויך</span>' : '<span class="l2-s na">אין מקור</span>';
+    return ci.st === 'ok' ? '<span class="l2-s ok">✓ תואם</span>' : ci.st === 'diff' ? `<span class="l2-s bad">${ci.nd ? gapNo(ci.x, ci) : `הפרש ₪${nf2.format(ci.d || 0)}${gapSrc({ ci })}`}</span>` : ci.st === 'miss' ? '<span class="l2-s bad">חסר החודש</span>' : ci.st === 'uk' ? '<span class="l2-s bad">לא משויך</span>' : '<span class="l2-s na">אין מקור</span>';
   }
   const l2Head = inner => `<thead><tr>${inner ? '<th>חודש</th>' : '<th class="au2-ck"><input type="checkbox" data-au2all title="בחירת כל השורות בטבלה" aria-label="בחירת הכל"></th><th class="l2-nmh">ספק <small>· לחיצה על השם = כל השנה</small></th>'}<th class="l2h">ברווח והפסד</th><th class="l2h">שונטל</th><th class="l2h lk">🔒 קיבוע</th><th class="l2h">קונפורטי</th><th class="l2h">אשראי</th><th>מצב</th>${inner ? '<th>מסמכים</th><th>הערה לחודש</th>' : '<th>ממצא / סיבה</th><th>הערה</th><th>אישור</th>'}</tr></thead>`;
   function l2Docs(it, mm) {
@@ -882,7 +946,7 @@ body.xlLook .pdfDoc .foot,body.xlLook .pdfDoc .kp span{color:#595959!important}
       : c === 'g' ? `<span class="au2-pill g">${okTxt(it)}</span>`
       : `<span class="au2-pill ${c}">${esc(rs[0] ? rs[0][1] : 'לבדיקה')}</span>${rs.length > 1 ? ` <span class="au2-more" title="${esc(rs.slice(1).map(r => r[1]).join(' · '))}">+${rs.length - 1}</span>` : ''}`;
     const ans = a.reply && !a.handled ? `<div class="l2-ans" title="${esc(a.reply)}">🤖 ${esc(a.reply)}</div>` : '';
-    const pb = past.length ? `<div class="l2-past" data-l2x="${P}" title="לחיצה — כל השנה">⚠ פער בחודשים קודמים: ${past.join(', ')}</div>` : '';
+    const pb = past.length ? `<div class="l2-past" data-l2x="${P}" title="לחיצה — כל השנה">⚠ הפרש או מסמך חסר בחודשים קודמים: ${past.join(', ')}</div>` : '';
     const n = it.uk ? 0 : l2Docs(it, curM);
     const chk = it.uk || c === 'd' ? '<td class="au2-ck"></td>' : `<td class="au2-ck"><input type="checkbox" data-au2sel="${P}"${(ui.au2Sel || {})[it.path] ? ' checked' : ''} aria-label="בחירה"></td>`;
     const okTd = `<td class="au2-okx l2-ok">${it.uk ? (c === 'd' ? `<div class="au2-bigdone">✓ טופל</div><button class="au2-un" data-act="ukUn" data-p="${P}">↩ ביטול</button>` : `<button class="au2-ukx" data-act="ukMap" data-k="${esc(it.uk.key)}" title="כבר רשום בשורה קיימת — נזכר לכל החודשים">🔗 שיוך לשורה</button><button class="au2-ukx" data-act="ukNew" data-k="${esc(it.uk.key)}" title="נפתחת שורת ספק חדשה בקניות עם הסכום של החודש">➕ ספק חדש</button><button class="au2-ukx no" data-au2no="${P}" title="לא נכנס לרווח והפסד — רק החודש או תמיד">✕ לא שייך</button>`) : c === 'd' ? `<div class="au2-bigdone">✓ אושר</div><button class="au2-un" data-act="audUn" data-p="${P}">↩ ביטול</button>` : `<button class="au2-bigok${c === 'g' ? ' g' : ''}" data-act="audOkRow" data-p="${P}" title="${c === 'g' ? 'כל המקורות תואמים — לסמן תקין' : 'לאשר שהסכום ברווח והפסד נכון (' + ils(it.val) + ')'}">✓ אישור</button>`}</td>`;
@@ -974,7 +1038,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   }
   function mdSt(ci) {
     if (ci.marked) return '<span class="md-s d">✓ אושר</span>';
-    return ci.st === 'ok' ? '<span class="md-s ok">✓ תואם</span>' : ci.st === 'diff' ? `<span class="md-s bad">פער ${nf2.format(ci.d || 0)}</span>` : ci.st === 'miss' ? '<span class="md-s bad">חסר החודש</span>' : '<span class="md-s na">אין מקור</span>';
+    return ci.st === 'ok' ? '<span class="md-s ok">✓ תואם</span>' : ci.st === 'diff' ? `<span class="md-s bad">${gapTxt(ci.x, { ci, d: ci.d })}</span>` : ci.st === 'miss' ? '<span class="md-s bad">חסר החודש</span>' : '<span class="md-s na">אין מקור</span>';
   }
   /* מצב לחודש = «יחד ברווח והפסד» מול «סכום המקור» שמוצג בשורה (איילת 24.11: «מה לאשר כשהספק מחולק לאחוזים — רשום באדום כטעות»).
      חיוב אשראי של ספק עם חשבוניות הוא תשלום — לא משווים אליו כשיש קיבוע/שונטל/קונפורטי. שורות דוח (בלי מע״מ) — לפי ההשוואה הקיימת. */
@@ -1007,7 +1071,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     }
     return { st: Math.abs(d) <= 1 ? 'ok' : 'diff', d, ci, tot, sr };
   }
-  function mdSt2(r) { return r.old ? '<span class="md-s c-old">אושר במערכת הקודמת</span>' : r.st === 'marked' ? '<span class="md-s d">✓ אושר</span>' : r.st === 'ok' ? '<span class="md-s ok">✓ תואם</span>' : r.st === 'diff' ? `<span class="md-s bad">פער ${nf2.format(Math.abs(r.d || 0))}</span>` : r.st === 'miss' ? '<span class="md-s bad">חסר החודש</span>' : '<span class="md-s na">אין מקור</span>'; }
+  function mdSt2(r) { return r.old ? '<span class="md-s c-old">אושר במערכת הקודמת</span>' : r.st === 'marked' ? '<span class="md-s d">✓ אושר</span>' : r.st === 'ok' ? '<span class="md-s ok">✓ תואם</span>' : r.st === 'diff' ? `<span class="md-s bad">${gapTxt(r.ci.x, r)}</span>` : r.st === 'miss' ? '<span class="md-s bad">חסר החודש</span>' : '<span class="md-s na">אין מקור</span>'; }
   /* אותם מצבים בדיוק (mdCmp), בשמות שאיילת ביקשה 25.12. «אין מקור» נשאר כתוב כסיבה */
   const uxMs = (r, tv) => r.old ? '<span class="md-s c-old">אושר במערכת הקודמת</span>' : r.st === 'marked' ? '<span class="md-s d">✓ אושר</span>' : r.st === 'ok' ? '<span class="md-s ok" title="הסכום הרשום תואם למקור">תקין</span>' : r.st === 'miss' ? '<span class="md-s need">דורש בדיקה</span>' : Math.abs(tv || 0) >= 0.5 ? '<span class="md-s wait">ממתין להחלטה</span>' : '<span class="md-s na">אין מקור</span>';
   const uxWhy = (r, tv) => r.st === 'miss' ? '<small>חסר החודש</small>' : r.st === 'none' && Math.abs(tv || 0) >= 0.5 ? '<small>אין מקור</small>' : '';
@@ -1017,7 +1081,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   function mdK(it, mm) {
     if (mm < 0 || mm > 11) return null; let c = null; try { c = cellInfo(it, mm).k; } catch (x) { return null; }
     if (!has(c) || Math.abs(c.raw || 0) < 0.005) return null;
-    return /^rep:/.test(it.path) ? r2(c.raw / ((D.settings && D.settings.vat) || 1.18)) : c.raw;
+    return r2(c.raw / rowV(it.path));
   }
   /* ספק שמשולם באשראי על החודש הקודם (איילת 24.11): החיוב של החודש הבא תואם יותר פעמים מהחיוב של אותו חודש → מציגים אותו ליד החודש שהוא משלם */
   function mdShift(it, tot) {
@@ -1027,20 +1091,20 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   }
   function mdSrcs(it, mm, ci, sh) {
     const o = {}; let L = null; try { L = has(ci.s) ? lockOf(it, mm) : null; } catch (x) { }
-    const net = /^rep:/.test(it.path) ? (x => r2(x / ((D.settings && D.settings.vat) || 1.18))) : (x => x);   /* שורות הדוח בלי מע״מ — גם המקורות מוצגים בלי מע״מ */
+    const nv = rowV(it.path), net = nv > 1 ? (x => r2(x / nv)) : (x => x);   /* שורות הדוח בלי מע״מ — גם המקורות מוצגים בלי מע״מ */
     const SH = mdShiftSL(it);
     if (SH.l) { const v = mdSV(it, 'l', mm + 1); if (v != null) o.l = { v: net(v), nx: mm + 1, inv: 1 }; }
-    else if (L && L.amt != null && Math.abs(L.amt) >= 0.005) o.l = { v: net(L.amt), ok: L.ok };
+    else if (L && L.amt != null && Math.abs(L.amt) >= 0.005) o.l = { v: net(L.amt), ok: L.ok, ar: ((((IDX.shontal || {})[it.path] || {}).lk || {})[String(mm)] || {}).ar };
     if (SH.s) { const v = mdSV(it, 's', mm + 1), v1 = v == null ? null : invSum(it, mm + 1, v); if (v1 != null && Math.abs(v1) >= 0.005) o.s = { v: net(v1), nx: mm + 1, inv: 1 }; }
-    else { const c = ci.s, v1 = has(c) ? invSum(it, mm, c.raw || 0) : 0; if (Math.abs(v1) >= 0.005) o.s = { v: net(v1), n: c.n }; }
+    else { const c = ci.s, v1 = has(c) ? invSum(it, mm, c.raw || 0) : 0; if (Math.abs(v1) >= 0.005) o.s = { v: net(v1), n: c.n, ar: arX(it.path) ? ((((((IDX.shontal || {})[it.path] || {}).m || {})[String(mm)] || [0, []])[1].find(d => d.ar) || {}).ar) : null }; }
     { const c = ci.c; if (has(c) && Math.abs(c.raw || 0) >= 0.005) o.c = { v: net(c.raw), n: c.n }; }
-    const kv = mdK(it, sh ? mm + 1 : mm); if (kv != null) o.k = { v: kv, nx: sh ? mm + 1 : null };
+    const kv = mdK(it, sh ? mm + 1 : mm); if (kv != null) o.k = Object.assign({ v: kv, nx: sh ? mm + 1 : null }, !sh && arX(it.path) && has(ci.k) ? { half: ci.k.half, one: ci.k.one } : {});
     if (payKind(it) === 'once') { delete o.l; delete o.s; delete o.c; }   /* אין קיבוע / שונטל לשורת חד פעמי באשראי (איילת 23.12) */
     return o;
   }
   /* מה נכתב בכל שורה כשבוחרים סכום: שורה אחת = הסכום; ספק מפוצל = לפי האחוזים בשם השורה, אחרת לפי היחס שרשום היום */
   function mdPlan(it, PS, k, v, mm) {
-    if (!/^p:/.test(it.path)) { if (k === 'l') return null; if (k === 'k') return cellsOf(it.path) ? [[it.path, r2(v)]] : null; let w = null; try { w = srcVal(it, k, mm); } catch (x) { } return w == null || !cellsOf(it.path) ? null : [[it.path, r2(w)]]; }
+    if (!/^p:/.test(it.path)) { if (k === 'l' || arX(it.path)) return null; if (k === 'k') return cellsOf(it.path) ? [[it.path, r2(v)]] : null; let w = null; try { w = srcVal(it, k, mm); } catch (x) { } return w == null || !cellsOf(it.path) ? null : [[it.path, r2(w)]]; }
     if (PS.length === 1) return cellsOf(PS[0]) ? [[PS[0], v]] : null;
     const g = IDX.shontal && IDX.shontal[it.path], gp = g && Array.isArray(g.paths) ? g.paths : [];
     if (PS.some(p => !gp.includes(p)) || PS.some(p => !cellsOf(p))) return null;
@@ -1078,7 +1142,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     for (const x of N.L) {
       if ((PS.includes(x.p) && x.m === mm) || !x.t.includes(n) || !re.test(x.t)) continue;
       if ((N.V[n] && N.V[n].size > 1 || /^\d{4,5}$/.test(n)) && !x.t.includes(w1) && !labelOf(x.p).includes(w1)) continue;
-      const g = cIsRep(x.p) && !(au2Line(x.p) || {}).noVat ? cVat() : 1, rest = x.t.replace(re, ' ').replace(/\d{1,2}[./]\d{1,2}([./]\d{2,4})?(?![\d,])/g, ' '), Q = (rest.match(/-?\d[\d,]*(?:\.\d+)?/g) || []).map(z => parseFloat(z.replace(/,/g, '')));
+      const g = (au2Line(x.p) || {}).noVat ? 1 : rowV(x.p), rest = x.t.replace(re, ' ').replace(/\d{1,2}[./]\d{1,2}([./]\d{2,4})?(?![\d,])/g, ' '), Q = (rest.match(/-?\d[\d,]*(?:\.\d+)?/g) || []).map(z => parseFloat(z.replace(/,/g, '')));
       for (const t of dxTerms(x.p, x.m)) { if (Math.sign(t.n) !== Math.sign(d[3])) continue; const full = dxEq(t.n, d[3]) || dxEq(t.n * t.f, d[3]) || (g > 1 && (dxEq(t.n * t.f, d[3] / g) || Math.abs(t.n * t.f - d[3] / g) < 0.02)); if (!full && (x.t.match(/[A-Za-z]*\d[\d./\-]*\d/g) || []).some(z => z !== n && N.V[z] && z.length >= 4)) continue; if (!(full || Q.some(q => dxEq(Math.abs(q), Math.abs(t.n))))) continue; if (Math.abs(t.n) > Math.abs(d[3]) + 0.02) continue; if (out.some(o => o.p === x.p && o.m === x.m && dxEq(o.v, t.n))) continue; out.push({ p: x.p, m: x.m, v: t.n, a: full ? d[3] : r2(t.n * t.f * g), ...(full && dxEq(t.n, d[3]) ? (Math.abs(1 / t.f - Math.round(1 / t.f)) < 1e-6 ? { net: false, dv: Math.round(1 / t.f) } : { net: g > 1, dv: Math.max(1, Math.round(1 / (t.f * g))) }) : { net: g > 1, dv: 1 }) }); break; }
     }
     if (!out.length) return null; const s = r2(out.reduce((t, o) => t + o.a, 0)); return { L: out.sort((a, b) => a.m - b.m), full: Math.abs(s - d[3]) <= 0.05, over: Math.abs(s) > Math.abs(d[3]) + 1, left: r2(d[3] - s) };
@@ -1087,7 +1151,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   const dxRow = p => { const l = au2Line(p); return l ? mdxPut(p) : labelOf(p).split(' › ').pop(); };
   /* המצב של כל חשבונית של ספק בחודש מקור אחד. sm = החודש שבו היא נמצאת בשונטל, mm = חודש הרישום */
   function dxStat(it, sm, docs) {
-    const mm = dxMon(it, sm), PS = it.uk ? [] : mdPaths(it), pre = mm < ST0(), tot = pre || it.uk ? 0 : r2(PS.reduce((t, p) => t + ((mctx(mm).byP[p] || {}).val || 0), 0)), net = !it.uk && /^rep:/.test(it.path) ? cVat() : 1;
+    const mm = dxMon(it, sm), PS = it.uk ? [] : mdPaths(it), pre = mm < ST0(), tot = pre || it.uk ? 0 : r2(PS.reduce((t, p) => t + ((mctx(mm).byP[p] || {}).val || 0), 0)), net = it.uk ? 1 : rowV(it.path);
     const A = docs.map(d => d[3]), sum = r2(A.reduce((t, x) => t + x, 0)), here = A.map(() => ''), CA = {}, W = A.map((v, i) => docs.findIndex(d => dxEq(d[3], v)));
     if (!it.uk && !pre && docs.length && Math.abs(tot) >= 0.005) {
       const hitT = v => dxEq(v, tot) || (net > 1 && Math.abs(v / net - tot) < 0.02);
@@ -1106,6 +1170,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     return docs.map((d, i) => {
       const h = here[i], o = { h, mm, mo: '', k: 'unk', t: 'טרם שויך', tip: 'לא נמצא רישום מזוהה של החשבונית הזאת. לבדוק לפני שרושמים.' };
       if (it.uk) return o;
+      if (d.ar) { const on = Math.abs(d[3] - tot) < 0.02 || arCell(PS[0], mm, d.ar.full); return Object.assign(o, { mo: arMs(d.ar), sub: `חצי מחשבון של ${nf2.format(d.ar.full)}`, tip: 'לפי התקופה שרשומה בחישוב או בהערה' }, on ? { k: 'here', t: '✓ רשומה כאן' } : { t: 'החודש הזה עוד לא נרשם' }); }
       const x = cB && CS.on ? cDecOf(it.path, sm, d) : null, liv = x && cLive(x) && cPhase(x) === 'same';
       if (liv && /^(rest|month|dup|none|row|split)$/.test(x.detail.type)) { const q = x.detail; return Object.assign(o, q.type === 'row' && q.moved ? { k: 'else', t: `רשומה בשורה אחרת: ${q.lbl2 || ''}`, mo: M[mm], tip: 'לפי החלטה שנרשמה' } : { k: 'dec', t: 'הוחלט: ' + cDecTxt(x), mo: q.type === 'month' ? M[q.m2] : q.type === 'split' ? [...new Set((q.parts || []).map(y => M[y.m]))].join(', ') : q.type === 'row' ? M[mm] : '', tip: 'לפי החלטה שנרשמה' }); }
       const e = EL[i], g = h && h !== 'amb';
@@ -1124,7 +1189,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   /* מתחת לחודש: ממה מורכב הסכום של שונטל. נפתח לבד רק כשהחשבוניות לא מסתדרות עם הרשום */
   function dxRowHtml(it, mm, o, cols) {
     if (!o || !/^(p|rep):/.test(it.path)) return ''; const X = mdxData(it, 's', mm); if (!X.o) return ''; const L = X.docsAt(X.sm).slice().sort((a, b) => String(a[2]).localeCompare(String(b[2]))); if (!L.length) return '';
-    const S = dxStat(it, X.sm, L), bad = S.some(z => z.k !== 'here'); if (!bad && L.length < 2) return ''; if (!bad && X.sm === mm) return '';
+    const S = dxStat(it, X.sm, L), bad = S.some(z => z.k !== 'here'); if (!bad && L.length < 2 && !L[0].ar) return ''; if (!bad && X.sm === mm && !L.some(d => d.ar)) return '';
     const sum = r2(L.reduce((t, d) => t + d[3], 0)), v = X.net ? r2(sum / mdxVat()) : sum, nH = S.filter(z => z.k === 'here').length;
     const one = i => { const d = L[i], z = S[i]; return `<div class="dx-r ${z.k}"><span class="dx-n">${mdxLink(d)}${d[1] && L.some((q, j) => j !== i && q[0] === d[0] && q[1] === d[1]) ? '<i class="dx-s both">אותו מספר פעמיים — לבדוק</i>' : ''}<small>${d[3] < 0 ? 'זיכוי · ' : ''}הופקה ${mdxD(d[2])}</small></span><b class="dx-a">${mdxA(d[3])}</b><span class="dx-m"><small>שייכת לחודש</small>${z.mo ? esc(z.mo) : 'טרם נקבע'}</span><span class="dx-t">${dxTag(z)}</span></div>`; };
     const I = L.map((d, i) => i), O = I.filter(i => S[i].k !== 'here'), H = I.filter(i => S[i].k === 'here'), top = O.slice(0, 6), rest = O.slice(6), few = H.length <= 3 && !rest.length;
@@ -1132,7 +1197,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     const body = (few ? H.map(one).join('') : '') + top.map(one).join('') + more(`עוד ${rest.length} שטרם שויכו או רשומות במקום אחר`, rest) + (few ? '' : more(`${H.length} חשבוניות שרשומות כאן`, H));
     const foot = Math.abs(v - X.o.v) < 0.011 ? '' : `<div class="dx-w">סכום המסמכים ${mdxA(v)}, ובטבלה ${mdxA(X.o.v)}</div>`, unk = S.some(z => z.k === 'unk'), amt = mdPaths(it).reduce((t, p) => t + ((mctx(mm).byP[p] || {}).val || 0), 0), hs = H.reduce((t, i) => t + L[i][3] / (/^div/.test(S[i].h) ? +S[i].h.slice(3) : 1), 0) / (X.net ? mdxVat() : 1), un = r2(amt - hs);
     const hint = unk && Math.abs(un) > 1 && Math.abs(amt) >= 0.5 ? `<div class="dx-w">${nH ? `מתוך ${nf2.format(amt)} שרשום כאן, ${nf2.format(un)} לא מזוהה לפי חשבונית` : 'הסכום הרשום לא מפורט לפי חשבוניות'}. ייתכן שחלק מהחשבוניות שטרם שויכו כבר כלולות בו.</div>` : '';
-    const head = `${L.length === 1 ? 'חשבונית אחת' : L.length + ' חשבוניות'} בשונטל${X.sm !== mm ? `, הופקו ב${M[X.sm]}` : ''} · סה״כ ${nf2.format(sum)}`;
+    const head = `${L.length === 1 ? 'חשבונית אחת' : L.length + ' חשבוניות'} בשונטל${L.length === 1 && L[0].ar ? ` על ${nf2.format(L[0].ar.full)}, חצי בכל חודש` : ''}${X.sm !== mm ? `, הופקו ב${M[X.sm]}` : ''} · סה״כ ${nf2.format(sum)}`;
     return `<tr class="dx${bad ? ' bad' : ''}"><td colspan="${cols}">${bad ? `<div class="dx-b"><div class="dx-h">${head}</div>${body}${foot}${hint}</div>` : `<details class="dx-b"><summary class="dx-h">${head} · כולן רשומות כאן</summary>${I.map(one).join('')}${foot}</details>`}</td></tr>`;
   }
   /* 📄 החשבוניות של החודש עם תיבות סימון — מסמנים מה נכנס לשורה, והסכום נרשם בלחיצה (איילת 25.11) */
@@ -1212,13 +1277,13 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
      לחיצה על סכום בטבלת הבדיקה (קיבוע / שונטל / קונפורטי / אשראי / פער) → החלון מציג ממה הסכום בנוי.
      תצוגה בלבד: אין כאן commit / render / שמירה. הסכומים מאותם נתונים של הטבלה; ממה ששמור רק בשונטל (מתי נקבע הקיבוע, מתי נקלטה חשבונית,
      חשבוניות שנמחקו) — קריאה בלבד דרך pl_src_info. אין פירוט שמור — כתוב במפורש, לא מחשבים (גם לא מע״מ). */
-  const MDX_L = { l: 'קיבוע', s: 'שונטל', c: 'קונפורטי', k: 'אשראי', gap: 'פער' };
+  const MDX_L = { l: 'קיבוע', s: 'שונטל', c: 'קונפורטי', k: 'אשראי', gap: 'הפרש' };
   const mdxA = v => `<span class="mdx-n${v < -0.004 ? ' neg' : ''}" dir="ltr">${nf2.format(r2(v))}</span>`;
   const mdxVat = () => (D.settings && D.settings.vat) || 1.18;
   const mdxD = s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(2, 4) : '—';
   const mdxT = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); };
   const mdxWho = b => { b = String(b || ''); return !b ? 'לא נשמר' : /^shohamgz@/.test(b) ? 'שוהם' : /^bills\.ayelet@|^ayeletd/.test(b) ? 'איילת' : /^import$|סנכרון/.test(b) ? 'לא נשמר (הועבר מהמערכת הקודמת)' : b; };
-  const mdxBtn = (it, k, mm, html, cls) => `<button type="button" class="mdx-a${cls ? ' ' + cls : ''}" data-mdx='${esc(JSON.stringify({ p: it.path, k, m: mm }))}' title="${k === 'gap' ? 'ממה נובע הפער' : 'ממה הסכום מורכב'}">${html}</button>`;
+  const mdxBtn = (it, k, mm, html, cls) => `<button type="button" class="mdx-a${cls ? ' ' + cls : ''}" data-mdx='${esc(JSON.stringify({ p: it.path, k, m: mm }))}' title="${k === 'gap' ? 'ממה נובע ההפרש' : 'ממה הסכום מורכב'}">${html}</button>`;
   const mdxKSH = it => { const PS = mdPaths(it), multi = PS.length > 1; return !payKind(it) && mdShift(it, mm => multi ? PS.reduce((t, p) => { const x = mctx(mm).byP[p]; return t + (x ? x.val || 0 : 0); }, 0) : cellInfo(it, mm).v); };
   const mdxName = p => (au2Line(p) || {}).name || labelOf(p).split(' › ').pop();
   const mdxPut = x => { const l = au2Line(x), g = l ? mdLbl(x, null) : ''; return mdxName(x) + (/^(מסעדה|קיוסק|משותף)/.test(g) && !mdxName(x).includes(g.split(' ')[0]) ? ' · ' + g.split(' ')[0] : ''); };
@@ -1243,7 +1308,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   const mdxVs = it => [...new Set((((IDX.shontal || {})[it.path] || {}).v || []).concat(mdxMap('s', it.path)))];
   /* כל הנתונים של סכום אחד — אותם נתונים שמהם בנויה הטבלה */
   function mdxData(it, k, mm) {
-    const net = /^rep:/.test(it.path), SR = mdSrcs(it, mm, cellInfo(it, mm), mdxKSH(it)), o = SR[k], sm = o && o.nx != null ? o.nx : mm, g = IDX.shontal && IDX.shontal[it.path];
+    const net = rowV(it.path) > 1, SR = mdSrcs(it, mm, cellInfo(it, mm), mdxKSH(it)), o = SR[k], sm = o && o.nx != null ? o.nx : mm, g = IDX.shontal && IDX.shontal[it.path];
     const XV = mdxMap('s', it.path);   /* ספק ששויך כאן לשורה ועוד לא עבר רענון — החשבוניות שלו עדיין ב«לא משויך» */
     const docsAt = q => { const e = g && g.m && g.m[String(q)], A = e ? e[1].slice() : []; (((EXT.shontal || {}).unmatched || {})[String(q)] || []).forEach(u => { if (XV.includes(u[0])) (u[3] || []).forEach(d => A.push([u[0]].concat(d))); }); return A; };
     const ccAt = q => CC ? CC.lines.filter(l => ccPath(l) === it.path && ccMon(l) === q) : [];
@@ -1282,7 +1347,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   function mdxS(it, mm, X, info) {
     const L = X.docsAt(X.sm).slice().sort((a, b) => String(a[2]).localeCompare(String(b[2]))), sum = r2(L.reduce((t, d) => t + (d[3] || 0), 0)), cnt = {};
     L.forEach(d => { if (d[1]) { const q = d[0] + '|' + d[1]; cnt[q] = (cnt[q] || 0) + 1; } });
-    const NV = !X.net && !!(au2Line(it.path) || {}).noVat, DX = (DXN = null, dxStat(it, X.sm, L));
+    const NV = !X.net && (arX(it.path) || !!(au2Line(it.path) || {}).noVat), DX = (DXN = null, dxStat(it, X.sm, L));
     const mk = d => {
       const z = DX[L.indexOf(d)], late = +String(d[2]).slice(5, 7) - 1 !== X.sm, cr = d[3] < 0, pt = mdxParts(d), al = pt ? null : mdxAlloc(it, mm, d), tag = [];
       if (cr) tag.push('<i class="mdx-tag cr">זיכוי</i>'); if (d[1] && cnt[d[0] + '|' + d[1]] > 1) tag.push('<i class="mdx-tag w">אותו מספר פעמיים — לבדוק</i>');
@@ -1300,6 +1365,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     let h = mdxTbl(H, inv.flatMap(mk).concat(cr.length ? [{ sub: '<b>זיכויים</b>', hd: 1 }] : [], cr.flatMap(mk)), foot) + mdxTie(X, sum);
     if (X.net && L.some(mdxParts)) h += mdxNo('⚠ הסכומים האלה כבר לפני מע״מ, והטבלה מחלקת אותם שוב ב-' + mdxVat() + '. לכן הסכום בעמודה נמוך מהאמיתי.');
     if (!NV) h += mdxNo('לפני מע״מ ומע״מ: שונטל שומרת רק את הסכום הכולל. הפירוט נמצא במסמך עצמו.');
+    if (L.some(d => d.ar)) h += mdxNo([...new Set(L.filter(d => d.ar).map(d => `חשבון ${esc(d[1])} כולו ${mdxA(d.ar.full)}, ל${arMs(d.ar)}. כאן מוצג חצי ממנו. בארנונה אין מע״מ.`))].join('<br>'));
     if (X.sm !== mm) h += mdxNo(`אלה החשבוניות של ${M[X.sm]}. אצל הספק הזה החשבונית יוצאת בחודש שאחרי, ולכן הטבלה מציגה אותן ליד ${M[mm]}.`);
     const multi = mdPaths(it).length > 1;
     if (multi && !L.every(d => mdxParts(d) || mdxAlloc(it, mm, d))) h += mdxNo('לא נשמרה חלוקה לסעיפים לכל חשבונית. למטה — איך סכום החודש התחלק.');
@@ -1340,6 +1406,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   }
   const mdxLateTbl = E => mdxTbl([['מספר חשבונית'], ['תאריך'], ['נקלטה בשונטל'], ['סכום', 1]], E.map(e => ({ c: [mdxLink(e.d), mdxD(e.d[2]), e.x.cat ? mdxT(e.x.cat) : mdxD(e.x.up), mdxA(e.d[3])] })));
   function mdxLk(it, mm, X, info) {
+    const al = (((X.g || {}).lk || {})[String(X.sm)] || {}).ar; if (al) { const g = X.g.__o; return mdxNo(`הקיבוע הוא על כל החשבון, ${mdxA(al.full)}, ל${arMs(al)}. בטבלה מוצג חצי בכל חודש: ${mdxA(X.o.v)}.`) + mdxLk(it, al.sm, Object.assign({}, X, { sm: al.sm, g, o: { v: al.full }, docsAt: q => ((g.m || {})[String(q)] || [0, []])[1].slice() }), info); }
     const raw = ((X.g && X.g.lk) || {})[String(X.sm)] || [null, 0], NOD = mdxNo('<b>לקיבוע זה לא נשמר פירוט חשבוניות. מוצג סכום חודשי בלבד.</b>');
     const agd = ((X.g && X.g.agd) || []).map(a => `<a class="mdx-doc" href="${esc(docUrl(a[0]))}" target="_blank" rel="noopener">דוח גיול ${mdxD(a[1])} <i>📄</i></a>`).join(' ');
     if (!info) return mdxTbl([['חודש'], ['סכום שנקבע', 1]], [{ c: [`${M[X.sm]} ${EMBED.year}`, mdxA(raw[0])] }]) + mdxTie(X, raw[0]) + NOD + (info === undefined ? '<div class="mdx-load">טוען משונטל מתי נקבע ומי קבע…</div>' : mdxNo('לא הצלחתי לקרוא עכשיו משונטל מתי נקבע ומי קבע.'));
@@ -1363,8 +1430,8 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   }
   /* הפער: הסכומים זה מול זה + מסמכים שהסכום שלהם מתאים להפרש. רק «ייתכן» — לא קובעים מי צודק */
   function mdxG(it, mm, X, info) {
-    const cmp = mdCmp(it, mm), PS = mdPaths(it), ci = cellInfo(it, mm), tot = cmp.tot != null ? cmp.tot : ci.v, SR = X.SR, V = {}; ['l', 's', 'c', 'k'].forEach(k => { if (SR[k]) V[k] = SR[k].v; });
-    const R = Object.keys(V).map(k => ({ c: [`${mdxBtn(it, k, mm, MDX_L[k], 'lk')}${cmp.sr && cmp.sr.l.indexOf(MDX_L[k]) >= 0 && Math.abs(cmp.sr.v - V[k]) < 0.005 ? '<small>המצב נקבע מולו</small>' : ''}`, mdxA(V[k]), Math.abs(tot - V[k]) <= 1 ? '<span class="mdx-eq">✓ זהה</span>' : mdxA(tot - V[k])] }));
+    const cmp = mdCmp(it, mm), PS = mdPaths(it), ci = cellInfo(it, mm), tot = cmp.tot != null ? cmp.tot : ci.v, SR = X.SR, V = {}; ['l', 's', 'c', 'k'].forEach(k => { if (SR[k]) V[k] = SR[k].half ? r2(SR[k].v / 2) : SR[k].v; });
+    const R = Object.keys(V).map(k => ({ c: [`${mdxBtn(it, k, mm, MDX_L[k], 'lk')}${SR[k].half ? `<small>חצי מחיוב של ${nf2.format(SR[k].v)}</small>` : ''}${cmp.sr && cmp.sr.l.indexOf(MDX_L[k]) >= 0 && Math.abs(cmp.sr.v - V[k]) < 0.005 ? '<small>המצב נקבע מולו</small>' : ''}`, mdxA(V[k]), Math.abs(tot - V[k]) <= 1 ? '<span class="mdx-eq">✓ זהה</span>' : mdxA(tot - V[k])] }));
     if (ci.w) R.push({ c: [esc(ci.w.lbl || 'בקרת שכר'), mdxA(ci.w.amt), Math.abs(tot - ci.w.amt) <= 1 ? '<span class="mdx-eq">✓ זהה</span>' : mdxA(tot - ci.w.amt)] });
     ['l', 's', 'k'].forEach(k => { if (V[k] == null) R.push({ cls: 'off', c: [MDX_L[k], 'אין לחודש הזה', '—'] }); });
     let h = mdxTbl([['מקור'], ['סכום', 1], ['הפרש מהרשום', 1]], R, `<tfoot><tr><td>רשום ברווח והפסד</td><td class="n">${mdxA(tot)}</td><td></td></tr></tfoot>`);
@@ -1407,7 +1474,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
   function mdxBody(it, k, mm, info) {
     if (it.uk) return { h: mdxUk(it, k, mm), v: ukAmtK(it.uk, mm, k) };
     const X = mdxData(it, k, mm);
-    if (k === 'gap') { const r = mdCmp(it, mm); return { h: mdxG(it, mm, X, info), v: Math.abs(r.d || 0) }; }
+    if (k === 'gap') { const r = mdCmp(it, mm); return { h: (r.ci.nd ? mdxNo(`<b>${gapNo(it, r.ci)}.</b> הסכום רשום ברווח והפסד, ואין מסמך להשוות אליו.`) : '') + (g => r.ci.nd ? g.replace('מה עשוי להסביר את ההפרש', 'מה עוד נבדק').replace('שהסכום שלו מתאים להפרש', 'שהסכום שלו מתאים לסכום הרשום') : g)(mdxG(it, mm, X, info)), v: Math.abs(r.d || 0), nd: r.ci.nd ? gapNo(it, r.ci) : '' }; }
     if (!X.o) return { h: mdxNo('אין סכום מהמקור הזה בחודש הזה.'), v: 0 };
     return { h: k === 's' ? mdxS(it, mm, X, info) : k === 'l' ? mdxLk(it, mm, X, info) : k === 'k' ? mdxK(it, mm, X) : mdxC(it, mm, X), v: X.o.v };
   }
@@ -1416,11 +1483,11 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     const it = LAST && LAST.U.all.find(x => x.path === o.p); if (!it) return;
     const back = MDXC ? MDXC.from : from; if (MDXC) MDXC(true);
     const ov = document.createElement('div'); ov.id = 'mdxOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'mdxT');
-    const B0 = mdxBody(it, o.k, o.m, undefined), net = !it.uk && /^rep:/.test(it.path);
-    ov.innerHTML = `<div class="mdx" dir="rtl"><div class="mdx-hd"><div class="mdx-h"><div class="mdx-k">${esc(D.restaurant || '')} · ${M[o.m]} ${EMBED.year}</div><h3 id="mdxT">${esc(it.uk ? it.name : mdName(it))} — ${MDX_L[o.k]}</h3></div><div class="mdx-v"><small>${o.k === 'gap' ? 'הפער בטבלה' : 'הסכום בטבלה'}${net ? ' · בלי מע״מ' : ''}</small><b class="${o.k === 'gap' ? 'gap' : ''}">₪ ${mdxA(B0.v)}</b></div><button type="button" class="mdx-x" aria-label="סגירה">✕</button></div><div class="mdx-b" tabindex="0">${B0.h}</div><div class="mdx-ft"></div></div>`;
+    const B0 = mdxBody(it, o.k, o.m, undefined), net = !it.uk && rowV(it.path) > 1;
+    ov.innerHTML = `<div class="mdx" dir="rtl"><div class="mdx-hd"><div class="mdx-h"><div class="mdx-k">${esc(D.restaurant || '')} · ${M[o.m]} ${EMBED.year}</div><h3 id="mdxT">${esc(it.uk ? it.name : mdName(it))} — ${B0.nd || MDX_L[o.k]}</h3></div><div class="mdx-v"><small>${o.k === 'gap' ? (B0.nd ? 'רשום ברווח והפסד' : 'ההפרש בטבלה') : 'הסכום בטבלה'}${net ? ' · בלי מע״מ' : ''}</small><b class="${o.k === 'gap' ? 'gap' : ''}">₪ ${mdxA(B0.v)}</b></div><button type="button" class="mdx-x" aria-label="סגירה">✕</button></div><div class="mdx-b" tabindex="0">${B0.h}</div><div class="mdx-ft"></div></div>`;
     document.body.appendChild(ov);
     /* סיכום קבוע בתחתית: אותו סכום ואותה בדיקה שבגוף החלון */
-    const ftr = () => { const ft = ov.querySelector('.mdx-ft'), t = ov.querySelector('.mdx-b .mdx-tie'); ft.innerHTML = `<b>${o.k === 'gap' ? 'פער' : 'סה״כ'} ₪ ${mdxA(B0.v)}</b>${t ? '' : `<span>${o.k === 'gap' ? 'פער שטרם הוסבר — לא בהכרח טעות' : ''}</span>`}<button type="button" class="mdx-c2">סגירה</button>`; if (t) ft.insertBefore(t, ft.lastChild); };
+    const ftr = () => { const ft = ov.querySelector('.mdx-ft'), t = ov.querySelector('.mdx-b .mdx-tie'); ft.innerHTML = `<b>${o.k === 'gap' ? (B0.nd ? 'רשום' : 'הפרש') : 'סה״כ'} ₪ ${mdxA(B0.v)}</b>${t ? '' : `<span>${o.k === 'gap' ? B0.nd || 'הפרש שטרם הוסבר — לא בהכרח טעות' : ''}</span>`}<button type="button" class="mdx-c2">סגירה</button>`; if (t) ft.insertBefore(t, ft.lastChild); };
     ftr();
     const box = ov.querySelector('.mdx'), body = ov.querySelector('.mdx-b'), x = ov.querySelector('.mdx-x');
     const close = keep => { window.removeEventListener('keydown', key, true); ov.remove(); MDXC = null; if (!keep && back && back.isConnected) try { back.focus({ preventScroll: true }); } catch (e) { } };
@@ -1493,7 +1560,8 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     let ans;
     const r0 = mdCmp(it, curM);
     if (a.reply && !a.handled) ans = `<div class="md-ans b">🤖 ${esc(a.reply)}</div>`;
-    else if (r0.st === 'marked' && CS.on && cOldGap(it, curM)) ans = `<div class="md-ans b">${M[curM]} <b>${MDF(multi ? plTot(curM) : ci0.v)}</b> · פער ${cMoney(cOldGap(it, curM))} מול המקור · ${r0.old ? 'אושר במערכת הקודמת, בלי הסבר בהיסטוריה החדשה' : 'אושר עם פער'}</div>`;
+    else if (r0.st === 'marked' && r0.ci.nd === 's' && Math.abs(ci0.v || 0) >= 0.5) ans = `<div class="md-ans b">${M[curM]} <b>${MDF(ci0.v)}</b> · אושר · ${gapNo(it, r0.ci)}</div>`;
+    else if (r0.st === 'marked' && CS.on && cOldGap(it, curM)) ans = `<div class="md-ans b">${M[curM]} <b>${MDF(multi ? plTot(curM) : ci0.v)}</b> · הפרש ${cMoney(cOldGap(it, curM))} מול המקור · ${r0.old ? 'אושר במערכת הקודמת, בלי הסבר בהיסטוריה החדשה' : 'אושר עם הפרש'}</div>`;
     else if (c === 'g' || c === 'd' || r0.st === 'ok' || r0.st === 'marked') ans = `<div class="md-ans g">✓ ${M[curM]} <b>${MDF(multi ? plTot(curM) : ci0.v)}</b>${(r0.sr || src0) && /^p:/.test(it.path) ? ' = ' + esc((r0.sr || src0).l.replace(/^🔒\s*/, '').replace(/\s*\(.*\)$/, '')) : ''}${c === 'd' || r0.st === 'marked' ? (r0.old ? ' · אושר במערכת הקודמת' : ' · אושר') : ''}</div>`;
     else if (r0.st === 'none' && PS.some(p => estOn(p, curM))) ans = `<div class="md-ans b">⚠️ ${M[curM]} — צפי, עוד אין חשבונית</div>`;
     else if (r0.st === 'none') { const t0 = plTot(curM); let same = 0; for (let m2 = 0; m2 <= 11; m2++) if (Math.abs(plTot(m2) - t0) <= 1 && Math.abs(t0) >= 1) same++; ans = `<div class="md-ans b">${same >= 3 ? `${M[curM]} ${MDF(t0)} — חלק חודשי קבוע` : `${M[curM]} — אין מקור להשוואה`}</div>`; }
@@ -1502,7 +1570,7 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     const SR = {}; for (let mm = curM; mm >= ST0(); mm--) if (!MDIGN(mm)) SR[mm] = mdSrcs(it, mm, cellInfo(it, mm), KSH);
     const SK = MD_SK.filter(([k]) => Object.values(SR).some(o => o[k]));
     const nS = Math.max(SK.length, 1);
-    const head = `<tr><th rowspan="2">חודש</th><th colspan="${nS}" class="hsrc" title="לחיצה על סכום — הפירוט שלו. «← לרשום» כותב את הסכום ברווח והפסד">מקורות${/^rep:/.test(it.path) ? ' — בלי מע״מ' : ''}</th><th colspan="${multi ? PS.length + 1 : 1}" class="hpl" title="לחיצה על סכום = עריכה">רשום ברווח והפסד</th><th rowspan="2">מצב</th><th rowspan="2">מסמכים</th></tr>`
+    const head = `<tr><th rowspan="2">חודש</th><th colspan="${nS}" class="hsrc" title="לחיצה על סכום — הפירוט שלו. «← לרשום» כותב את הסכום ברווח והפסד">מקורות${/^rep:/.test(it.path) ? (arX(it.path) ? ' — ארנונה, אין מע״מ' : ' — בלי מע״מ') : ''}</th><th colspan="${multi ? PS.length + 1 : 1}" class="hpl" title="לחיצה על סכום = עריכה">רשום ברווח והפסד</th><th rowspan="2">מצב</th><th rowspan="2">מסמכים</th></tr>`
       + `<tr>${SK.length ? SK.map(([k, l]) => `<th class="hsrc2"${k === 'l' ? ' title="הסכום שנקבע לחודש"' : k === 's' ? ' title="סכום החשבוניות"' : ''}>${l}${k === 'k' && KSH ? '<small>נגבה בחודש שאחרי</small>' : (k === 's' || k === 'l') && SLSH[k] ? '<small>חשבונית החודש הבא = פעילות החודש</small>' : ''}</th>`).join('') : '<th class="hsrc2">—</th>'}${multi ? PS.map(p => `<th class="hpl2">${esc(LB(p))}</th>`).join('') + '<th class="hpl2 tot">סה״כ</th>' : '<th class="hpl2 tot">סה״כ</th>'}</tr>`;
     const R = [];
     for (let mm = curM; mm >= ST0(); mm--) {
@@ -1523,13 +1591,13 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
       const sc = SK.length ? SK.map(([k, l]) => { const o = SR[mm][k]; if (!o) return '<td class="n sx na">—</td>'; const eq = Math.abs((tv || 0) - o.v) <= 1, main = sr && Math.abs(sr.v - o.v) < 0.005 && sr.l.indexOf(l.replace('🔒 ', '')) >= 0;
         const spr = !eq && Math.abs(tv || 0) >= 1 ? [12, 6, 4, 3, 2].find(n => Math.abs(o.v / n - tv) <= 1) : null, spp = !eq && !spr ? mdSpread(PS, mm) : 0, eqs = Math.abs(spp) >= 1 && Math.abs((tv || 0) - spp - o.v) <= 1;
         const pl = eq || spr || eqs || RO ? null : mdPlan(it, PS, k, o.v, mm);
-        return `<td class="n sx${eq ? ' eq' : ''}${main ? ' main' : ''}">${mdxBtn(it, k, mm, MDF(o.v))}<span class="ux-l2">${k === 'l' && o.ok ? '<small>אושר</small>' : ''}${o.nx != null ? `<small>${o.inv ? 'חשבונית' : 'חיוב'} ${esc(M[o.nx])}</small>` : ''}${eq ? '<small class="g">✓ זהה</small>' : spr ? `<small class="g">÷${spr} = ${MDF(r2(o.v / spr))} בחודש</small>` : eqs ? `<small class="g">✓ + ${MDF(r2(spp))} חלק שנתי</small>` : !pl && multi && !RO && /^p:/.test(it.path) ? `<button class="md-pk" data-mdpickrow='${esc(JSON.stringify({ ps: PS, m: mm, v: o.v, l: l.replace('🔒 ', '') }))}' title="לבחור לאיזו שורה של הספק לרשום את ${MDF(o.v)}">← לרשום…</button>` : pl ? `<button class="md-pk" data-mdpick='${esc(JSON.stringify(pl))}' data-m="${mm}" data-l="${esc(l.replace('🔒 ', ''))}" data-v="${o.v}" title="לרשום ${MDF(o.v)} ברווח והפסד ב${esc(M[mm])}${pl.length > 1 ? ' — ' + pl.map(x => esc(mdLbl(x[0], mdBase(it))) + ' ' + esc(String(x[1]))).join(' · ') : ''}">← לרשום</button>` : `<small>הפרש ${MDF(r2((tv || 0) - o.v))}</small>`}${dxE && !eq && (k === 's' || (k === 'l' && dxO && Math.abs(dxO.v - o.v) <= 1)) ? '<small class="dx-al">⚠ כולל חשבונית שרשומה במקום אחר</small>' : ''}</span></td>`; }).join('') : '<td class="n sx na">—</td>';
+        return `<td class="n sx${eq ? ' eq' : ''}${main ? ' main' : ''}">${mdxBtn(it, k, mm, MDF(o.v))}<span class="ux-l2">${k === 'l' && o.ok ? `<small>אושר${o.ar ? ' ·' : ''}</small>` : ''}${o.nx != null ? `<small>${o.inv ? 'חשבונית' : 'חיוב'} ${esc(M[o.nx])}</small>` : ''}${o.ar ? `<small>חצי מ-${nf2.format(o.ar.full)}</small>` : ''}${eq ? '<small class="g">✓ זהה</small>' : o.half && !spr ? (o.one ? `<small class="g">✓ ${nf2.format(o.one.v)} ÷ 2</small>` : `<small>÷2 = ${MDF(r2(o.v / 2))} · הפרש ${MDF(r2((tv || 0) - o.v / 2))}</small>`) : o.one && !spr ? `<small class="g">✓ ${nf2.format(o.one.v)} ÷ 2</small>` : spr ? `<small class="g">÷${spr} = ${MDF(r2(o.v / spr))} בחודש</small>` : eqs ? `<small class="g">✓ + ${MDF(r2(spp))} חלק שנתי</small>` : !pl && multi && !RO && /^p:/.test(it.path) ? `<button class="md-pk" data-mdpickrow='${esc(JSON.stringify({ ps: PS, m: mm, v: o.v, l: l.replace('🔒 ', '') }))}' title="לבחור לאיזו שורה של הספק לרשום את ${MDF(o.v)}">← לרשום…</button>` : pl ? `<button class="md-pk" data-mdpick='${esc(JSON.stringify(pl))}' data-m="${mm}" data-l="${esc(l.replace('🔒 ', ''))}" data-v="${o.v}" title="לרשום ${MDF(o.v)} ברווח והפסד ב${esc(M[mm])}${pl.length > 1 ? ' — ' + pl.map(x => esc(mdLbl(x[0], mdBase(it))) + ' ' + esc(String(x[1]))).join(' · ') : ''}">← לרשום</button>` : `<small>הפרש ${MDF(r2((tv || 0) - o.v))}</small>`}${dxE && !eq && (k === 's' || (k === 'l' && dxO && Math.abs(dxO.v - o.v) <= 1)) ? '<small class="dx-al">⚠ כולל חשבונית שרשומה במקום אחר</small>' : ''}</span></td>`; }).join('') : '<td class="n sx na">—</td>';
       const nE = []; for (const [k, ic] of [['cnote', '💬'], ['cnoteU', '✍️']]) { const by = {}; PS.forEach(p => { const t = ((D[k] || {})[p] || {})[String(mm)]; if (t) (by[t] = by[t] || []).push(p); }); const ks = Object.keys(by); ks.forEach(t => nE.push({ k, ic, t, ps: by[t], lb: multi && (ks.length > 1 || by[t].length < PS.length) ? by[t].map(LB).join(' / ') : '' })); }
       const nts = nE.map(x => x.t), cst = mdCmp(it, mm);
       /* ✓ / ✗ לכל חודש (איילת 25.11: «אפשרויות לשינוי שלי ולא הכל דרכך») */
       const okJ = st => esc(JSON.stringify({ ps: PS, m: mm, un: st }));
       const okB = RO ? '' : cst.st === 'marked' ? `<button class="md-okb un" data-mdok='${okJ(1)}' title="ביטול האישור">↩ ביטול</button>` : cst.st === 'diff' || cst.st === 'miss' || (cst.st === 'none' && Math.abs(tv || 0) >= 0.5) ? `<span class="md-okw"><button class="md-okb" data-mdok='${okJ(0)}' title="הסכום ברווח והפסד נכון">✓ נכון</button><button class="md-okb bad" data-mdbad='${esc(JSON.stringify({ p: PS[0], m: mm }))}' title="לא נכון — לכתוב למה">✗</button></span>` : '';
-      R.push(`<tr class="${cst.st === 'diff' ? 'rb' : cst.st === 'miss' ? 'rm' : ''}${mm === curM ? ' cur' : ''}"><td class="mo">${M[mm]}${nE.length ? `<button class="md-nic" data-mdnp='${esc(JSON.stringify(nE.map(x => ({ k: x.k, ps: x.ps, m: mm, ic: x.ic, t: (x.lb ? x.lb + ': ' : '') + x.t }))))}' title="${esc(nts.join(' · '))}">${nE.some(x => x.k === 'cnoteU') ? '✍️' : '💬'}</button>` : ''}</td>${sc}${vals}<td class="ux-st">${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '<span class="md-s na">צפי — עוד אין חשבונית</span>' : cst.st === 'diff' ? mdxBtn(it, 'gap', mm, 'פער ' + nf2.format(Math.abs(cst.d || 0)), 'md-s bad') : uxMs(cst, tv)}<span class="ux-l2">${okB}${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '' : uxWhy(cst, tv)}</span>${cChip(it, mm, cst, tv)}</td><td>${nd ? `<details class="md-dd"><summary>📄 ${nd}</summary>${SLSH.s && e && e[1].length ? `<div class="dx-w">לפי תאריך ההפקה: ${M[mm]}</div>` : ''}${mdDocs(it, mm, PS)}</details>` : RO ? '<span class="na">—</span>' : cNd(it, mm, tv) || '<span class="na">—</span>'}</td></tr>` + dxRowHtml(it, mm, SR[mm].s, 1 + nS + (multi ? PS.length + 1 : 1) + 2));
+      R.push(`<tr class="${cst.st === 'diff' ? 'rb' : cst.st === 'miss' ? 'rm' : ''}${mm === curM ? ' cur' : ''}"><td class="mo">${M[mm]}${nE.length ? `<button class="md-nic" data-mdnp='${esc(JSON.stringify(nE.map(x => ({ k: x.k, ps: x.ps, m: mm, ic: x.ic, t: (x.lb ? x.lb + ': ' : '') + x.t }))))}' title="${esc(nts.join(' · '))}">${nE.some(x => x.k === 'cnoteU') ? '✍️' : '💬'}</button>` : ''}</td>${sc}${vals}<td class="ux-st">${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '<span class="md-s na">צפי — עוד אין חשבונית</span>' : cst.st === 'diff' ? mdxBtn(it, 'gap', mm, gapTxt(it, cst), 'md-s ' + (cst.ci.nd ? 'need' : 'bad')) : uxMs(cst, tv)}<span class="ux-l2">${okB}${cst.st === 'none' && PS.some(p => estOn(p, mm)) ? '' : uxWhy(cst, tv)}</span>${cst.st === 'marked' && cst.ci.nd === 's' && Math.abs(tv || 0) >= 0.5 ? `<span class="c-chs"><span class="c-ch w">${gapNo(it, cst.ci)}</span></span>` : ''}${cst.ci.paid ? `<small class="dx-u">לפי חיוב אשראי ${mdxD(cst.ci.paid.d)}: ${nf2.format(cst.ci.paid.v)} ÷ 2</small>` : ''}${cChip(it, mm, cst, tv)}</td><td>${nd ? `<details class="md-dd"><summary>📄 ${nd}</summary>${SLSH.s && e && e[1].length ? `<div class="dx-w">לפי תאריך ההפקה: ${M[mm]}</div>` : ''}${mdDocs(it, mm, PS)}</details>` : RO ? '<span class="na">—</span>' : cNd(it, mm, tv) || '<span class="na">—</span>'}</td></tr>` + dxRowHtml(it, mm, SR[mm].s, 1 + nS + (multi ? PS.length + 1 : 1) + 2));
       /* ההערה — אייקון 💬 ליד החודש, בלי שורה צהובה נפרדת (איילת 25.11: «זה ממש מעמיס על החלון») */
     }
     /* סה״כ לכל עמודה (איילת 22.12: «אין סה"כ לכל עמודה»). מקור שאין לו את כל החודשים — כתוב כמה חודשים נספרו, כדי שלא ישוו אותו לסה״כ הרשום */
@@ -1644,10 +1712,10 @@ table.l2-in td{padding:5px 8px;border-bottom:1px solid #f0edf6;background:#fff}t
     let o; try { o = JSON.parse(b.dataset.mdmv); } catch (x) { return; }
     const mm = +o.m, opts = auditItems(mm).filter(x => /^(p:|rep:(salary|fixed|gaManual|finance|deductions):)/.test(x.path) && !(o.ps || []).includes(x.path)).sort((a, c) => a.name.localeCompare(c.name, 'he'));
     const from = (o.ps || [o.p]).length > 1 ? `<div style="margin:6px 0">מאיזו שורה להוריד: <select id="mdMvFrom" class="inl">${o.ps.map(q => `<option value="${esc(q)}"${q === o.p ? ' selected' : ''}>${esc(labelOf(q))}</option>`).join('')}</select></div>` : '';
-    pop(b, `<div style="margin-bottom:6px"><b>ח׳ ${esc(o.n)} · ${dmy(o.d)} · ₪${nf2.format(o.a)} — לשורה אחרת ב${M[mm]}</b><div class="small muted">הסכום יורד מ«${esc(labelOf(o.p))}» ונרשם בשורה שבוחרים. שורת דוח — בלי מע״מ (÷1.18). נכתבת הערה בשתי השורות.</div></div>${from}
+    pop(b, `<div style="margin-bottom:6px"><b>ח׳ ${esc(o.n)} · ${dmy(o.d)} · ₪${nf2.format(o.a)} — לשורה אחרת ב${M[mm]}</b><div class="small muted">הסכום יורד מ«${esc(labelOf(o.p))}» ונרשם בשורה שבוחרים. שורת דוח — בלי מע״מ (÷1.18), חוץ מארנונה. נכתבת הערה בשתי השורות.</div></div>${from}
       <div>לאן: <select id="mdMvTo" class="inl" style="max-width:420px">${opts.map(x => `<option value="${esc(x.path)}">${esc(x.name)} — ${esc(x.sec === 'ספקים' ? x.grp : x.sec + ' › ' + x.grp)}</option>`).join('')}</select></div>`, el => {
       const to = el.querySelector('#mdMvTo').value, src = (el.querySelector('#mdMvFrom') || {}).value || o.p; if (!to || to === src) return;
-      const vat = (D.settings && D.settings.vat) || 1.18, amt = q => /^rep:/.test(q) ? r2(o.a / vat) : o.a;
+      const amt = q => rowV(q) > 1 ? r2(o.a / rowV(q)) : o.a;
       const cf = cellsOf(src), ct = cellsOf(to); if (!cf || !ct) return;
       const l = document.getElementById('mdList'); ui.mdSc = l ? l.scrollTop : 0;
       commit(`${labelOf(src)} › ${M[mm]}: ח׳ ${o.n} ₪${nf2.format(o.a)} הועברה ל«${labelOf(to)}»`, () => {
@@ -2319,7 +2387,7 @@ ${q}`)) { e.stopImmediatePropagation(); e.preventDefault(); }
             td[0] = `<td class="au2-sl">${label}</td>`;
             if (col.pl >= 0) td[col.pl] = `<td class="au2-sv"><b>₪${nf2.format(pl)}</b>${Math.abs(plAll - pl) >= 0.5 ? `<div class="au2-spl">כל השורות יחד: ₪${nf2.format(plAll)}</div>` : ''}</td>`;
             ['s', 'c', 'k'].forEach(k => { if (col[k] < 0) return; if (!used[k]) { td[col[k]] = '<td class="au2-sv muted">—</td>'; return; } const v = tot(k), d = plAll - v;
-              td[col[k]] = `<td class="au2-sv"><b>₪${nf2.format(v)}</b> ${Math.abs(d) < 1 ? '<span class="au2-sok">✓ תואם</span>' : `<span class="au2-sdf">פער ₪${nf2.format(d)}</span>`}</td>`; });
+              td[col[k]] = `<td class="au2-sv"><b>₪${nf2.format(v)}</b> ${Math.abs(d) < 1 ? '<span class="au2-sok">✓ תואם</span>' : `<span class="au2-sdf">הפרש ₪${nf2.format(d)}</span>`}</td>`; });
             return `<tr class="${cls}">${td.join('')}</tr>`;
           };
           const ytd = MM.filter(mm => mm >= ST0());
@@ -2608,7 +2676,7 @@ G.PLCTL={flat,diff};
   const cMine = () => CS.decs.filter(x => x.rest === cREST && x.detail.status !== 'canceled');
   /* כמה מהפער מוסבר בהחלטות על מסמכים */
   function cGap(it, mm, tot, sr) {
-    if (!CS.on || !sr || !it || it.uk) return null; const PS = /^p:/.test(it.path) ? mdPaths(it) : [it.path], net = p => cIsRep(p) ? cVat() : 1, lock = /קיבוע/.test(sr.l), src = lock || /שונטל/.test(sr.l); let e = 0; const L = [], seen = {};
+    if (!CS.on || !sr || !it || it.uk) return null; const PS = /^p:/.test(it.path) ? mdPaths(it) : [it.path], net = rowV, lock = /קיבוע/.test(sr.l), src = lock || /שונטל/.test(sr.l); let e = 0; const L = [], seen = {};
     if (src) for (const x of CS.decs) {
       const d = x.detail; if (!cLive(x) || seen[x.dec]) continue;
       if (x.rest === cREST && x.m === mm && PS.includes(x.key) && d.type !== 'nodoc') {
@@ -2624,7 +2692,7 @@ G.PLCTL={flat,diff};
     return { e: r2(e), open, diff, man, L, closed: L.every(x => !cNeedFix(x.detail) || cPhase(x) === 'gone') };
   }
   function cManual(p, mm) { const x = CS.cells.find(z => { const c = cCell(z.key); return c && c.p === p && c.m === mm; }); if (!x) return null; const cs = cellsOf(p); return cs && JSON.stringify(cs[mm] ?? null) === JSON.stringify(x.after_v) ? x : null; }
-  function cFor(it, mm) { if (!CS.on || !it || it.uk || !/^(p|rep):/.test(it.path)) return null; const ci = cellInfo(it, mm); let sr = null; try { sr = mdSrc(it, mm, ci); if (sr && cIsRep(it.path) && !/בקרת שכר/.test(sr.l)) { const o = mdSrcs(it, mm, ci, false), q = o.l || o.s || o.c || o.k; if (q) sr = { v: q.v, l: sr.l }; } } catch (e) { } const tot = /^p:/.test(it.path) ? mdPaths(it).reduce((t, p) => t + ((mctx(mm).byP[p] || {}).val || 0), 0) : ci.v; return cGap(it, mm, tot, sr); }
+  function cFor(it, mm) { if (!CS.on || !it || it.uk || !/^(p|rep):/.test(it.path)) return null; const ci = cellInfo(it, mm); let sr = null; try { sr = mdSrc(it, mm, ci); if (sr && cIsRep(it.path) && !/בקרת שכר/.test(sr.l)) { const o = mdSrcs(it, mm, ci, false), q = o.l || o.s || o.c || o.k; if (ci.st === 'ok') sr = { v: ci.v, l: sr.l }; else if (q) sr = { v: q.half ? r2(q.v / 2) : q.v, l: sr.l }; } } catch (e) { } const tot = /^p:/.test(it.path) ? mdPaths(it).reduce((t, p) => t + ((mctx(mm).byP[p] || {}).val || 0), 0) : ci.v; return cGap(it, mm, tot, sr); }
   function cCat(it, c) {   /* מוסבר ולא סגור, או מסמך במחלוקת — «ממתין להחלטה», אף פעם לא «תקין» */
     if (!CS.on || it.uk || c === 'd') return c; const g = cFor(it, curM); if (!g) return c; if (c === 'g' && cNdOpen(it, curM)) return 'o'; const wait = g.L.some(x => cLive(x) && (cPhase(x) === 'changed' || (cPhase(x) === 'same' && (cNeedFix(x.detail) || /^(other)$/.test(x.detail.type) || x.detail.ded === 'unknown'))));
     if (c === 'r' && mdCmp(it, curM).st === 'diff' && (g.e || g.man.length) && (Math.abs(g.open) <= 1 || g.man.length)) return 'o'; return c === 'g' && wait ? 'o' : c;
@@ -2635,22 +2703,22 @@ G.PLCTL={flat,diff};
   const cOldList = mm => universe().all.filter(it => { try { return cOldOk(mm, it.path) && (it.uk ? true : mdCmp(it, mm).st === 'marked'); } catch (e) { return false; } });
   const cNewOk = (mm, p) => { const a = audGet(mm, p); return !!(a && a.ok && a.at && CS.since && new Date(a.at) >= new Date(CS.since)); };   /* אישורים מלפני ההפעלה נשארים כמו שהיו */
   function cSm(it, k) {
-    if (k === 'done' && cOldOk(curM, it.path)) { const v = it.uk ? 0 : cOldGap(it, curM); return 'אושר במערכת הקודמת' + (v ? ` · פער ${cMoney(v)} בלי הסבר` : ''); }
+    if (k === 'done' && cOldOk(curM, it.path)) { const v = it.uk ? 0 : cOldGap(it, curM); return 'אושר במערכת הקודמת' + (v ? ` · הפרש ${cMoney(v)} בלי הסבר` : ''); }
     if (!CS.on || it.uk) return ''; const g = cFor(it, curM); if (!g) return '';
     { const n = cNdOpen(it, curM); if (n) { const z = cNdSt(n); if (z.st !== 'wait') return 'חסר מסמך — הסכום לא תואם'; } }
-    if (k === 'done') return Math.abs(g.diff) > 1 && mdCmp(it, curM).st === 'marked' && cNewOk(curM, it.path) ? 'אושר עם פער ' + cMoney(Math.abs(g.diff)) : '';
+    if (k === 'done') return Math.abs(g.diff) > 1 && mdCmp(it, curM).st === 'marked' && cNewOk(curM, it.path) ? 'אושר עם הפרש ' + cMoney(Math.abs(g.diff)) : '';
     if (g.L.some(x => cPhase(x) === 'changed')) return 'המסמך השתנה — נפתח מחדש';
     if (g.man.length && Math.abs(g.open) > 1) return 'מוסבר בהתאמה ידנית';
-    if (g.L.length && Math.abs(g.open) <= 1 && !g.closed) return 'מוסבר, לא סגור'; if (g.e && k === 'gap') return 'פער פתוח ' + cMoney(Math.abs(g.open)); return '';
+    if (g.L.length && Math.abs(g.open) <= 1 && !g.closed) return 'מוסבר, לא סגור'; if (g.e && k === 'gap') return 'הפרש פתוח ' + cMoney(Math.abs(g.open)); return '';
   }
   const cNd = (it, mm, tv) => cB && CS.on && /^p:/.test(it.path) && Math.abs(tv || 0) >= 0.5 && !cMonthDocs(it.path, mm).length ? (cNdOpen(it, mm) ? '<span class="c-ch w">חסר מסמך</span>' : `<button type="button" class="c-nd" data-cnodoc='${esc(JSON.stringify({ p: it.path, m: mm }))}'>חסר מסמך</button>`) : '';
   function cChip(it, mm, cst, tv) {
     const o = [], nd = cNdOpen(it, mm), old = cst.st === 'marked' && mdPaths(it).every(p => !cNewOk(mm, p)) && cOldOk(mm, it.path);
     if (nd && cMonthDocs(it.path, mm).length) o.push(cB ? `<button type="button" class="c-ch w c-ndb" data-cndx="${esc(nd.dec)}" title="${esc(cNdTxt(cNdSt(nd)))}">חסר מסמך — להחליט</button>` : '');
-    const g = cFor(it, mm); if (old) o.push(`<span class="c-ch p" title="האישור ניתן לפני הפעלת הבקרה ולא עבר בה">בלי הסבר בהיסטוריה החדשה</span>`); if (!g || Math.abs(g.diff) <= 1) return o.length ? `<span class="c-chs">${o.join('')}</span>` : ''; if (old) o.push(`<span class="c-ch o">פער ${cMoney(Math.abs(g.diff))}</span>`);
-    if (cst.st === 'marked' && mdPaths(it).some(p => cNewOk(mm, p))) { const a = audGet(mm, (mdPaths(it) || [it.path])[0]) || {}; o.push(`<span class="c-ch w" title="אושר ב-${esc(String(a.at || '').slice(0, 10))}, למרות שיש פער מול המקור">אושר עם פער ${cMoney(Math.abs(g.diff))}</span>`); }
-    if (g.e) o.push(`<span class="c-ch e">פער מוסבר ${cMoney(Math.abs(g.e))}</span>`);
-    if (g.man.length && Math.abs(g.open) > 1) o.push('<span class="c-ch m">מוסבר בהתאמה ידנית</span>'); else if (g.e && Math.abs(g.open) > 1) o.push(`<span class="c-ch o">פער פתוח ${cMoney(Math.abs(g.open))}</span>`);
+    const g = cFor(it, mm); if (old) o.push(`<span class="c-ch p" title="האישור ניתן לפני הפעלת הבקרה ולא עבר בה">בלי הסבר בהיסטוריה החדשה</span>`); if (!g || Math.abs(g.diff) <= 1) return o.length ? `<span class="c-chs">${o.join('')}</span>` : ''; if (old) o.push(`<span class="c-ch o">הפרש ${cMoney(Math.abs(g.diff))}</span>`);
+    if (cst.st === 'marked' && mdPaths(it).some(p => cNewOk(mm, p))) { const a = audGet(mm, (mdPaths(it) || [it.path])[0]) || {}; o.push(`<span class="c-ch w" title="אושר ב-${esc(String(a.at || '').slice(0, 10))}, למרות שיש הפרש מול המקור">אושר עם הפרש ${cMoney(Math.abs(g.diff))}</span>`); }
+    if (g.e) o.push(`<span class="c-ch e">הפרש מוסבר ${cMoney(Math.abs(g.e))}</span>`);
+    if (g.man.length && Math.abs(g.open) > 1) o.push('<span class="c-ch m">מוסבר בהתאמה ידנית</span>'); else if (g.e && Math.abs(g.open) > 1) o.push(`<span class="c-ch o">הפרש פתוח ${cMoney(Math.abs(g.open))}</span>`);
     if (g.e && Math.abs(g.open) <= 1) o.push(`<span class="c-ch ${g.closed ? 'e' : 'w'}">${g.closed ? 'מוסבר' : 'מוסבר, לא סגור'}</span>`);
     return o.length ? `<span class="c-chs">${o.join('')}</span>` : '';
   }
@@ -2690,7 +2758,7 @@ G.PLCTL={flat,diff};
     b.after = JSON.stringify(D); const au = {};
     /* סימון «נכון»: בלי חלון. שינוי סכום — תמיד בחלון */
     const keep = D.audit; D.audit = old.audit; MC = {};
-    need.forEach(x => { const m = /^g:audit\/(\d+)\/(.+)\/(ok|val)$/.exec(x.k); if (!m) return; const id = m[1] + '/' + m[2]; if (!au[id]) { let st = 'none', d = 0; try { const it = cItem(m[2], +m[1]) || mctx(+m[1]).byP[m[2]]; const r = it ? mdCmp(it, +m[1]) : null; if (r) { st = r.st; d = r.d; } } catch (e) { } au[id] = { m: +m[1], p: m[2], st, d }; } x.au = au[id]; });
+    need.forEach(x => { const m = /^g:audit\/(\d+)\/(.+)\/(ok|val)$/.exec(x.k); if (!m) return; const id = m[1] + '/' + m[2]; if (!au[id]) { let st = 'none', d = 0, nd = ''; try { const it = cItem(m[2], +m[1]) || mctx(+m[1]).byP[m[2]]; const r = it ? mdCmp(it, +m[1]) : null; if (r) { st = r.st; d = r.d; if (r.ci && r.ci.nd) nd = gapNo(it, r.ci); } } catch (e) { } au[id] = { m: +m[1], p: m[2], st, d, nd }; } x.au = au[id]; });
     D.audit = keep; D = old; MC = {}; R = PL.compute(D); render(); cSaveAud();
     const rest = need.filter(x => !(x.au && x.au.st === 'ok'));
     if (!rest.length) return cCommit({ need, quick: 1, rs: x => ({ type: 'match', reason: 'תואם למקור' }) }, b, null);
@@ -2708,7 +2776,7 @@ G.PLCTL={flat,diff};
       return { l: cSL[o.s != null ? 's' : o.c != null ? 'c' : 'k'], v: need[0].a, tot: r2(v) };
     } catch (e) { return null; }
   }
-  function cQuickWhy(u, after) { if (/^u/.test(u.p)) return 'סומן בלחיצה, בלי הסבר'; const a = (((JSON.parse(after).audit || {})[u.m] || {})[u.p]) || {}, g = u.st === 'diff' ? 'פער ' + cMoney(Math.abs(u.d)) + ' מול המקור' : 'אין מקור'; return (a.ok ? 'אושר בלחיצה, בלי הסבר' : 'האישור בוטל') + ' · ' + g; }
+  function cQuickWhy(u, after) { if (/^u/.test(u.p)) return 'סומן בלחיצה, בלי הסבר'; const a = (((JSON.parse(after).audit || {})[u.m] || {})[u.p]) || {}, g = u.nd && u.st === 'diff' ? u.nd : u.st === 'diff' ? 'הפרש ' + cMoney(Math.abs(u.d)) + ' מול המקור' : 'אין מקור'; return (a.ok ? 'אושר בלחיצה, בלי הסבר' : 'האישור בוטל') + ' · ' + g; }
   function cSaveAud() { try { if (typeof audSave === 'function') audSave(); } catch (e) { } }
   const cGuard = k => { const c = cCell(k); if (!c || !/^(p|rep):/.test(c.p)) return ''; try { return mdGuard(c.p, c.m); } catch (e) { return ''; } };
   function cProfit(aDoc, bDoc, ms, nm) { const A = PL.compute(aDoc).rep.netT, B2 = PL.compute(bDoc).rep.netT; return ms.map(m => { const d = r2(B2[m] - A[m]); return `<div class="c-pf"><span>הרווח של ${M[m]}${nm ? ' · ' + nm : ''}</span><b>${cMoney(A[m])} ← ${cMoney(B2[m])}</b><i class="${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d ? (d > 0 ? '+' : '−') + cMoney(Math.abs(d)) : 'בלי שינוי'}</i></div>`; }).join(''); }
@@ -2722,7 +2790,7 @@ G.PLCTL={flat,diff};
     const ms = [...new Set(A.map(x => cCell(x.k).m).concat(S.map(x => { const m = /@vx\.(\d+)$/.exec(x.k); return m ? +m[1] : curM; })))].sort((x, y) => x - y), cl = [...new Set(ms.concat(UL.map(u => u.m)))].filter(cClosed);
     let h = note ? `<p class="c-warn">${esc(note)}</p>` : '';
     if (A.length || S.length) h += cTable(A.map(x => ({ l: cLabel(x.k), b: x.b, a: x.a, num: 1, g: cGuard(x.k) })).concat(S.map(x => ({ l: cLabel(x.k), b: x.b === true ? 'כן' : x.b, a: x.a === true ? 'כן' : x.a }))));
-    if (UL.length) h += `<div class="c-tw"><table class="c-t"><thead><tr><th>סימון «נכון»</th><th>חודש</th><th class="n">פער מול המקור</th></tr></thead><tbody>${UL.map(u => `<tr><td>${esc(/^(p|rep|inc|z|inv|shinc)/.test(u.p) ? labelOf(u.p) : u.p)}</td><td>${M[u.m]}</td><td class="n">${u.st === 'diff' ? cMoney(Math.abs(u.d)) : 'אין מקור'}</td></tr>`).join('')}</tbody></table></div><p class="c-no">הפער לא ייעלם: יוצג «אושר עם פער», וההסבר יישמר.</p>`;
+    if (UL.length) h += `<div class="c-tw"><table class="c-t"><thead><tr><th>סימון «נכון»</th><th>חודש</th><th class="n">הפרש מול המקור</th></tr></thead><tbody>${UL.map(u => `<tr><td>${esc(/^(p|rep|inc|z|inv|shinc)/.test(u.p) ? labelOf(u.p) : u.p)}</td><td>${M[u.m]}</td><td class="n">${u.nd && u.st === 'diff' ? u.nd : u.st === 'diff' ? cMoney(Math.abs(u.d)) : 'אין מקור'}</td></tr>`).join('')}</tbody></table></div><p class="c-no">ההפרש לא ייעלם: יוצג «אושר עם הפרש», וההסבר יישמר.</p>`;
     h += '<div data-cpf></div>';
     if (undoing) h += `<label class="c-f">למה מבטלים<textarea data-r>${esc(b.meta.reason || '')}</textarea></label>`;
     else if (A.length) h += `<div class="c-m" role="radiogroup"><label class="c-o"><input type="radio" name="cm" value="source"${preset ? ' checked' : ''}${src.length ? '' : ' disabled'}><span><b>לפי מקור</b><small>${src.length ? 'הסכום נלקח מהמקור, לא מההקלדה' : 'אין מקור לחודש הזה'}</small></span></label><label class="c-o"><input type="radio" name="cm" value="manual"${preset ? '' : ' checked'}><span><b>✎ התאמה ידנית</b><small>הסכום שהוקלד, עם הסבר וסימון קבוע</small></span></label></div>
@@ -2731,7 +2799,7 @@ G.PLCTL={flat,diff};
     else h += '<label class="c-f">הסבר (חובה)<textarea data-r></textarea></label>';
     if (cl.length) h += `<label class="c-tick"><input type="checkbox" data-cl> אני יודעת שזה משנה חודש קודם: ${cl.map(m => M[m]).join(', ')}</label>`;
     h += `${cIdent()}<p class="c-err" role="alert" hidden></p><div class="c-a"><button type="button" class="c-ok">לאשר ולשמור</button><button type="button" data-cx>ביטול — לא לשנות</button></div>`;
-    const o = cOpen(undoing ? 'ביטול שינוי' : A.length ? 'שינוי סכום' : UL.length && !S.length ? 'אישור עם פער' : 'שינוי שמשפיע על הדוח', h); cIdBind(o);
+    const o = cOpen(undoing ? 'ביטול שינוי' : A.length ? 'שינוי סכום' : UL.length && !S.length ? 'אישור עם הפרש' : 'שינוי שמשפיע על הדוח', h); cIdBind(o);
     const mode = () => undoing ? 'undo' : !A.length ? 'x' : (o.querySelector('[name=cm]:checked') || {}).value;
     const upd = () => { const md = mode(), aft = JSON.parse(b.after); const s = md === 'source' ? src[+((o.querySelector('[name=cs]:checked') || {}).value || 0)] : null; if (one) { const c = cCell(one.k), v = s ? s.v : b.typed === undefined ? (b.typed = one.a) : b.typed; one.a = v; cCells(aft, c.p)[c.m] = v; b.after = JSON.stringify(aft); const td = o.querySelector('[data-ca]'); td.textContent = cShow(v); o.querySelector('[data-cd]').textContent = cMoney(r2(cEv(v) - cEv(one.b))); }
       const q1 = o.querySelector('[data-cs]'), q2 = o.querySelector('[data-cmn]'); if (q1) q1.hidden = md !== 'source'; if (q2) q2.hidden = md !== 'manual'; o.querySelector('[data-cpf]').innerHTML = ms.length ? cProfit(JSON.parse(b.before), JSON.parse(b.after), ms) : ''; return s; };
@@ -2783,10 +2851,10 @@ G.PLCTL={flat,diff};
   /* ---------- «מה נכון?» — החלטה על מסמך ---------- */
   function cDecide(it, mm, d, pre) {
     const PS = /^p:/.test(it.path) ? mdPaths(it) : [it.path], a = d[3], ci = cellInfo(it, mm), sr = mdSrc(it, mm, ci), lock = sr && /קיבוע/.test(sr.l), cr = a < 0; const src0 = PS[0];
-    const T = [['rest', 'יופיע שם כ«ממתין לקליטה»'], ['month', 'יופיע בחודש שלו כ«ממתין לקליטה»'], ['dup', 'חובה לבחור את המסמך המקורי'], ['none', 'למשל תעודת משלוח, חשבון עסקה, פרטי'], ['row', 'אותו חודש, שורה אחרת'], ['split', 'בין שורות או חודשים'], ['amount', 'רק לפי מקור'], ['credit', 'לבדוק אם כבר ירד'], ['other', 'לא סוגר את הפער'], ['later', 'לסגור בלי לשמור']];
+    const T = [['rest', 'יופיע שם כ«ממתין לקליטה»'], ['month', 'יופיע בחודש שלו כ«ממתין לקליטה»'], ['dup', 'חובה לבחור את המסמך המקורי'], ['none', 'למשל תעודת משלוח, חשבון עסקה, פרטי'], ['row', 'אותו חודש, שורה אחרת'], ['split', 'בין שורות או חודשים'], ['amount', 'רק לפי מקור'], ['credit', 'לבדוק אם כבר ירד'], ['other', 'לא סוגר את ההפרש'], ['later', 'לסגור בלי לשמור']];
     const rows = auditItems(mm).filter(x => /^(p:|rep:(salary|fixed|gaManual|finance|deductions):)/.test(x.path)).sort((x, y) => x.name.localeCompare(y.name, 'he')), rOpt = (sel, no) => rows.filter(x => !(no || []).includes(x.path)).map(x => `<option value="${esc(x.path)}"${x.path === sel ? ' selected' : ''}>${esc(x.name)} — ${esc(x.sec === 'ספקים' ? x.grp : x.sec + ' › ' + x.grp)}</option>`).join('');
     const mOpt = (no, sel) => M.map((n, i) => i === no ? '' : `<option value="${i}"${i === sel ? ' selected' : ''}>${n}</option>`).join(''), rests = cB.rests.filter(r => r !== cREST).map(r => `<option value="${r}">${cN[r]}</option>`).join('');
-    const inc = `<fieldset class="c-q"><legend>המסמך כבר כלול בסכום שרשום כאן?</legend><label><input type="radio" name="inc" value="yes"> כן — ${cr ? 'להוציא את הזיכוי, הסכום יעלה ב-' : 'להוריד '}₪${cMoney(Math.abs(a) / (cIsRep(src0) ? cVat() : 1))}</label><label><input type="radio" name="inc" value="no"> לא — הסכום לא משתנה</label></fieldset>` + (PS.length > 1 ? `<label class="c-f" data-from hidden>מאיזו שורה<select data-src>${PS.map(p => `<option value="${esc(p)}">${esc(labelOf(p).replace(/^קניות › /, ''))}</option>`).join('')}</select></label>` : '');
+    const inc = `<fieldset class="c-q"><legend>המסמך כבר כלול בסכום שרשום כאן?</legend><label><input type="radio" name="inc" value="yes"> כן — ${cr ? 'להוציא את הזיכוי, הסכום יעלה ב-' : 'להוריד '}₪${cMoney(Math.abs(a) / rowV(src0))}</label><label><input type="radio" name="inc" value="no"> לא — הסכום לא משתנה</label></fieldset>` + (PS.length > 1 ? `<label class="c-f" data-from hidden>מאיזו שורה<select data-src>${PS.map(p => `<option value="${esc(p)}">${esc(labelOf(p).replace(/^קניות › /, ''))}</option>`).join('')}</select></label>` : '');
     const lk = lock ? '<fieldset class="c-q"><legend>המסמך כלול בסכום הקיבוע?</legend><label><input type="radio" name="lk" value="yes"> כן</label><label><input type="radio" name="lk" value="no"> לא / לא ידוע</label></fieldset>' : '';
     const others = []; for (const p of PS) for (const m2 in ((IDX.shontal || {})[p] || { m: {} }).m) IDX.shontal[p].m[m2][1].forEach(x => { if (cKey(x) !== cKey(d) && x[0] === d[0] && !others.some(y => cKey(y) === cKey(x))) others.push(x); }); others.sort((x, y) => Math.abs(x[3] - a) - Math.abs(y[3] - a));
     const F = {
@@ -2795,17 +2863,17 @@ G.PLCTL={flat,diff};
       none: () => `<label class="c-f">סוג<select data-nt><option value="">לבחור…</option>${['תעודת משלוח', 'חשבון עסקה', 'הוצאה פרטית', 'קפה ספסל / חברה אחרת', 'גיול או כרטסת', 'אחר'].map(t => `<option>${t}</option>`).join('')}</select></label>${inc}${lk}`,
       row: () => `<label class="c-f">לאיזו שורה<select data-p2><option value="">לבחור…</option>${rOpt('', PS)}</select></label>${inc}${lk}`,
       split: () => `<div data-parts></div><button type="button" data-addp>+ חלק נוסף</button><div class="c-sum" data-psum></div>${inc}${lk}`,
-      amount: () => `<fieldset class="c-q"><legend>מה לא נכון?</legend><label><input type="radio" name="wr" value="doc"> המסמך בשונטל שגוי — הסכום כאן לא משתנה, והפער פתוח עד שיתוקן שם</label><label><input type="radio" name="wr" value="here"> הסכום ברווח והפסד שגוי — לתקן לפי מקור</label></fieldset><label class="c-f" data-wd hidden>הסכום הנכון לפי המסמך עצמו<input data-right inputmode="decimal" dir="ltr"></label>`,
+      amount: () => `<fieldset class="c-q"><legend>מה לא נכון?</legend><label><input type="radio" name="wr" value="doc"> המסמך בשונטל שגוי — הסכום כאן לא משתנה, וההפרש פתוח עד שיתוקן שם</label><label><input type="radio" name="wr" value="here"> הסכום ברווח והפסד שגוי — לתקן לפי מקור</label></fieldset><label class="c-f" data-wd hidden>הסכום הנכון לפי המסמך עצמו<input data-right inputmode="decimal" dir="ltr"></label>`,
       credit: () => `<label class="c-f">למי הזיכוי ממוען<select data-rest2><option value="">${cN[cREST]} (כאן)</option>${rests}</select></label><fieldset class="c-q"><legend>הזיכוי כבר ירד מהסכום הרשום — כאן, במסעדה, בשורה או בחודש אחר?</legend><label><input type="radio" name="ded" value="yes"> כן, כבר ירד</label><label><input type="radio" name="ded" value="no"> לא</label><label><input type="radio" name="ded" value="unknown"> לא ידוע</label></fieldset><label class="c-f" data-dw hidden>איפה ירד<input data-dedw></label><label class="c-f">חשבונית מקורית (אם ידוע)<input data-on></label><label class="c-f">קוזז בתשלום?<select data-paid><option value="unknown">לא ידוע</option><option value="yes">כן</option><option value="no">לא</option></select></label>${lk}`,
-      other: () => '<p class="c-no">המסמך והפער יישארו פתוחים.</p>'
+      other: () => '<p class="c-no">המסמך וההפרש יישארו פתוחים.</p>'
     };
-    const o = cOpen('מה נכון?', `<div class="c-doc"><b>${esc(d[0])}</b><span>${esc(d[4] || 'מסמך')} ${esc(d[1])} · ${dmy(d[2])}</span><b class="n">₪${cMoney(a)}</b></div><div class="c-g2">${T.map(([k, s]) => `<label class="c-o"><input type="radio" name="ty" value="${k}"${k === pre ? ' checked' : ''}><span><b>${k === 'later' ? 'לא להחליט כרגע' : cT[k]}</b><small>${s}</small></span></label>`).join('')}</div><div data-ff></div><div data-wy hidden><label class="c-f">הסבר (חובה)<textarea data-r></textarea></label></div><div data-pv></div>${cIdent()}<p class="c-err" role="alert" hidden></p><div class="c-a"><button type="button" class="c-ok">להמשיך</button><button type="button" data-cx>ביטול</button></div>`, 'wide'); cIdBind(o);
+    const o = cOpen('מה נכון?', `<div class="c-doc"><b>${esc(d[0])}</b><span>${esc(d[4] || 'מסמך')} ${esc(d[1])} · ${dmy(d[2])}</span><b class="n">₪${cMoney(a)}</b></div>${d.ar ? `<p class="c-no">זה חצי מחשבון של ${cMoney(d.ar.full)}, ל${arMs(d.ar)}. ההחלטה כאן היא רק על החצי של ${M[mm]}.</p>` : ''}<div class="c-g2">${T.map(([k, s]) => `<label class="c-o"><input type="radio" name="ty" value="${k}"${k === pre ? ' checked' : ''}><span><b>${k === 'later' ? 'לא להחליט כרגע' : cT[k]}</b><small>${s}</small></span></label>`).join('')}</div><div data-ff></div><div data-wy hidden><label class="c-f">הסבר (חובה)<textarea data-r></textarea></label></div><div data-pv></div>${cIdent()}<p class="c-err" role="alert" hidden></p><div class="c-a"><button type="button" class="c-ok">להמשיך</button><button type="button" data-cx>ביטול</button></div>`, 'wide'); cIdBind(o);
     const q = s => o.querySelector(s), val = s => (q(s) || {}).value || '', ck = n => (q(`[name=${n}]:checked`) || {}).value || ''; let parts = [];
     const pRender = () => { const z = q('[data-parts]'); if (!z) return; z.innerHTML = parts.map((x, i) => `<div class="c-part" data-i="${i}"><select data-pp aria-label="שורה">${rOpt(x.p)}</select><select data-pm aria-label="חודש">${mOpt(-1, x.m)}</select><input data-pv2 inputmode="decimal" dir="ltr" aria-label="סכום" value="${x.v ?? ''}">${parts.length > 2 ? '<button type="button" data-delp aria-label="הסרת חלק">✕</button>' : ''}</div>`).join(''); pSum(); };
     const pSum = () => { const s = r2(parts.reduce((t, x) => t + (+x.v || 0), 0)), df = r2(a - s), z = q('[data-psum]'); if (z) { z.className = 'c-sum ' + (df ? 'bad' : 'ok'); z.textContent = `סה״כ חלקים ${cMoney(s)} מתוך ${cMoney(a)}${df ? (df > 0 === a > 0 ? ' · חסר ' : ' · עודף ') + cMoney(Math.abs(df)) : ' · מסתדר'}`; } return df; };
     const show = () => { const t = ck('ty'); q('[data-ff]').innerHTML = F[t] ? F[t]() : ''; q('[data-wy]').hidden = !t || t === 'later'; if (t === 'split') { parts = [{ p: src0, m: mm, v: '' }, { p: src0, m: mm, v: '' }]; pRender(); } q('.c-ok').textContent = t === 'later' ? 'לסגור בלי לשמור' : 'לאשר ולשמור'; pv(); };
     const amounts = () => { /* מה ישתנה בסכומים */
-      const t = ck('ty'), out = [], src = val('[data-src]') || src0, n = p => cIsRep(p) ? cVat() : 1, add = (p, m, v) => { const z = out.find(x => x.p === p && x.m === m); if (z) z.v = r2(z.v + v); else out.push({ p, m, v: r2(v) }); };
+      const t = ck('ty'), out = [], src = val('[data-src]') || src0, n = rowV, add = (p, m, v) => { const z = out.find(x => x.p === p && x.m === m); if (z) z.v = r2(z.v + v); else out.push({ p, m, v: r2(v) }); };
       if (/^(rest|month|dup|none|row)$/.test(t) && ck('inc') === 'yes') add(src, mm, -a / n(src)); if (t === 'row' && ck('inc') === 'yes' && val('[data-p2]')) add(val('[data-p2]'), mm, a / n(val('[data-p2]')));
       if (t === 'split' && ck('inc')) { if (ck('inc') === 'yes') add(src, mm, -a / n(src)); parts.forEach(x => { if (+x.v) add(x.p, x.m, +x.v / n(x.p)); }); }
       if (t === 'credit' && ck('ded') === 'no' && !val('[data-rest2]')) add(src, mm, a / n(src)); return out.filter(x => x.v); };
@@ -2853,11 +2921,11 @@ G.PLCTL={flat,diff};
   function cTake(dec) {
     const x = CS.decs.find(z => z.dec === dec); if (!x) return; const d = x.detail, a = d.doc.a, m0 = d.type === 'month' ? +d.m2 : x.m, rows = auditItems(m0).filter(y => /^(p:|rep:(salary|fixed|gaManual|finance|deductions):)/.test(y.path)).sort((y, z) => y.name.localeCompare(z.name, 'he')); const v0 = String(d.doc.v || ''), g = d.type === 'month' ? x.key : d.path2 || (rows.find(y => y.name.includes(v0) || v0.includes(y.name)) || {}).path || '';
     const o = cOpen('קליטת מסמך', `<div class="c-doc"><b>${esc(x.label)}</b><span>מ${esc(cN[x.rest])} · ${M[x.m]} · ${esc(x.reason)}</span><b class="n">₪${cMoney(a)}</b></div><fieldset class="c-q"><legend>מה לעשות?</legend><label><input type="radio" name="tk" value="add"> להוסיף לסכום הרשום כאן</label><label><input type="radio" name="tk" value="has"> כבר כלול בסכום הרשום כאן</label><label><input type="radio" name="tk" value="no"> לא שייך לכאן — להחזיר</label></fieldset><div data-tr hidden><label class="c-f">שורה<select data-p2><option value="">לבחור…</option>${rows.map(y => `<option value="${esc(y.path)}"${y.path === g ? ' selected' : ''}>${esc(y.name)} — ${esc(y.sec === 'ספקים' ? y.grp : y.sec + ' › ' + y.grp)}</option>`).join('')}</select></label><label class="c-f">חודש<select data-m2>${M.map((n, i) => `<option value="${i}"${i === m0 ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div><div data-pv></div><label class="c-f">הסבר (חובה)<textarea data-r></textarea></label>${cIdent()}<p class="c-err" role="alert" hidden></p><div class="c-a"><button type="button" class="c-ok">לאשר ולשמור</button><button type="button" data-cx>ביטול</button></div>`); cIdBind(o);
-    const q = s => o.querySelector(s), tk = () => (q('[name=tk]:checked') || {}).value, plan = () => { const p = q('[data-p2]').value, m = +q('[data-m2]').value; if (tk() !== 'add' || !p) return null; const aft = clone(D), cs = cCells(aft, p), v = r2(a / (cIsRep(p) ? cVat() : 1)); cs[m] = mdAdd(cs[m], v); return { base: EMBED.meta.stamp, before: JSON.stringify(D), after: JSON.stringify(aft), descs: [`קליטה: ${x.label}`], meta: {}, m }; };
+    const q = s => o.querySelector(s), tk = () => (q('[name=tk]:checked') || {}).value, plan = () => { const p = q('[data-p2]').value, m = +q('[data-m2]').value; if (tk() !== 'add' || !p) return null; const aft = clone(D), cs = cCells(aft, p), v = r2(a / rowV(p)); cs[m] = mdAdd(cs[m], v); return { base: EMBED.meta.stamp, before: JSON.stringify(D), after: JSON.stringify(aft), descs: [`קליטה: ${x.label}`], meta: {}, m }; };
     const pv = () => { q('[data-tr]').hidden = !tk() || tk() === 'no'; const P = plan(); q('[data-pv]').innerHTML = P ? cTable(PLCTL.diff(D, JSON.parse(P.after)).filter(z => z.need).map(z => ({ l: cLabel(z.k), b: z.b, a: z.a, num: 1, g: cGuard(z.k) }))) + cProfit(D, JSON.parse(P.after), [P.m]) + (cClosed(P.m) ? `<label class="c-tick"><input type="checkbox" data-cl> אני יודעת שזה משנה חודש קודם: ${M[P.m]}</label>` : '') : ''; };
     o.addEventListener('change', e => { if (!e.target.matches('[data-cl],[data-r]')) pv(); });
     q('.c-ok').onclick = () => { const t = tk(), why = q('[data-r]').value.trim(), p = q('[data-p2]').value, m = +q('[data-m2]').value; if (!t) return cErr(o, 'צריך לבחור מה לעשות.'); if (t !== 'no' && !p) return cErr(o, 'צריך לבחור שורה.'); if (why.length < 3) return cErr(o, 'צריך לכתוב הסבר.'); if (q('[data-cl]') && !q('[data-cl]').checked) return cErr(o, 'זה חודש קודם — צריך לסמן את התיבה.');
-      const P = plan(), need = P ? PLCTL.diff(D, JSON.parse(P.after)).filter(z => z.need) : [], v = r2(a / (cIsRep(p) ? cVat() : 1)); cCommit(P ? { need, rs: () => ({ type: 'move', reason: 'קליטה: ' + why, dec, src: { l: x.label, v: a } }) } : null, P, o, [{ rest: cREST, dec, reason: why, detail: t === 'no' ? { status: 'returned' } : { status: 'accepted', path2: p, m2: m, v2: v, had: t === 'has' } }]); };
+      const P = plan(), need = P ? PLCTL.diff(D, JSON.parse(P.after)).filter(z => z.need) : [], v = r2(a / rowV(p)); cCommit(P ? { need, rs: () => ({ type: 'move', reason: 'קליטה: ' + why, dec, src: { l: x.label, v: a } }) } : null, P, o, [{ rest: cREST, dec, reason: why, detail: t === 'no' ? { status: 'returned' } : { status: 'accepted', path2: p, m2: m, v2: v, had: t === 'has' } }]); };
   }
   /* הגיע מסמך שלא תואם: החלטה, לא סגירה אוטומטית */
   function cNdDecide(dec) {
@@ -2877,12 +2945,12 @@ G.PLCTL={flat,diff};
     return `<div class="c-bar">${b('wait', 'ממתין לקליטה', w)}${b('nodoc', 'חסר מסמך', n)}${b('man', `התאמות ידניות ב${M[curM]}`, mn)}${lt ? b('late', '⚠ הגיע מקור אחרי התאמה ידנית', lt, 'al') : ''}${(() => { const n = CS.since ? cOldList(curM).length : 0; return n ? b('prev', 'אושרו במערכת הקודמת', n, 'pv') : ''; })()}<button type="button" data-cl0="log">היסטוריה</button></div>`;
   }
   const dmyY = a => a ? new Date(a).toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }) : 'תאריך לא ידוע';
-  const cRt = { source: 'לפי מקור', manual: 'התאמה ידנית', undo: 'ביטול', restore: 'שחזור', move: 'החלטה על מסמך', struct: 'שינוי בדוח', match: 'תואם למקור', explained: 'אושר עם פער' };
+  const cRt = { source: 'לפי מקור', manual: 'התאמה ידנית', undo: 'ביטול', restore: 'שחזור', move: 'החלטה על מסמך', struct: 'שינוי בדוח', match: 'תואם למקור', explained: 'אושר עם הפרש' };
   function cList(k) {
     let t = '', h = ''; const none = x => `<p class="c-no">${x}</p>`;
     if (k === 'wait') { t = 'ממתין לקליטה'; h = cWait().map(x => `<div class="c-li"><div><b>${esc(x.label)}</b> · ₪${cMoney(x.detail.doc.a)}<small>מ${esc(cN[x.rest])} ${M[x.m]} · ${esc(cDecTxt(x))} · ${esc(x.reason)}</small></div><button type="button" data-ctake="${esc(x.dec)}">לטפל</button></div>`).join('') || none('אין מסמכים שממתינים.'); }
     if (k === 'nodoc') { t = 'חסר מסמך'; h = cNdAll().map(x => [x, cNdSt(x)]).sort((a, b) => ('diff wait done ok'.indexOf(a[1].st) - 'diff wait done ok'.indexOf(b[1].st))).map(([x, z]) => `<div class="c-li${/ok|done/.test(z.st) ? ' c-cl' : ''}"><div><b>${esc(x.label)}</b> · ${M[x.m]} · ₪${cMoney(z.tot)}<small><em class="${z.st === 'ok' ? 'verified' : 'unverified'}">${esc(cNdTxt(z))}</em></small><small>${esc(x.reason)}</small></div>${z.st === 'ok' ? '' : z.st === 'wait' ? `<button type="button" data-cundec="${esc(x.dec)}">ביטול</button>` : z.st === 'done' ? `<button type="button" data-cundec="${esc(x.dec)}">ביטול ההחלטה</button>` : `<button type="button" data-cndx="${esc(x.dec)}">להחליט</button>`}</div>`).join('') || none('אין הוצאות שחסר להן מסמך.'); }
-    if (k === 'prev') { const L = cOldList(curM).map(it => [it, cOldGap(it, curM)]).sort((a, b) => b[1] - a[1]), ng = L.filter(x => x[1]).length; t = `אושרו במערכת הקודמת — ${M[curM]}`; h = `<p class="c-warn">האישורים האלה ניתנו לפני הפעלת הבקרה. הם לא עברו בה, ואין להם הסבר מפורט בהיסטוריה החדשה. ${ng ? `ב-${ng} מהם יש פער מול המקור.` : 'אין ביניהם פער מול המקור.'} כדי להעביר שורה בבקרה: «↩ ביטול» ליד האישור, ואישור מחדש.</p>` + (L.map(([it, v]) => `<div class="c-li"><div><b>${esc(it.name)}</b><small>אושר ב-${esc(dmyY((audGet(curM, it.path) || {}).at))} · בלי הסבר בהיסטוריה החדשה</small></div>${v ? `<b class="n c-gapn">פער ${cMoney(v)}</b>` : '<small>אין פער</small>'}</div>`).join('') || none('אין החודש אישורים מהמערכת הקודמת.')); }
+    if (k === 'prev') { const L = cOldList(curM).map(it => [it, cOldGap(it, curM)]).sort((a, b) => b[1] - a[1]), ng = L.filter(x => x[1]).length; t = `אושרו במערכת הקודמת — ${M[curM]}`; h = `<p class="c-warn">האישורים האלה ניתנו לפני הפעלת הבקרה. הם לא עברו בה, ואין להם הסבר מפורט בהיסטוריה החדשה. ${ng ? `ב-${ng} מהם יש הפרש מול המקור.` : 'אין ביניהם הפרש מול המקור.'} כדי להעביר שורה בבקרה: «↩ ביטול» ליד האישור, ואישור מחדש.</p>` + (L.map(([it, v]) => `<div class="c-li"><div><b>${esc(it.name)}</b><small>אושר ב-${esc(dmyY((audGet(curM, it.path) || {}).at))} · בלי הסבר בהיסטוריה החדשה</small></div>${v ? `<b class="n c-gapn">הפרש ${cMoney(v)}</b>` : '<small>אין הפרש</small>'}</div>`).join('') || none('אין החודש אישורים מהמערכת הקודמת.')); }
     if (k === 'man') { t = `התאמות ידניות — ${M[curM]}`; h = CS.cells.filter(x => { const c = cCell(x.key); return c && c.m === curM && cManual(c.p, c.m); }).map(x => `<div class="c-li"><div><b>${esc(cLabel(x.key))}</b><small>${esc(cShow(x.before_v))} ← ${esc(cShow(x.after_v))} · ${esc((x.detail || {}).mtype || '')}: ${esc(x.reason)} · ${esc(cWho(x))}</small></div><button type="button" data-cundo="${x.seq}">ביטול</button></div>`).join('') || none('אין התאמות ידניות החודש.'); }
     if (k === 'late') { t = 'הגיע מקור אחרי התאמה ידנית'; h = cLateMan().map(z => `<div class="c-li"><div><b>${esc(cLabel(z.x.key))}</b><small>רשום: ${esc(cShow(z.x.after_v))} · המקור: ${esc(z.l)}. הסכום לא הוחלף לבד.</small></div></div>`).join(''); }
     if (k === 'log') { t = 'היסטוריה'; h = `<p class="c-no">אי אפשר לערוך או למחוק. ביטול נרשם כפעולה חדשה. ${CS.since ? 'ההיסטוריה המפורטת מתחילה ב-' + new Date(CS.since).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '; שינויים קודמים נרשמו לפני הפעלת הזיהוי. אישורים מלפני כן מסומנים «אושר במערכת הקודמת», ואין להם הסבר כאן.' : ''}</p>` + CS.log.map(l => `<div class="c-li"><div><b>${esc(l.kind === 'decision' ? `${cT[l.rtype] || ''} · ${l.label}${{ canceled: ' — בוטל', accepted: ' — נקלט', returned: ' — הוחזר' }[(l.detail || {}).status] || ''}` : l.label)}</b>${l.kind === 'amount' || l.kind === 'struct' ? `<span class="c-ba">${esc(cShow(l.b))} ← ${esc(cShow(l.a))}</span>` : ''}<small>${new Date(l.at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · <em class="${l.actor_state}">${esc(cWho(l))}</em>${l.account ? ` (חשבון ${esc(l.account)})` : ''}${cRt[l.rtype] ? ' · ' + cRt[l.rtype] : ''}${l.src ? ' · ' + esc(l.src.l) : ''}${l.reason ? ' · ' + esc(l.reason) : ''}</small></div>${l.kind === 'amount' && !l.dec && !CS.log.some(z => z.ref_seq === l.seq) ? `<button type="button" data-cundo="${l.seq}">ביטול</button>` : ''}</div>`).join(''); if (CS.n > 400) h += none('מוצגות 400 הפעולות האחרונות. כל השאר שמורות.'); }
@@ -3484,7 +3552,7 @@ function xlsDocs(buf,name,ms,sideOk){
         var lines=[];
         docs.forEach(function(x){ var t='• '+(x[0]||'')+' · '+(x[1]||'')+' · '+dmy(x[2])+' · '+nf(+x[3]||0)+(x[4]&&x[4]!=='חשבונית מס'?' · '+x[4]:''); note.push(t); lines.push({r:pr,x:x,t:t}); pr++; });
         ps.getCell(pr,1).value='סה"כ חשבוניות: '+nf(tot); ps.getCell(pr,1).font={bold:true}; note.push('סה"כ חשבוניות: '+nf(tot)); pr++;
-        if(lk&&lk[0]!=null&&Math.abs(lk[0]-tot)>1){ ps.getCell(pr,1).value='פער מול הקיבוע: '+nf(tot-lk[0]); ps.getCell(pr,1).font={color:{argb:'FFC00000'}}; note.push('פער מול הקיבוע: '+nf(tot-lk[0])); pr++; }
+        if(lk&&lk[0]!=null&&Math.abs(lk[0]-tot)>1){ ps.getCell(pr,1).value='הפרש מול הקיבוע: '+nf(tot-lk[0]); ps.getCell(pr,1).font={color:{argb:'FFC00000'}}; note.push('הפרש מול הקיבוע: '+nf(tot-lk[0])); pr++; }
         pr++;
         docs.forEach(function(x,ix){ var C='מסמכים מהענן/', i=String(x[8]||'').indexOf(C), rel=i<0?null:String(x[8]).slice(i+C.length), im=rel?IM[rel]:null;
           if(im&&im.length&&!at[rel]){ at[rel]=pr; var hh=ps.getCell(pr,1);
