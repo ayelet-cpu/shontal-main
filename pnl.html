@@ -2608,14 +2608,27 @@ G.PLCTL={flat,diff};
     if (!ds.length) { if (dirty) persist(); refresh(); return; }
     if (!need.length || !CS.on) { if (!CS.on && need.length) { D = old; MC = {}; refresh(); cSaveAud(); if (dirty) persist(); toast('הבקרה עוד לא נטענה — הסכום לא השתנה. לנסות שוב'); return; } if (b.meta.pop) b.meta.pop(); else cAccept(b, b.before); b.descs.forEach(logAdd); dirty = true; persist(); refresh(); return; }
     b.after = JSON.stringify(D); const au = {};
-    /* סימון «נכון»: שורה שתואמת למקור — בלי חלון. עם פער או בלי מקור — חייבים הסבר */
+    /* סימון «נכון»: בלי חלון. שינוי סכום — תמיד בחלון */
     const keep = D.audit; D.audit = old.audit; MC = {};
     need.forEach(x => { const m = /^g:audit\/(\d+)\/(.+)\/(ok|val)$/.exec(x.k); if (!m) return; const id = m[1] + '/' + m[2]; if (!au[id]) { let st = 'none', d = 0; try { const it = cItem(m[2], +m[1]) || mctx(+m[1]).byP[m[2]]; const r = it ? mdCmp(it, +m[1]) : null; if (r) { st = r.st; d = r.d; } } catch (e) { } au[id] = { m: +m[1], p: m[2], st, d }; } x.au = au[id]; });
     D.audit = keep; D = old; MC = {}; R = PL.compute(D); render(); cSaveAud();
     const rest = need.filter(x => !(x.au && x.au.st === 'ok'));
-    if (!rest.length) return cCommit({ need, rs: x => ({ type: 'match', reason: 'תואם למקור' }) }, b, null);
+    if (!rest.length) return cCommit({ need, quick: 1, rs: x => ({ type: 'match', reason: 'תואם למקור' }) }, b, null);
+    /* רק סימוני «נכון» / ביטול אישור / «לא שייך», בלי שינוי סכום של שורה — לחיצה אחת, בלי הסבר ובלי חלון. הפער נרשם לבד ונשאר מוצג (איילת 27.12.2026) */
+    const nw = cNewRow(b, ds, need); if (nw) return cCommit({ need, quick: 1, rs: () => ({ type: 'source', reason: 'ספק חדש, הסכום מהמקור', src: nw }) }, b, null);
+    if (need.every(x => x.au || (/^g:(extMap|ccMap)\//.test(x.k) && x.a === '-'))) return cCommit({ need, quick: 1, rs: x => !x.au ? { type: 'struct', reason: 'סומן «לא שייך» בלחיצה' } : x.au.st === 'ok' ? { type: 'match', reason: 'תואם למקור' } : { type: 'explained', reason: cQuickWhy(x.au, b.after) } }, b, null);
     cWindow(b, need, rest);
   }
+  /* ספק לא משויך → «ספק חדש»: הסכום זהה למקור של אותו חודש — נשמר מיד. סכום שהוקלד אחרת — בחלון הרגיל */
+  function cNewRow(b, ds, need) {
+    try {
+      const c = need.length === 1 && cCell(need[0].k); if (!c || !/^p:/.test(c.p) || typeof need[0].a !== 'number' || !ds.some(z => z.k === c.p + '@exists' && z.a === true && z.b === null)) return null;
+      const aft = JSON.parse(b.after), E = aft.extMap || {}, L = ukList(c.m).filter(o => o.src.s.some(n => (E.s || {})[n] === c.p) || o.src.c.some(n => (E.c || {})[n] === c.p) || o.src.k.some(k => (aft.ccMap || {})[k] === c.p)); if (L.length !== 1) return null;
+      const o = L[0], v = o.s != null ? o.s : o.c != null ? o.c : o.k; if (v == null || Math.abs(r2(v) - need[0].a) > 0.005) return null;
+      return { l: cSL[o.s != null ? 's' : o.c != null ? 'c' : 'k'], v: need[0].a, tot: r2(v) };
+    } catch (e) { return null; }
+  }
+  function cQuickWhy(u, after) { if (/^u/.test(u.p)) return 'סומן בלחיצה, בלי הסבר'; const a = (((JSON.parse(after).audit || {})[u.m] || {})[u.p]) || {}, g = u.st === 'diff' ? 'פער ' + cMoney(Math.abs(u.d)) + ' מול המקור' : 'אין מקור'; return (a.ok ? 'אושר בלחיצה, בלי הסבר' : 'האישור בוטל') + ' · ' + g; }
   function cSaveAud() { try { if (typeof audSave === 'function') audSave(); } catch (e) { } }
   const cGuard = k => { const c = cCell(k); if (!c || !/^(p|rep):/.test(c.p)) return ''; try { return mdGuard(c.p, c.m); } catch (e) { return ''; } };
   function cProfit(aDoc, bDoc, ms, nm) { const A = PL.compute(aDoc).rep.netT, B2 = PL.compute(bDoc).rep.netT; return ms.map(m => { const d = r2(B2[m] - A[m]); return `<div class="c-pf"><span>הרווח של ${M[m]}${nm ? ' · ' + nm : ''}</span><b>${cMoney(A[m])} ← ${cMoney(B2[m])}</b><i class="${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d ? (d > 0 ? '+' : '−') + cMoney(Math.abs(d)) : 'בלי שינוי'}</i></div>`; }).join(''); }
@@ -2658,6 +2671,8 @@ G.PLCTL={flat,diff};
     if (cSaving) return; cSaving = true; const t0 = o ? null : setTimeout(() => toast('שומר…'), 400);
     if (o) cBusy(o, true); const op = cUid(), stamp = new Date().toISOString();
     try {
+      /* אישור בלחיצה: בלי הסבר, אבל לא בלי זיהוי. הזיהוי נשמר לכל הלשונית ולא נשאל שוב (איילת 27.12.2026) */
+      if (w && w.quick && !cB.who()) { clearTimeout(t0); await cB.identify(1); if (!cB.who()) { toast('לא נשמר. כדי לאשר צריך להזדהות'); if (dirty) persist(); refresh(); return false; } }
       if (cB.needAsk()) { await cB.identify(); if (o) { const z = o.querySelector('.c-id'); if (z) z.outerHTML = cIdent(); } }
       await cQuiet(); const items = [];
       /* שמירה רגילה שהסתיימה בינתיים בלי לשנות נתונים אחרים — ממשיכים מהחותמת החדשה; אחרת השרת יעצור ונחשב מחדש */
@@ -3188,7 +3203,7 @@ function patch(html){
 /* 🛡 בקרת שינויים (26.12.2026): שמירה של הסכומים וההיסטוריה יחד, וזיהוי מבצע. מפתח הזיהוי נשמר רק בזיכרון של הלשונית */
 var CTL=null;
 function makeCtl(rest,rests){
-  var sess=null,name='',last=0,asked=0,busy=0,IDLE=30*60*1000;
+  var sess=null,name='',last=0,asked=0,busy=0,noT='להמשיך בלי קוד',IDLE=30*60*1000;
   /* סגירה או רענון באמצע שמירה: הדפדפן שואל קודם */
   addEventListener('beforeunload',function(e){ if(busy){ e.preventDefault(); e.returnValue=''; } });
   function live(){ if(last&&Date.now()-last>IDLE){ sess=null; name=''; asked=0; last=0; } return !!sess; }
@@ -3210,14 +3225,15 @@ function makeCtl(rest,rests){
   }
   function dlg(title,body,okT,run){
     return new Promise(function(res){
-      var o=document.createElement('div'); o.className='idv'; o.innerHTML='<form class="idb" role="dialog" aria-modal="true" aria-label="'+esc(title)+'" autocomplete="off"><h2>'+esc(title)+'</h2>'+body+'<p class="ider" role="alert"></p><div class="ida"><button type="submit" class="p">'+okT+'</button><button type="button" data-no>להמשיך בלי קוד</button></div></form>';
+      var o=document.createElement('div'); o.className='idv'; o.innerHTML='<form class="idb" role="dialog" aria-modal="true" aria-label="'+esc(title)+'" autocomplete="off"><h2>'+esc(title)+'</h2>'+body+'<p class="ider" role="alert"></p><div class="ida"><button type="submit" class="p">'+okT+'</button><button type="button" data-no>'+noT+'</button></div></form>';
       document.body.appendChild(o); var f=o.querySelector('form'),end=function(v){ o.remove(); res(v); };
       o.querySelector('[data-no]').onclick=function(){ end(null); }; o.addEventListener('keydown',function(e){ if(e.key==='Escape') end(null); });
       f.onsubmit=function(e){ e.preventDefault(); var er=o.querySelector('.ider'); er.textContent=''; run(f,function(t){ er.textContent=t; },end); };
       var i=f.querySelector('input'); if(i) i.focus();
     });
   }
-  async function identify(){
+  async function identify(must){
+    noT=must?'ביטול — לא לשמור':'להמשיך בלי קוד';
     asked=1; last=Date.now(); var ps=await rpc('pl_ctl_people'); var has=ps.filter(function(p){ return p.has_code; });
     var pick='<label>שם<select name="n">'+has.map(function(p){ return '<option>'+esc(p.name)+'</option>'; }).join('')+'<option value="+">שם חדש…</option></select></label>';
     var set='<label>שם<input name="nn" maxlength="40"></label><label>קוד אישי חדש (לפחות 6 תווים)<input name="c1" type="password" autocomplete="new-password"></label><label>שוב<input name="c2" type="password" autocomplete="new-password"></label>';
