@@ -2129,7 +2129,9 @@ function tkSorter(){
   }[TKF.sort]||function(a,b){ return b.id-a.id; };
 }
 function loadTK(){
-  return api('GET','mc_tasks?select=*&order=id.desc&limit=1000')
+  /* עד 1,000 שורות בקריאה — עמוד אחרי עמוד, שלא ייעלמו משימות ישנות (31.12.2026) */
+  var out=[]; function page(off){ return api('GET','mc_tasks?select=*&order=id.desc&offset='+off+'&limit=1000').then(function(r){ out=out.concat(r||[]); return r&&r.length===1000&&off<50000?page(off+1000):out; }); }
+  return page(0)
     .then(function(rows){ TK=rows||[]; var sig=JSON.stringify(TK); if(sig!==tkSig){ tkSig=sig; if(!$('mask')) renderTK(); } });
 }
 function tkWhen(t){ return t.remind_at?new Date(t.remind_at).getTime():t.due?new Date(t.due+'T09:00').getTime():Infinity; }
