@@ -761,7 +761,7 @@ function effMs(t){ var e=eff(t); return e?new Date(e).getTime():null; }
 /* ---------- המשימות ---------- */
 var TK=[], loaded=false, FM={};   /* FM = קבצים מצורפים לפי משימה (בלי התוכן) */
 function load(){
-  return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic,kind,meet_lead,wait_since&done=eq.false&deleted=eq.false&or=(src.in.(app,claude),topic.eq.מהבעלים,and(by_claude.is.false,remind_at.not.is.null,topic.not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')))&order=remind_at.asc.nullslast,id.desc&limit=300')
+  return api('GET','mc_tasks?select=id,title,detail,rest,urgent,due,remind_at,snooze_until,repeat,topic,kind,meet_lead,wait_since,sn_id&done=eq.false&deleted=eq.false&or=(src.in.(app,claude,pay),topic.eq.מהבעלים,and(by_claude.is.false,remind_at.not.is.null,topic.not.in.('+AUTO.map(function(x){return '"'+x+'"';}).join(',')+')))&order=remind_at.asc.nullslast,id.desc&limit=300')
     .then(function(r){ return api('GET','mc_task_files?select=id,task_id,name,mime,bytes&deleted=eq.false&order=id.asc&limit=1000').then(function(f){ return [r,f]; },function(){ return [r,null]; }); })
     .then(function(a){ var w=[]; if(!kvLoaded) w.push(kvLoad()); if(!calAt||Date.now()-calAt>5*6e4){ calAt=Date.now(); w.push(calLoad()); } return Promise.all(w).then(function(){ return a; }); })
     .then(function(a){ TK=a[0]||[]; if(a[1]){ FM={}; a[1].forEach(function(f){ (FM[f.task_id]=FM[f.task_id]||[]).push(f); }); } var first=!loaded; loaded=true; render(); if(first) animList(); checkAlarm(); clearNotifs(); meetAuto(); if(SIMPLE&&Date.now()-histAt>30000) histLoad(); });
@@ -825,7 +825,7 @@ function row(t,late,g){
       (isWa(t)?'<span class="bot">'+IC.bot+'מוואטסאפ</span>':'')+(fl?'<span class="flc">'+IC.clip+fl+'</span>':'')+'</div></div>'+IC.arw+
     (g?'<span class="grip" role="button" tabindex="-1" aria-label="גרירה לשינוי המקום" title="לגרור כדי לשנות מקום">'+IC.grip+'</span>':'')+'</div>'+
     '<div class="x"><div><div class="xin">'+(det?'<div class="det">'+esc(det)+'</div>':'')+
-      '<div class="acts"><button class="ok" data-dn="'+id+'">'+IC.chk+(isMeet(t)?'הפגישה הסתיימה':'בוצע')+'</button><button data-sn="'+id+'">'+IC.alarm+'נודניק</button>'+
+      '<div class="acts">'+(t.sn_id?'<button class="ok" data-pk2="'+id+'" title="ההערה נכנסת להערות השכר בפנקס, והמשימה נסגרת">📒 לפנקס</button>':'')+'<button class="'+(t.sn_id?'':'ok')+'" data-dn="'+id+'">'+IC.chk+(isMeet(t)?'הפגישה הסתיימה':(t.sn_id?'בוצע (בלי פנקס)':'בוצע'))+'</button><button data-sn="'+id+'">'+IC.alarm+'נודניק</button>'+
       (isMeet(t)?'':'<button data-wt="'+id+'">'+IC.hour+(isWait(t)?'קיבלתי תשובה':'ממתין לתשובה')+'</button>')+
       '<button data-mk="'+id+'">'+IC.cal+(isMeet(t)?'זו משימה, לא פגישה':'זו פגישה')+'</button>'+
       '<button data-ed="'+id+'">'+IC.pen+'עריכה</button><button class="del" data-del="'+id+'">'+IC.del+'מחיקה</button>'+
@@ -1259,6 +1259,10 @@ function tdrEnd(){ if(!TDR) return; var d=TDR; TDR=null; clearTimeout(d.timer); 
 document.addEventListener('pointerup',tdrEnd); document.addEventListener('pointercancel',function(){ if(TDR){ TDR.dead=true; tdrEnd(); } });
 $('tbar').addEventListener('click',function(e){ if(Date.now()-tdrNoClick<400){ e.stopPropagation(); e.preventDefault(); } },true);
 /* 14.12.2026 (איילת: «תן אפשרות למחוק»): מחיקה = נשמרת ב«קודמות» ואפשר להחזיר */
+/* 31.12.2026 (איילת: «הערות שכר שיהפכו למשימות… ותן לי אפשרות שם להעביר לפנקס»): הערת שכר מהוואטסאפ = משימה; «לפנקס» מכניס אותה להערות השכר וסוגר */
+$('lists').addEventListener('click',function(e){ var b=e.target.closest('[data-pk2]'); if(!b) return; e.stopPropagation(); var id=b.getAttribute('data-pk2'); b.disabled=true;
+  api('POST','rpc/task_to_pinkas',{p_id:Number(id)}).then(function(r){ if(r&&r.ok){ toast('נכנס להערות השכר בפנקס'); } else { toast('לא הועבר: '+((r&&r.error)||'')); } return load(); })
+  .catch(function(e){ toast('לא הועבר: '+e.message); b.disabled=false; }); });
 $('lists').addEventListener('click',function(e){ var d=e.target.closest('[data-del]'); if(!d) return; e.stopPropagation(); var id=d.getAttribute('data-del'), t=find(id); if(!t) return;
   if(!confirm('למחוק את המשימה «'+t.title+'»?\nאפשר להחזיר אותה מ«קודמות».')) return; if(String(OPEN)===String(id)) OPEN=null; leave(id,'del',function(){ doDelete(id); }); },true);
 /* 11.12.2026 (איילת: «תן לי אפשרות לערוך משימה לאחר שנשמרה»): ✏️ בשורה — שם המשימה והפרטים; הזמן — ב-⏰ כמו קודם. */
