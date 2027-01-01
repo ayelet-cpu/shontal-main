@@ -77,6 +77,8 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(120%);background:var(--pri);color:var(--pri-ink);border-radius:12px;padding:10px 16px;display:flex;gap:14px;align-items:center;font-size:14.5px;transition:transform .22s ease-out;z-index:9;max-width:92vw}
 .toast.on{transform:translateX(-50%) translateY(0)}.toast button{all:unset;cursor:pointer;font-weight:700;color:#e9cf96}
 .hid{display:none!important}
+.prev{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:14px;line-height:1.55}.prev>div{display:flex;gap:10px}.prev>div>span{min-width:90px;color:var(--ink3);font-weight:700;flex:none}.prev .blk{display:block;margin-top:8px;font-weight:700;color:var(--acc-ink)}
+.er{color:var(--urg);font-weight:700;font-size:13.5px;min-height:1px}.ctx{margin:4px 0 0;padding-inline-start:18px}
 .emp.bot{color:var(--ink2)}.emp.bot small{display:block;font-size:11px;font-weight:600;color:var(--ink3)}
 .what .s.orig{white-space:pre-line}.sum{font-size:12.5px;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lnk{all:unset;cursor:pointer;font-weight:700;color:var(--acc-ink);border-bottom:1px dotted var(--acc)}
@@ -97,7 +99,7 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
  .r .who{grid-area:who}.r .t{grid-area:t;text-align:left}.r .what{grid-area:what}.r .st{grid-area:st}.r .acts{grid-area:acts;justify-content:stretch}.r .acts .qa{flex:1;padding:8px 6px}
  .r>.rc,.r .emp{display:none}.search{min-width:0;width:100%}.cmp{grid-template-columns:1fr}}
 </style></head><body>
-<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.3</span></div>
+<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.4 · הכפתורים מחוברים, השמירה חסומה</span></div>
 <div class="wrap">
 <div class="top"><h1>תיבת המיון — טבלה</h1><span class="done" id="done">נבחרו בבדיקה: 0</span>
  <div class="topbtn"><button class="btn" id="bRecent">פעולות אחרונות (0)</button><button class="btn" id="bMuted">שולחים מושתקים (0)</button></div></div>
@@ -142,7 +144,44 @@ function rpc(fn,args){
   return fresh().then(function(s){ return fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+s.access_token,'Content-Type':'application/json'},body:JSON.stringify(args||{})}); })
    .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j&&j.code==='42501'?'אין הרשאה':((j&&j.message)||('שגיאה '+r.status))); return j; }); });
 }
-var RESTS=['פאסטל','אריאלה','טופול','אסא',"צ'אקולי",'בית הקפה'], PK=/אסא|צ'אקולי/;
+/* קריאה בלבד מטבלאות (GET) — לבדיקת «מה כבר כתוב על העובד» ולרשימת העובדים, כמו במרכז העבודה */
+function rget(q){ return fresh().then(function(s){ return fetch(SB+'/rest/v1/'+q,{method:'GET',headers:{'apikey':KEY,'Authorization':'Bearer '+s.access_token}}); })
+  .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t||('שגיאה '+r.status)); return t?JSON.parse(t):null; }); }); }
+/* השמירה חסומה. כל פעולה נבנית בדיוק כמו במרכז העבודה, ונרשמת כאן במקום להישלח. בדיקה חיה — רק באישור נפרד של איילת. */
+var WRITE_ON=false; window.__would=[];
+function would(fn,args){ window.__would.push({fn:fn,args:JSON.parse(JSON.stringify(args))}); }
+var RESTS=['פאסטל','אריאלה','טופול','אסא',"צ'אקולי",'בית הקפה'], PK=/אסא|צ'אקולי|בית הקפה/, PAYCUR={};
+var TOPICS=['כללי','עובדים חדשים','תיקוני שכר','העלאות שכר','תוספות שכר ובונוסים','הערות קבועות','עדכון תפקיד ושכר','השלמת חוסרים','בירור תלוש שכר והשלמה','מתפטרים ומפוטרים- גמר חשבון','מתפטרים ומפוטרים- ללא גמר חשבון','מילואים','מחלה','ניצול ימי חופש','מסמכים','פרטי חשבון בנק','תיאום מס','פנסיה','עובדי קבוצה שעבדו בעסק אחר'];
+var SECS=['הערות שוטפות','עדכוני שכר','בונוסים חד פעמיים','גמר חשבון','מילואים','עובדים חדשים'];
+var STOPIC={mail:'מייל',bank:'בנק',taz:'תזרים',drive:'דרייב ליאור'};
+function fmtT(v){ var d=new Date(v); if(isNaN(d)) return ''; return p2(d.getDate())+'.'+p2(d.getMonth()+1)+' '+p2(d.getHours())+':'+p2(d.getMinutes()); }
+function srcTxt(x){ return (x.txt&&String(x.txt).trim())||x.summary||''; }
+function defMonth(rest){ var d=new Date(Date.now()-10*864e5), m=d.getFullYear()+'-'+p2(d.getMonth()+1);
+  var k=rest==='פאסטל'?'פאסטל':((rest==='אריאלה'||rest==='טופול')?'אריאלה וטופול':''), c=k&&PAYCUR[k]; return (c&&c>m)?c:m; }
+function pcode(r){ return r==='אסא'?'asa':(PK.test(r||'')?'chakoli':''); }
+var EMPS={};
+function empNames(code){ if(!code) return Promise.resolve([]); if(EMPS[code]) return Promise.resolve(EMPS[code]);
+  return rget('pinkas_notes?select=emp:data->>emp&rest=eq.'+code+'&limit=1000').then(function(r){ var o={}; (r||[]).forEach(function(z){ var n=String(z.emp||'').trim(); if(n.length>2) o[n]=1; }); return (EMPS[code]=Object.keys(o).sort()); },function(){ return (EMPS[code]=[]); }); }
+function nrm(v,keep){ var x=String(v||'').replace(/[ךםןףץ]/g,function(c){ return 'כמנפצ'['ךםןףץ'.indexOf(c)]; }).replace(/[^א-ת ]+/g,' '); if(!keep) x=x.replace(/[יו]/g,''); return x.replace(/\s+/g,' ').trim(); }
+function nameIn(emp,hay){ var t=nrm(emp,1).split(' ').filter(function(w){ return w.length>=2; }); if(!t.length||(t.length===1&&t[0].length<3)) return false;
+  var h1=' '+nrm(hay,1)+' ', h2=' '+nrm(hay)+' '; return t.every(function(w){ var v=nrm(w); return h1.indexOf(w)>=0||(v.length>=2&&h2.indexOf(v)>=0); }); }
+var CTX={};
+function ctxLoad(r,mon){ var code=pcode(r), pay=r==='פאסטל'?'פאסטל':((r==='אריאלה'||r==='טופול')?'אריאלה וטופול':'');
+  if(!/^20\d\d-\d\d$/.test(mon||'')||!(code||pay)) return Promise.resolve(null);
+  var key=(code||pay)+'|'+mon; if(CTX[key]) return CTX[key];
+  var y=+mon.slice(0,4), m=+mon.slice(5), ym=y*12+m;
+  var q=code?rget('pinkas_notes?select=id,data&rest=eq.'+code+'&or='+encodeURIComponent('(and(data->>y.eq.'+y+',data->>m.eq.'+m+'),data->>topic.eq."הערות קבועות")')+'&limit=1000').then(function(rows){
+      return (rows||[]).map(function(o){ var d=o.data||{}, fx=d.topic==='הערות קבועות', u=d.until;
+        if(fx&&(d.status==='done'||(+d.y*12+ +d.m)>ym||(u&&(+u.y*12+ +u.m)<ym))) return null;
+        if(!fx&&(+d.y!==y||+d.m!==m)) return null;
+        return {emp:String(d.emp||''),eid:d.eid==null?null:+d.eid,topic:fx?'הערה קבועה':String(d.topic||''),text:String(d.detail||''),amount:d.amount,by:String(d.by||''),done:d.status==='done'}; }).filter(Boolean); })
+    :rget('mc_pay_notes?select=id,sec,text,state&rest=eq.'+encodeURIComponent(pay)+'&month=eq.'+mon+'&deleted=is.false&limit=1000').then(function(rows){
+      return (rows||[]).map(function(o){ return {emp:'',topic:String(o.sec||''),text:String(o.text||''),by:'',done:o.state==='ok'}; }); });
+  CTX[key]=q.then(function(a){ return a; },function(){ delete CTX[key]; return null; }); return CTX[key]; }
+function ctxFind(list,emp){ var f=(list||[]).filter(function(n){ return nameIn(emp,n.emp)||(!n.emp&&nameIn(emp,n.text))||(n.emp&&nrm(n.emp)===nrm(emp)); }),
+    ids={}, nm={}; f.forEach(function(n){ if(n.eid) ids[n.eid]=1; if(n.emp) nm[nrm(n.emp)]=1; }); var k=Object.keys(ids);
+  if(k.length===1&&Object.keys(nm).length<=1) (list||[]).forEach(function(n){ if(n.eid===+k[0]&&f.indexOf(n)<0) f.push(n); });
+  f.cards=Math.max(k.length,Object.keys(nm).length); return f; }
 var SRCL={wa:'וואטסאפ',pinkas:'הועבר מהפנקס',paynote:'הועבר מהערות השכר',mail:'מייל',bank:'התראת בנק',taz:'הודעת תזרים',drive:'דרייב ליאור',owner:'בקשה מוואטסאפ',bot:'הערת שכר מוואטסאפ'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function p2(n){return (n<10?'0':'')+n;}
@@ -162,7 +201,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-01c', VIEWK='inbox-test-view';
+var VER='2027-01-01d', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -203,32 +242,57 @@ function fullBox(x){ var m=MSGS[x.id];
   else if(m&&m.src==='wa') h+='<div class="full">'+m.msgs.map(function(z){ var d=new Date(z.ts); return '<div class="m'+(z.in?' in':'')+'"><b>'+(z.me?'את':esc(z.sender||''))+' · '+p2(d.getDate())+'.'+p2(d.getMonth()+1)+' '+p2(d.getHours())+':'+p2(d.getMinutes())+(z.in?' · חלק מהפנייה':'')+'</b>'+esc(z.text||'')+(z.file?' [קובץ: '+esc(z.file)+']':(z.kind&&z.kind!=='text'&&!z.text?' ['+esc(z.kind)+']':''))+'</div>'; }).join('')+'</div>';
   else if(m&&m.orig) h+='<div class="full">'+esc([m.orig.from?'מאת: '+m.orig.from:'',m.orig.subject?'נושא: '+m.orig.subject:'',m.orig.title||'',m.orig.detail||''].filter(Boolean).join('\n'))+'</div>';
   return h; }
+function prevBox(rows,where){ return '<div class="prev"><b>זה מה שהיה נכתב — '+esc(where)+'</b>'+rows.filter(function(r){return r[1]!==''&&r[1]!=null;}).map(function(r){ return '<div><span>'+esc(r[0])+'</span>'+esc(r[1])+'</div>'; }).join('')+
+  '<div class="blk">השמירה חסומה בגרסת הבדיקה — שום דבר לא נכתב.</div></div>'; }
+function taskDrawer(x,o){ var who=x.src==='wa'?(x.sender||''):(auto(x)?(x.sender||SRCL[x.src]||''):'פנקס'), f=o.f||{};
+  var ti=f.title!=null?f.title:(x.summary||srcTxt(x)).slice(0,140), de=f.detail!=null?f.detail:(who?who+', '+fmtT(x.t1)+':\n':'')+srcTxt(x), r=f.rest!=null?f.rest:(x.rest||''), ur=f.urgent!=null?f.urgent:!!x.urgent, due=f.due||'';
+  if(o.conf) return '<h4>משימה חדשה — לאשר?</h4>'+prevBox([['כותרת',o.conf.title],['פירוט',o.conf.detail],['מסעדה',o.conf.rest||'כללי'],['לתאריך',o.conf.due],['דחוף',o.conf.urgent?'כן':''],['נושא',o.conf.topic]],'המשימות בדף הבית')+
+    '<div class="btns"><button class="btn main" data-ok="task"'+(S.busy?' disabled':'')+'>לאשר ולשמור</button><button class="btn" data-back>לחזור לעריכה</button></div>';
+  return '<h4>משימה חדשה — תיכנס אל: המשימות בדף הבית</h4>'+
+    '<div class="row"><label>כותרת</label><input class="inp" id="tTitle" value="'+esc(ti)+'"></div>'+(x.summary&&ti===(x.summary||'').slice(0,140)?'<div class="sum">הכותרת היא סיכום הבוט — אפשר לערוך.</div>':'')+
+    '<div class="row"><label>פירוט</label></div><textarea class="inp" id="tDet">'+esc(de)+'</textarea>'+
+    '<div class="row" style="margin-top:8px"><label>מסעדה</label><select class="sel" id="tRest"><option value="">כללי</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
+    '<label>לתאריך (לא חובה)</label><input class="inp" type="date" id="tDue" value="'+esc(due)+'" style="width:auto"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tUrg"'+(ur?' checked':'')+'> דחוף</label></div>'+
+    '<div class="er" id="tEr"></div><div class="btns"><button class="btn main" data-save="task">לבדוק לפני שמירה</button><button class="btn" data-close>ביטול</button></div>'; }
+function payDrawer(x,o){ var f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), pk=PK.test(r), code=pcode(r), mon=f.mon||defMonth(r);
+  var em=code?(EMPS[code]||null):[], emp=f.emp!=null?f.emp:'', top=f.top||(pk?(TOPICS.indexOf(x.orig_topic)>=0?x.orig_topic:'כללי'):'הערות שוטפות'), txt=f.txt!=null?f.txt:(x.src==='wa'?(x.summary||srcTxt(x)):srcTxt(x));
+  if(code&&!em){ empNames(code).then(function(){ if(S.open&&S.open.id===x.id) rows(); }); }
+  var where=!r?'':(pk?'הערות השכר בפנקס — '+(r==='אסא'?'אסא':"צ'אקולי")+(r==='בית הקפה'?' (בית הקפה)':''):'הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'));
+  if(o.conf){ var c=o.conf; return '<h4>הערת שכר — לאשר?</h4>'+prevBox([['מסעדה',c.rest],['חודש השכר',c.month],['עובד',c.emp||'—'],[pk?'נושא':'סעיף',pk?c.topic:c.sec],['סכום',c.amount||''],['נוסח',c.text]],where)+
+    (x.files&&pk?'<div class="warn">הקובץ שצורף בוואטסאפ לא יישמר עם ההערה בפנקס.</div>':'')+(pk?'<div class="warn">אחרי שמירה: החזרה לתיבה לא מוחקת את ההערה מהפנקס.</div>':'')+
+    '<div class="btns"><button class="btn main" data-ok="pay"'+(S.busy?' disabled':'')+'>לאשר ולשמור</button><button class="btn" data-back>לחזור לעריכה</button></div>'; }
+  var inList=em&&em.indexOf(emp)>=0, free=f.free||(!!emp&&!inList);
+  var ctx=''; o.same=0; if(r&&emp){ var vk=r+'|'+mon;
+    if(!(vk in CTXV)){ CTXV[vk]='l'; ctxLoad(r,mon).then(function(a){ CTXV[vk]=a||'x'; if(S.open&&S.open.id===x.id&&!S.open.conf) rows(); }); }
+    var lst=CTXV[vk]; if(lst==='x') ctx='<div class="note">לא הצלחתי לבדוק מה כבר כתוב על העובד.</div>'; else if(Array.isArray(lst)){ var fd=ctxFind(lst,emp), same=fd.filter(function(n){return n.topic===top;}).length; o.same=same;
+      ctx=fd.length?'<div class="'+(same?'warn':'note')+'">'+(same?'כבר יש הערה באותו נושא על '+esc(emp)+' לחודש הזה — לבדוק שזו לא אותה הערה.':'כבר כתוב על '+esc(emp)+' לחודש הזה ('+fd.length+'):')+'<ul class="ctx">'+fd.slice(0,6).map(function(n){ return '<li><b>'+esc(n.topic||'הערה')+'</b> — '+esc(String(n.text||'').slice(0,160))+(n.by?' <small>('+esc(n.by)+')</small>':'')+'</li>'; }).join('')+'</ul></div>'
+        :'<div class="note">לא נמצאה הערה על '+esc(emp)+' '+(pk?'בפנקס':'בהערות השכר לחשבת')+' לחודש הזה.</div>'; } }
+  return '<h4>הערת שכר'+(where?' — תיכנס אל: '+esc(where):'')+'</h4>'+
+    '<div class="row"><label>מסעדה</label><select class="sel" id="pRest"><option value="">בחירה…</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
+    '<label>חודש השכר</label><input class="inp" type="month" id="pMon" value="'+esc(mon)+'" style="width:auto">'+
+    '<label>'+(pk?'נושא':'סעיף')+'</label><select class="sel" id="pTop">'+(pk?TOPICS:SECS).map(function(q){return '<option'+(q===top?' selected':'')+'>'+esc(q)+'</option>';}).join('')+'</select></div>'+
+    '<div class="row"><label>עובד</label>'+(code&&!em?'<span class="hint">טוענת את רשימת העובדים מהפנקס…</span>':(code&&!free?'<select class="sel" id="pEmp"><option value="">בחירה מהרשימה…</option>'+em.map(function(e){return '<option'+(e===emp?' selected':'')+'>'+esc(e)+'</option>';}).join('')+'<option value="__free">לא ברשימה — לכתוב שם</option></select>'
+      :'<input class="inp" id="pFree" value="'+esc(emp)+'" placeholder="שם העובד כפי שכתוב בהודעה" style="width:auto;min-width:220px">'+(code?'<button class="lnk" data-list>לבחור מהרשימה</button>':'')))+
+    (x.emp&&!emp?'<button class="lnk" data-sugg="'+esc(x.emp)+'">הבוט הציע: '+esc(x.emp)+' — לבחור</button>':'')+(pk?'<label>סכום (לא חובה)</label><input class="inp" id="pAmt" inputmode="decimal" dir="ltr" value="'+esc(f.amt||'')+'" style="width:110px">':'')+'</div>'+
+    (code&&free&&emp?'<div class="warn">השם לא ברשימת הפנקס: ההערה תישמר לפי השם שכתבת, בלי קישור לכרטיס.</div>':'')+ctx+
+    (x.files&&pk?'<div class="warn">יש כאן '+(x.files===1?'קובץ':x.files+' קבצים')+'. בפנקס הקובץ היום לא יישמר עם ההערה — הוא נשאר רק בוואטסאפ.</div>':'')+
+    (x.s&&x.tx&&x.s!==x.tx&&txt===(x.summary||'')?'<div class="sum">הנוסח כאן הוא סיכום הבוט — לבדוק לפני שמירה. <button class="lnk" data-origin="'+x.id+'" data-to="pTxt">להכניס את ההודעה המקורית במקום</button></div>':'')+
+    '<textarea class="inp" id="pTxt">'+esc(txt)+'</textarea>'+
+    '<div class="er" id="pEr"></div><div class="btns" style="margin-top:8px"><button class="btn main" data-save="pay">'+(o.sameOk?'להוסיף בכל זאת — לבדוק לפני שמירה':'לבדוק לפני שמירה')+'</button><button class="btn" data-close>ביטול</button></div>'; }
+var CTXV={};
 function drawer(x){ var o=S.open, h='';
   if(o.mode==='view'){
     h='<h4>ההודעה'+(x.src==='wa'?' והשיחה סביבה':'')+'</h4>'+fullBox(x)+'<div class="btns">'+(MSGS[x.id]?'':'<button class="btn" data-msgs="'+x.id+'">'+(x.src==='wa'?'ההודעות המלאות':'הנוסח המקורי')+'</button>')+
       '<button class="btn dis" title="יחובר בגרסה הסופית">לפצל לכמה הערות</button><button class="btn dis" title="יחובר בגרסה הסופית">שיוך מסעדה</button><button class="btn" data-close>סגירה</button></div>'+
       '<div class="hint" style="margin-top:6px">פיצול, שיוך מסעדה, «הערת שכר נוספת מאותה פנייה» ומעקב צ׳אטים — נשארים, ויחוברו בגרסה הסופית. בבדיקה הם לא פעילים.</div>';
-  } else if(o.mode==='task'){
-    h='<h4>משימה חדשה — בדקי ושמרי</h4><div class="row"><label>כותרת</label><input class="inp" id="tTitle" value="'+esc((x.topic||x.s||x.tx).slice(0,70)||'הודעה מ'+x.who)+'"></div>'+
-      (x.s&&x.tx&&x.s!==x.tx?'<div class="sum">הנוסח כאן הוא סיכום הבוט — לבדוק לפני שמירה. <button class="lnk" data-origin="'+x.id+'" data-to="tDet">להכניס את ההודעה המקורית במקום</button></div>':'')+'<textarea class="inp" id="tDet">'+esc(o.txt!=null?o.txt:(x.s||x.tx))+'</textarea><div class="row" style="margin-top:8px"><label>מסעדה</label><select class="sel" id="tRest"><option value="">—</option>'+RESTS.map(function(r){return '<option'+(r===x.rest?' selected':'')+'>'+r+'</option>';}).join('')+'</select><span class="hint">Enter בשורת הכותרת שומר</span></div>'+
-      '<div class="btns"><button class="btn main" data-save="task">שמירת משימה</button><button class="btn" data-close>ביטול</button></div>';
-  } else if(o.mode==='pay'){
-    var rest=o.rest!=null?o.rest:x.rest, em=empsOf(rest), sel=o.emp!=null?o.emp:'';
-    h='<h4>הערת שכר — בחרי עובד, בדקי את הנוסח ושמרי</h4>'+
-      '<div class="row"><label>מסעדה</label><select class="sel" id="pRest"><option value="">בחירה…</option>'+RESTS.map(function(r){return '<option'+(r===rest?' selected':'')+'>'+r+'</option>';}).join('')+'</select>'+
-      '<label>עובד</label><select class="sel" id="pEmp"><option value="">בחירה מהרשימה…</option>'+em.map(function(e){return '<option'+(e===sel?' selected':'')+'>'+esc(e)+'</option>';}).join('')+'<option value="__free"'+(sel==='__free'?' selected':'')+'>לא ברשימה — שם בלבד</option></select>'+
-      (x.emp&&!sel?'<button class="lnk" data-sugg="'+esc(x.emp)+'">הבוט הציע: '+esc(x.emp)+' — לבחור</button>':'')+'<label>חודש שכר</label><select class="sel" id="pMon"><option>דצמבר 2026</option><option>ינואר 2027</option></select></div>'+
-      (sel==='__free'?'<div class="row"><input class="inp" id="pFree" placeholder="שם העובד כפי שכתוב בהודעה"></div><div class="warn">העובד לא ברשימה: ההערה תישמר לפי שם בלבד, בלי קישור לכרטיס.</div>':'')+
-      '<div class="note">'+(rest?'היעד: '+(dest(rest)==='pinkas'?'הערות השכר בפנקס של '+esc(rest):'הערות השכר לחשבת של '+esc(rest))+'. ':'')+'בגרסת הבדיקה רשימת העובדים נלקחת מההודעות עצמן; בגרסה הסופית — מהפנקס.</div>'+
-      (x.files&&PK.test(rest)?'<div class="warn">יש כאן '+(x.files===1?'קובץ':x.files+' קבצים')+'. בפנקס של '+esc(rest)+' הקובץ היום לא יישמר עם ההערה — הוא נשאר רק בוואטסאפ.</div>':'')+
-      (x.s&&x.tx&&x.s!==x.tx?'<div class="sum">הנוסח כאן הוא סיכום הבוט — לבדוק לפני שמירה. <button class="lnk" data-origin="'+x.id+'" data-to="pTxt">להכניס את ההודעה המקורית במקום</button></div>':'')+'<textarea class="inp" id="pTxt">'+esc(o.txt!=null?o.txt:(x.s||x.tx))+'</textarea>'+
-      '<div class="btns" style="margin-top:8px"><button class="btn main" data-save="pay">שמירת הערת שכר</button><button class="btn" data-close>ביטול</button></div>';
+  } else if(o.mode==='task'){ h=taskDrawer(x,o);
+  } else if(o.mode==='pay'){ h=payDrawer(x,o);
   } else if(o.mode==='sender'){
     var mine=D.filter(function(y){return y.who===x.who&&y.status==='open'&&!LOC[y.id]&&!isMuted(y);});
     var id=x.src==='mail'?'מייל · כתובת המייל המדויקת תוצג כאן בגרסה הסופית':(x.src==='wa'?'וואטסאפ · '+(x.grp?esc(x.chat):'צ׳אט פרטי'):esc(SRCL[x.src]||x.src));
     h='<h4>כל ההודעות מ-'+esc(x.who)+'</h4><div class="hint" style="margin-bottom:8px">'+id+'</div>'+
       '<b style="font-size:14px">1. ההודעות הפתוחות עכשיו ('+mine.length+')</b><div class="lst">'+mine.map(function(y){return '<div>'+y.day+' '+y.hm+' · '+esc(y.rest||'—')+' · '+esc(y.s||y.topic||(y.files?'קובץ':'בלי טקסט'))+'</div>';}).join('')+'</div>'+
-      '<div class="btns"><button class="btn" data-sclose="'+x.id+'">לסגור את כל '+mine.length+' כלא רלוונטי</button></div>'+
+      '<div class="btns"><button class="btn dis" disabled title="כבוי בשלב הבדיקה">לסגור את כל '+mine.length+' כלא רלוונטי — כבוי בשלב הבדיקה</button></div>'+
       '<div class="sep"></div><b style="font-size:14px">2. השתקה לעתיד — פעולה נפרדת</b>'+
       '<div class="row" style="margin-top:6px">'+(x.grp?'<label><input type="radio" name="scope" value="chat" checked> רק בקבוצה «'+esc(x.chat)+'»</label><label><input type="radio" name="scope" value="all"> בכל מקום</label>':'<label><input type="radio" name="scope" value="all" checked> בכל מקום</label>')+'</div>'+
       '<div class="hint" style="margin-bottom:8px">הודעות חדשות מהשולח לא יופיעו בתיבה. הן לא נמחקות: נשמרות ב«שולחים מושתקים» עם מונה, עם הקבצים, ואפשר להחזיר בכל רגע. (בגרסת הבדיקה — רק עד רענון הדף.)</div>'+
@@ -273,21 +337,29 @@ function panels(){
 }
 function toast(msg,fn){ var t=$('toast'); $('tMsg').textContent=msg; $('tUndo').style.display=fn?'':'none'; t.classList.add('on'); $('tUndo').onclick=function(){ if(fn) fn(); t.classList.remove('on'); }; clearTimeout(tT); tT=setTimeout(function(){ t.classList.remove('on'); },8000); }
 /* סימון מקומי בלבד. note = מגבלת ההחזרה האמיתית שתחול בגרסה הסופית */
-function act(xs,label,note){ seq++; var d={id:seq,x:xs[0],xs:xs,label:label,note:note}; xs.forEach(function(x){ LOC[x.id]=label; }); DONE.push(d); S.open=null; rows();
+function act(xs,label,note,pk){ seq++; var d={id:seq,x:xs[0],xs:xs,label:label,note:note,pk:!!pk}; if(label==='לא רלוונטי') would('wa_inbox_set',{p_ids:xs.map(function(y){return y.id;}),p_status:'irrelevant'}); xs.forEach(function(x){ LOC[x.id]=label; }); DONE.push(d); S.open=null; rows();
   toast(label+' · '+xs[0].who+' (בדיקה — לא נשמר)', note?null:function(){ undo(d.id); }); }
-function undo(id){ var k=DONE.findIndex(function(d){return d.id===id;}); if(k<0) return; DONE[k].xs.forEach(function(x){ delete LOC[x.id]; }); DONE.splice(k,1); rows(); }
+function undo(id){ var k=DONE.findIndex(function(d){return d.id===id;}); if(k<0) return; would('wa_inbox_undo',{p_id:DONE[k].x.id,p_keep:DONE[k].pk}); DONE[k].xs.forEach(function(x){ delete LOC[x.id]; }); DONE.splice(k,1); rows(); }
 function byId(id){ for(var i=0;i<D.length;i++) if(D[i].id===id) return D[i]; return null; }
 function open(x,mode){ S.open=(S.open&&S.open.id===x.id&&S.open.mode===mode)?null:{id:x.id,mode:mode,fresh:true}; rows(); }
-function save(kind){ var x=byId(S.open.id);
-  if(kind==='task'){ var t=$('tTitle').value.trim(); if(!t) return; act([x],'משימה: '+t,'בגרסה הסופית: ההחזרה מוחקת את המשימה רק אם לא נערכה מאז'); }
-  else { var r=$('pRest').value, e=$('pEmp').value, fr=$('pFree'); if(e==='__free') e=fr?fr.value.trim():'';
-    if(!r){ $('pRest').style.borderColor='var(--urg)'; $('pRest').focus(); return; } if(!e){ $('pEmp').style.borderColor='var(--urg)'; $('pEmp').focus(); return; }
-    act([x],'הערת שכר: '+e+' ('+r+')', dest(r)==='pinkas'?'בגרסה הסופית: הערה בפנקס לא נמחקת מכאן — כדי לבטל מוחקים אותה בפנקס':'בגרסה הסופית: ההחזרה מוחקת את ההערה רק אם לא נערכה מאז'); } }
+function save(kind){ grab(); var x=byId(S.open.id), o=S.open, f=o.f||{};
+  if(kind==='task'){ var p={title:(f.title||'').trim(),detail:(f.detail||'').trim(),rest:f.rest||'',urgent:!!f.urgent,due:f.due||'',topic:x.pay?'שכר':(STOPIC[x.src]||'וואטסאפ')};
+    if(!p.title){ $('tEr').textContent='חסרה כותרת'; return; } o.conf=p; rows(); return; }
+  var r=f.rest||'', pk=PK.test(r), p2={rest:r,month:f.mon||defMonth(r),text:(f.txt||'').trim(),emp:(f.emp||'').trim()};
+  if(pk){ p2.topic=f.top||'כללי'; p2.amount=(f.amt||'').trim(); } else p2.sec=f.top||'הערות שוטפות';
+  if(!r){ $('pEr').textContent='צריך לבחור מסעדה'; return; } if(pk&&!p2.emp){ $('pEr').textContent='בפנקס הערה נרשמת על עובד — צריך לבחור או לכתוב את שמו'; return; }
+  if(!p2.text){ $('pEr').textContent='חסר נוסח ההערה'; return; }
+  if(o.same&&!o.sameOk){ o.sameOk=true; rows(); $('pEr').textContent='כבר יש הערה באותו נושא על העובד לחודש הזה. לחיצה נוספת ממשיכה בכל זאת.'; return; }
+  o.conf=p2; rows(); }
+function confirmSave(kind){ if(S.busy||!S.open||!S.open.conf) return; S.busy=true; var x=byId(S.open.id), c=S.open.conf; S.open.conf=null;
+  if(kind==='task'){ would('wa_inbox_to_task',{p_id:x.id,p:c}); act([x],'משימה: '+c.title,'בגרסה הסופית: ההחזרה מוחקת את המשימה רק אם לא נערכה מאז'); }
+  else { var pk=PK.test(c.rest); would('wa_inbox_to_note',{p_id:x.id,p:c}); act([x],'הערת שכר: '+(c.emp||'—')+' ('+c.rest+')', pk?'בגרסה הסופית: הערה בפנקס לא נמחקת מכאן — כדי לבטל מוחקים אותה בפנקס':'בגרסה הסופית: ההחזרה מוחקת את ההערה רק אם לא נערכה מאז',pk); }
+  S.busy=false; }
 function loadMsgs(x){ MSGS[x.id]='l'; rows(); rpc('wa_inbox_msgs',{p_id:x.id}).then(function(j){ MSGS[x.id]=j&&j.ok?j:{err:(j&&j.error)||'לא נטען'}; rows(); },function(e){ MSGS[x.id]={err:e.message}; rows(); }); }
 document.addEventListener('click',function(e){ var b;
   if((b=e.target.closest('[data-tab]'))){ S.tab=b.dataset.tab; S.open=null; S.focus=-1; S.lim=STEP; document.querySelectorAll('[data-tab]').forEach(function(z){ z.classList.toggle('main',z===b); }); rows(); return; }
-  if((b=e.target.closest('[data-origin]'))){ var xo=D.filter(function(z){return z.id===b.dataset.origin;})[0], ta=$(b.dataset.to); if(xo&&ta){ ta.value=xo.tx; S.open.txt=xo.tx; ta.focus(); } return; }
-  if((b=e.target.closest('[data-sugg]'))){ var nm=b.dataset.sugg, r0=$('pRest').value; S.open.rest=r0; S.open.emp=empsOf(r0).indexOf(nm)>=0?nm:'__free'; rows(); if(S.open.emp==='__free'&&$('pFree')) $('pFree').value=nm; return; }
+  if((b=e.target.closest('[data-origin]'))){ var xo=D.filter(function(z){return z.id===b.dataset.origin;})[0], ta=$(b.dataset.to); if(xo&&ta){ ta.value=xo.tx; grab(); ta.focus(); } return; }
+  if((b=e.target.closest('[data-sugg]'))){ grab(); var nm=b.dataset.sugg, fo=S.open.f, el=EMPS[pcode(fo.rest)]; fo.emp=nm; fo.free=!(el&&el.indexOf(nm)>=0); S.open.sameOk=false; rows(); return; }
   if((b=e.target.closest('[data-vw]'))){ S.view=b.dataset.vw; try{ localStorage.setItem(VIEWK,S.view); }catch(_){} rows(); return; }
   if((b=e.target.closest('.g'))){ S.g=b.dataset.g; S.open=null; S.focus=-1; S.lim=STEP; rows(); return; }
   if((b=e.target.closest('.hd [data-s]'))){ if(S.sort===b.dataset.s) S.dir=-S.dir; else { S.sort=b.dataset.s; S.dir=-1; } rows(); return; }
@@ -297,8 +369,11 @@ document.addEventListener('click',function(e){ var b;
   if((b=e.target.closest('[data-view]'))){ var xv=byId(b.dataset.view); open(xv,'view'); return; }
   if((b=e.target.closest('[data-msgs]'))){ loadMsgs(byId(b.dataset.msgs)); return; }
   if((b=e.target.closest('[data-save]'))){ save(b.dataset.save); return; }
+  if((b=e.target.closest('[data-ok]'))){ confirmSave(b.dataset.ok); return; }
+  if(e.target.closest('[data-back]')){ S.open.conf=null; rows(); return; }
+  if(e.target.closest('[data-list]')){ grab(); S.open.f.free=false; S.open.f.emp=''; rows(); return; }
   if(e.target.closest('[data-close]')){ S.open=null; rows(); return; }
-  if((b=e.target.closest('[data-sclose]'))){ var x0=byId(b.dataset.sclose), mine=D.filter(function(y){return y.who===x0.who&&y.status==='open'&&!LOC[y.id]&&!isMuted(y);}); act(mine,'לא רלוונטי — כל '+mine.length+' ההודעות'); return; }
+  if(false&&(b=e.target.closest('[data-sclose]'))){ var x0=byId(b.dataset.sclose), mine=D.filter(function(y){return y.who===x0.who&&y.status==='open'&&!LOC[y.id]&&!isMuted(y);}); act(mine,'לא רלוונטי — כל '+mine.length+' ההודעות'); return; }
   if((b=e.target.closest('[data-mute]'))){ var x1=byId(b.dataset.mute), sc=(document.querySelector('input[name=scope]:checked')||{}).value||'all', m={who:x1.who,chat:x1.chat,scope:sc};
     MUTED.push(m); S.open=null; rows(); toast('הושתק: '+x1.who+' (בדיקה — לא נשמר)',function(){ MUTED.splice(MUTED.indexOf(m),1); rows(); }); return; }
   if((b=e.target.closest('[data-undo]'))){ undo(+b.dataset.undo); return; }
@@ -308,12 +383,16 @@ document.addEventListener('click',function(e){ var b;
   if(e.target.id==='bMore'){ S.lim+=STEP; rows(); return; }
   if((b=e.target.closest('.r'))&&!e.target.closest('button,select,input,textarea')){ S.focus=+b.dataset.n; rows(); }
 });
-document.addEventListener('input',function(e){ if(S.open&&(e.target.id==='pTxt'||e.target.id==='tDet')) S.open.txt=e.target.value; });
-document.addEventListener('change',function(e){ if(!S.open||S.open.mode!=='pay') return;
-  if(e.target.id==='pRest'){ S.open.rest=e.target.value; S.open.emp=''; rows(); }
-  else if(e.target.id==='pEmp'){ S.open.rest=$('pRest').value; S.open.emp=e.target.value; rows(); if(e.target.value==='__free') $('pFree').focus(); } });
+function grab(){ var o=S.open; if(!o) return; var f=o.f=o.f||{}, v=function(id){ var el=$(id); return el?el.value:null; };
+  if(o.mode==='task'&&$('tTitle')){ f.title=v('tTitle'); f.detail=v('tDet'); f.rest=v('tRest'); f.due=v('tDue'); f.urgent=$('tUrg').checked; }
+  if(o.mode==='pay'&&$('pRest')){ f.rest=v('pRest'); f.mon=v('pMon'); f.top=v('pTop'); f.txt=v('pTxt'); if($('pAmt')) f.amt=v('pAmt'); if($('pFree')) f.emp=v('pFree').trim(); else if($('pEmp')&&$('pEmp').value!=='__free') f.emp=$('pEmp').value; } }
+document.addEventListener('input',function(e){ if(S.open&&/^(t|p)[A-Z]/.test(e.target.id||'')) grab(); });
+document.addEventListener('change',function(e){ if(!S.open||!/^(t|p)[A-Z]/.test(e.target.id||'')) return; grab(); var f=S.open.f;
+  if(e.target.id==='pRest'){ f.emp=''; f.free=false; f.top=null; f.mon=null; S.open.sameOk=false; rows(); }
+  else if(e.target.id==='pEmp'){ if(e.target.value==='__free'){ f.free=true; f.emp=''; rows(); if($('pFree')) $('pFree').focus(); } else { f.emp=e.target.value; S.open.sameOk=false; rows(); } }
+  else if(e.target.id==='pMon'||e.target.id==='pTop'){ S.open.sameOk=false; rows(); } });
 document.addEventListener('keydown',function(e){ var tg=e.target.tagName;
-  if(e.key==='Enter'&&S.open&&(S.open.mode==='task'||S.open.mode==='pay')&&tg==='INPUT'){ e.preventDefault(); save(S.open.mode); return; }
+  if(e.key==='Enter'&&S.open&&(S.open.mode==='task'||S.open.mode==='pay')&&tg==='INPUT'&&e.target.type!=='checkbox'){ e.preventDefault(); if(S.open.conf) confirmSave(S.open.mode); else save(S.open.mode); return; }
   if(e.key==='Escape'&&S.open){ S.open=null; rows(); return; }
   if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||S.tab!=='open') return;
   var V=visible().slice(0,S.lim);
@@ -324,11 +403,11 @@ $('fRest').onchange=function(){ S.rest=this.value; S.lim=STEP; rows(); };
 $('fSrc').onchange=function(){ S.src=this.value; S.lim=STEP; rows(); };
 var qT=0; $('q').oninput=function(){ var v=this.value.trim(); clearTimeout(qT); qT=setTimeout(function(){ S.q=v; S.lim=STEP; rows(); },150); };
 function boot(j){
-  var t0=performance.now(), items=(j&&j.items)||[], dups=prep(items), nO=D.filter(function(x){return x.status==='open';}).length;
+  PAYCUR=(j&&j.pay_cur)||{}; var t0=performance.now(), items=(j&&j.items)||[], dups=prep(items), nO=D.filter(function(x){return x.status==='open';}).length;
   var rs={}, ss={}; D.forEach(function(x){ if(x.rest) rs[x.rest]=1; ss[x.src]=1; });
   Object.keys(rs).sort().forEach(function(r){ var o=document.createElement('option'); o.value=o.textContent=r; $('fRest').appendChild(o); });
   Object.keys(ss).forEach(function(s){ var o=document.createElement('option'); o.value=s; o.textContent=SRCL[s]||s; $('fSrc').appendChild(o); });
-  $('stat').textContent='נטענו '+D.length.toLocaleString('he-IL')+' פריטים: '+nO.toLocaleString('he-IL')+' פתוחים, '+(D.length-nO)+' שטופלו ב-45 הימים האחרונים'+(dups?' · '+dups+' כפולים בטעינה הוסרו':'')+'. הכפתורים עובדים רק בדף הזה ולא שומרים כלום.';
+  $('stat').textContent='נטענו '+D.length.toLocaleString('he-IL')+' פריטים: '+nO.toLocaleString('he-IL')+' פתוחים, '+(D.length-nO)+' שטופלו ב-45 הימים האחרונים'+(dups?' · '+dups+' כפולים בטעינה הוסרו':'')+'. הכפתורים מחוברים, אבל השמירה חסומה — שום דבר לא נכתב.';
   $('loadMsg').classList.add('hid'); $('app').classList.remove('hid'); rows(); window.__boot={n:D.length,open:nO,dups:dups,ms:Math.round(performance.now()-t0)};
 }
 if(window.__TEST_DATA) boot(window.__TEST_DATA);
