@@ -138,6 +138,7 @@ button.card:hover{border-color:var(--acc)}
     <button class="nv on" data-v="today"><span>היום</span></button>
     <button class="nv" data-v="inbox"><span>תיבת המיון</span><b id="nOpen">0</b></button>
     <button class="nv" data-v="chats"><span>צ'אטים במעקב</span><b id="nNew" class="hid">0</b></button>
+    <button class="nv" data-v="tk"><span>משימות</span></button>
     <button class="nv" data-v="nb"><span>מחברת</span></button>
     <div class="ft"><div id="upd"></div><button class="nv" id="bOut" style="padding:6px 0"><span>יציאה</span></button></div>
   </nav>
@@ -158,6 +159,7 @@ button.card:hover{border-color:var(--acc)}
       <div id="ibList"></div>
       <div style="text-align:center;margin:14px"><button class="btn hid" id="ibMore">להציג עוד</button></div>
     </section>
+    <section id="vTk" class="hid"><iframe id="tkFrame" title="משימות" style="width:100%;height:calc(100vh - 52px);min-height:500px;border:1px solid var(--line);border-radius:12px;background:#f6f5fa"></iframe></section>
     <section id="vNb" class="hid"><iframe id="nbFrame" title="מחברת" style="width:100%;height:calc(100vh - 52px);border:1px solid var(--line);border-radius:12px;background:var(--surf)"></iframe></section>
     <section id="vChats" class="hid">
       <div class="top"><div><h1>צ'אטים במעקב</h1><div class="sub">רק מצ'אטים במעקב נאספות פניות. צ'אט שמתעלמים ממנו לא נקרא.</div></div></div>
@@ -254,19 +256,26 @@ function load(quiet){
     $('upd').textContent=D.last_build?('נאסף: '+fmtT(D.last_build)):''; },
     function(e){ if(!quiet) toast('לא נטען: '+e.message); $('ibList').innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
 }
+var _wt=null;
+function waitSum(n){ clearTimeout(_wt); var left=n||6; (function tick(){ _wt=setTimeout(function(){ load(true).then(function(){
+    var w=D.items.filter(function(x){ return x.src==='wa'&&!x.kind&&x.status==='open'; }).length; if(w&&--left>0) tick(); }); },30000); })(); }
 function refresh(){
   document.querySelectorAll('[data-refresh]').forEach(function(b){ b.disabled=true; b.textContent='אוספת…'; });
-  return rpc('wa_inbox_refresh').then(function(j){ toast((j&&j.new?j.new+' פניות חדשות. ':'אין פניות חדשות. ')+(j&&j.to_classify?'הסיכום שלהן יופיע בעוד דקה-שתיים.':'')); },
+  return rpc('wa_inbox_refresh').then(function(j){ toast((j&&j.new?j.new+' פניות חדשות. ':'אין פניות חדשות. ')+(j&&j.to_classify?'הסיכום שלהן יופיע בעוד דקה-שתיים.':'')); if(j&&j.to_classify) waitSum(); },
     function(e){ toast('הרענון לא הצליח: '+e.message); })
     .then(function(){ return load(true); }).then(function(){ document.querySelectorAll('[data-refresh]').forEach(function(b){ b.disabled=false; b.textContent='רענון'; }); });
 }
 function start(){ $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid'); $('ibList').innerHTML='<div class="empty">טוענת…</div>'; rLinks(); loadSites(); load().then(function(){ if(D.items.length) refresh(); }); }
 
 /* ---------- תצוגה ---------- */
+/* המשימות: האפליקציה מבקשת את החיבור מהדף שמסביב (כמו בשונטל) — שולחים לה את החיבור של הדף הזה */
+window.addEventListener('message',function(e){ var f=$('tkFrame'); if(e.origin!==location.origin||!f||e.source!==f.contentWindow||!e.data) return;
+  if(e.data.type==='tasks-need-token') fresh().then(function(s){ f.contentWindow.postMessage({type:'tasks-token',access_token:s.access_token,expires_at:s.expires_at,email:s.email||''},location.origin); },function(){}); });
 function go(v,f){ VIEW=v; if(f){ F={pay:false,kind:'all',rest:'',who:'',sp:'',q:''}; for(var k in f) F[k]=f[k]; TAB='open'; LIM=60; }
   document.querySelectorAll('.nv[data-v]').forEach(function(b){ b.classList.toggle('on',b.dataset.v===v); });
-  $('vToday').classList.toggle('hid',v!=='today'); $('vInbox').classList.toggle('hid',v!=='inbox'); $('vChats').classList.toggle('hid',v!=='chats'); $('vNb').classList.toggle('hid',v!=='nb');
+  $('vToday').classList.toggle('hid',v!=='today'); $('vInbox').classList.toggle('hid',v!=='inbox'); $('vChats').classList.toggle('hid',v!=='chats'); $('vNb').classList.toggle('hid',v!=='nb'); $('vTk').classList.toggle('hid',v!=='tk');
   if(v==='nb'&&!$('nbFrame').src) $('nbFrame').src='mission.html?embed=nb';
+  if(v==='tk'&&!$('tkFrame').src) $('tkFrame').src='tasks.html?embed=1';
   render(); window.scrollTo(0,0); }
 document.querySelectorAll('.nv[data-v]').forEach(function(b){ b.onclick=function(){ go(b.dataset.v); }; });
 document.querySelectorAll('[data-refresh]').forEach(function(b){ b.onclick=refresh; });
@@ -372,10 +381,11 @@ function rList(){
 }
 var DEST={task:'משימה בדף הבית',pinkas:'הערות השכר בפנקס',pay:'הערות השכר לחשבת'};
 function card(x){
-  var h='<article class="it'+(x.urgent&&x.status==='open'?' urg':'')+'" data-id="'+esc(x.id)+'"><div class="hd"><span class="who">'+esc(x.src==='wa'?(x.sender||'לא ידוע'):(x.emp||'בלי שם עובד'))+'</span>';
+  var h='<article class="it'+(x.urgent&&x.status==='open'?' urg':'')+'" data-id="'+esc(x.id)+'"><div class="hd"><span class="who">'+esc(x.src==='wa'?(x.sender||(!x.grp&&x.chat)||'לא ידוע'):(x.emp||'בלי שם עובד'))+'</span>';
   if(x.src==='wa'){ if(x.grp) h+='<span>בקבוצה: '+esc(x.chat)+'</span>'; } else h+='<span class="tg">'+(x.src==='pinkas'?'הועבר מהפנקס':'הועבר מהערות השכר')+'</span>';
   h+='<span>'+fmtT(x.t1)+'</span><button class="tg r" data-a="rest" title="לשנות מסעדה">'+esc(x.rest||'בלי מסעדה')+'</button>';
   if(x.urgent) h+='<span class="tg u">דחוף</span>';
+  if(x.src==='wa'&&!x.kind&&x.status==='open') h+='<span class="tg u">עוד לא סוכם</span>';
   if(x.pay&&x.src==='wa') h+='<span class="tg">שכר</span>';
   if(x.topic||x.orig_topic) h+='<span class="tg">'+esc(x.topic||x.orig_topic)+'</span>';
   if(x.emp&&x.src==='wa') h+='<span class="tg">עובד: '+esc(x.emp)+'</span>';
@@ -501,7 +511,7 @@ $('chBody').addEventListener('click',function(e){ var b=e.target.closest('[data-
   var m=b.dataset.m;
   dlg('<h2>'+(m==='follow'?'לעקוב אחרי הצ\'אט הזה?':'להתעלם מהצ\'אט הזה?')+'</h2><p><b>'+esc(c.chat||'')+'</b></p><p>'+(m==='follow'?'ייאספו ממנו פניות מ-1.12 והן יופיעו בתיבת המיון.':'לא ייאספו ממנו פניות חדשות. מה שכבר בתיבה נשאר.')+'</p><div class="ft"><button class="btn pri" id="dOk">'+(m==='follow'?'לעקוב':'להתעלם')+'</button><button class="btn q" id="dNo">ביטול</button></div>');
   $('dNo').onclick=function(){ dlg(''); };
-  $('dOk').onclick=function(){ this.disabled=true; rpc('wa_inbox_watch',{p_ckey:k,p_mode:m}).then(function(){ dlg(''); toast('נשמר.'); return load(true); },function(e){ dlg(''); toast('לא נשמר: '+e.message); }); };
+  $('dOk').onclick=function(){ this.disabled=true; rpc('wa_inbox_watch',{p_ckey:k,p_mode:m}).then(function(j){ dlg(''); toast(j&&j.to_classify?'נשמר. הסיכום של הפניות מהצ\'אט הזה יופיע בעוד דקה-שתיים.':'נשמר.'); if(j&&j.to_classify) waitSum(); return load(true); },function(e){ dlg(''); toast('לא נשמר: '+e.message); }); };
 });
 
 if(S) enter(); else showLogin();
