@@ -99,7 +99,7 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
  .r .who{grid-area:who}.r .t{grid-area:t;text-align:left}.r .what{grid-area:what}.r .st{grid-area:st}.r .acts{grid-area:acts;justify-content:stretch}.r .acts .qa{flex:1;padding:8px 6px}
  .r>.rc,.r .emp{display:none}.search{min-width:0;width:100%}.cmp{grid-template-columns:1fr}}
 </style></head><body>
-<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת (חוץ מהבדיקה החיה שלמטה). לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.5 · הכפתורים מחוברים, השמירה חסומה</span><br><b>בדיקה חיה:</b> רק הברכה של רועי מ-30.12 נשמרת בענן, ורק «לא רלוונטי» ו«↩ להחזיר». <button class="btn" id="liveOnly" type="button">להציג רק אותה</button> <button class="btn" id="liveAll" type="button" style="display:none">להציג הכול</button></div>
+<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.6 · הכפתורים מחוברים, השמירה חסומה · הבדיקה החיה על הברכה של רועי עברה והסתיימה</span></div>
 <div class="wrap">
 <div class="top"><h1>תיבת המיון — טבלה</h1><span class="done" id="done">נבחרו בבדיקה: 0</span>
  <div class="topbtn"><button class="btn" id="bRecent">פעולות אחרונות (0)</button><button class="btn" id="bMuted">שולחים מושתקים (0)</button></div></div>
@@ -152,7 +152,8 @@ var WRITE_ON=false; window.__would=[];
 function would(fn,args){ window.__would.push({fn:fn,args:JSON.parse(JSON.stringify(args))}); if(liveOk(fn,args)) liveSend(fn,args); }
 /* בדיקה חיה אחת (איילת 1.1.2027: «כן, לבדוק»): נשמר בענן רק הפריט הזה, ורק «לא רלוונטי» ו«להחזיר». כל השאר — רק נרשם. */
 var LIVE_ID='972547607002@s.whatsapp.net|3A337547C8320C9D99FE', LIVE_FN=['wa_inbox_set','wa_inbox_undo'], LIVE_ST='open', LIVE_BUSY=false; window.__live=[];
-function liveOk(fn,a){ if(LIVE_FN.indexOf(fn)<0||!a||LIVE_BUSY) return false;
+var LIVE_DONE=true; /* הבדיקה החיה הסתיימה 1.1.2027 — השמירה חסומה שוב */
+function liveOk(fn,a){ if(LIVE_DONE) return false; if(LIVE_FN.indexOf(fn)<0||!a||LIVE_BUSY) return false;
   if(fn==='wa_inbox_undo'&&LIVE_ST!=='irrelevant') return false;   /* «להחזיר» נשלח רק אחרי «לא רלוונטי» שנשמר בענן */
   if(fn==='wa_inbox_set'&&LIVE_ST!=='open') return false;
   if(fn==='wa_inbox_set') return a.p_status==='irrelevant'&&Array.isArray(a.p_ids)&&a.p_ids.length===1&&a.p_ids[0]===LIVE_ID;
@@ -213,7 +214,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-01e', VIEWK='inbox-test-view';
+var VER='2027-01-01f', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -414,8 +415,8 @@ document.addEventListener('keydown',function(e){ var tg=e.target.tagName;
   if(e.key==='1') act([x],'לא רלוונטי'); else if(e.key==='2') open(x,'task'); else if(e.key==='3') open(x,'pay'); });
 $('fRest').onchange=function(){ S.rest=this.value; S.lim=STEP; rows(); };
 $('fSrc').onchange=function(){ S.src=this.value; S.lim=STEP; rows(); };
-$('liveOnly').onclick=function(){ S.only=LIVE_ID; S.tab='open'; S.lim=STEP; this.style.display='none'; $('liveAll').style.display=''; rows(); };
-$('liveAll').onclick=function(){ S.only=null; this.style.display='none'; $('liveOnly').style.display=''; rows(); };
+if($('liveOnly')) $('liveOnly').onclick=function(){ S.only=LIVE_ID; S.tab='open'; S.lim=STEP; this.style.display='none'; $('liveAll').style.display=''; rows(); };
+if($('liveAll')) $('liveAll').onclick=function(){ S.only=null; this.style.display='none'; $('liveOnly').style.display=''; rows(); };
 var qT=0; $('q').oninput=function(){ var v=this.value.trim(); clearTimeout(qT); qT=setTimeout(function(){ S.q=v; S.lim=STEP; rows(); },150); };
 function boot(j){
   PAYCUR=(j&&j.pay_cur)||{}; var t0=performance.now(), items=(j&&j.items)||[], dups=prep(items), nO=D.filter(function(x){return x.status==='open';}).length;
