@@ -52,8 +52,12 @@
   /* הערה של «לפני התלושים» בחודש שהתלושים שלו כבר הגיעו — כבר נשלחה עם הערות השכר (גם בלי תאריך) */
   function stOf(n){ if(n.done) return 'done'; if(n.sentAt) return 'sent'; if(n.st==='wip') return 'wip'; return 'new'; }   /* 5.11 איילת: «למה הערות עוברות אוטומטית?» — אין יותר «נשלחה» לבד; רק כשמסמנים */
   var ST={ 'new':['חדשה','s-new'], wip:['בטיפול','s-wip'], sent:['נשלחה · ממתינה','s-sent'], done:['טופלה','s-done'] };
-  function stageOf(n){ return n.me?'me':((n.r||1)===2?'after':'before'); }
-  function slipInfo(n){ try{ if(n.me||!n.emp) return ''; var e=empOf(n.emp); if(!e) return ''; if(!e.slip) return 'אין תלוש לעובד/ת';
+  /* 1.1.2027 איילת «כן, לתקן»: בקוד של החודש באסא/צ'אקולי «לעצמי»/«למנהל» נשמר ב-who ולא ב-me — שניהם לא לחשבת */
+  function isMe(n){ return !!(n&&(n.me||n.who==='me'||n.who==='mgr')); }
+  function setWho(n,v){ if(n&&n.who!=null) n.who=v==='acc'?'acc':(v==='roy'?'mgr':'me'); }
+  function newWho(n){ try{ if(n&&n.who==null&&all().some(function(x){ return x&&x.who!=null; })) n.who=n.me?(n.roy?'mgr':'me'):'acc'; }catch(_){} }
+  function stageOf(n){ return isMe(n)?'me':((n.r||1)===2?'after':'before'); }
+  function slipInfo(n){ try{ if(isMe(n)||!n.emp) return ''; var e=empOf(n.emp); if(!e) return ''; if(!e.slip) return 'אין תלוש לעובד/ת';
       var s=noteSt(n); var t=String(s&&s.t||'').replace(/^[✓✔✗—ℹ]\s*(טופל\s*—\s*)?/,'').replace(/^בתלוש:\s*/,'').replace(/\s*בתלוש\s*$/,'');
       if(/לא ניתן לבדוק|אין תלוש לבדוק|^מחוץ לתלוש/.test(t)) return '';
       return t?(s.ok===false?'❗ ':'')+'בתלוש: '+t:''; }catch(_){ return ''; } }
@@ -114,7 +118,7 @@
     if(!o.length) o.push('<option>'+E(MON())+'</option>');
     return '<select class="nx-sel" data-act="mon" aria-label="חודש">'+o.join('')+'</select>'; }
   function kpis(){ var A=all(), c={open:0,sent:0,done:0,me:0};
-    A.forEach(function(n){ var s=stOf(n); if(n.me) c.me++; else if(s==='done') c.done++; else if(s==='sent') c.sent++; else c.open++; });
+    A.forEach(function(n){ var s=stOf(n); if(isMe(n)) c.me++; else if(s==='done') c.done++; else if(s==='sent') c.sent++; else c.open++; });
     var k=function(cls,ic,lbl,v,hint,act){ return '<button class="nx-kpi '+cls+(V.st===act||(act==='me'&&V.tab==='me')?' on':'')+'" data-act="kpi" data-k="'+act+'"><span class="nx-ki">'+ic+'</span><span class="nx-kt"><span>'+lbl+'</span><b>'+v+'</b><i>'+hint+'</i></span></button>'; };
     return '<div class="nx-kpis">'+k('k-open','☰','הערות פתוחות',c.open,'עוד לא נשלחו','new')+k('k-sent','➤','נשלחו לחשבת שכר',c.sent,'ממתינות לחשבת','sent')+k('k-done','✓','טופלו',c.done,'סימנת שטופלו','done')+k('k-me','👤','הערות לעצמי',c.me,'לא נשלחות','me')+'</div>'; }
   function tabs(){ var A=all(), cnt=function(s){ return A.filter(function(n){ return stageOf(n)===s&&!n.done; }).length; };
@@ -137,7 +141,7 @@
   function rowHtml(n){
     var s=stOf(n), a=amtOf(n), info=slipInfo(n), d=deptOf(n.emp), sel=!!V.sel[n.id], ty=typeOf(n);
     /* כל תיקון ישר מהטבלה (איילת 3.11): טקסט — לחיצה ועריכה במקום; סוג, סכום, למי, סטטוס — בחירה בתא עצמו */
-    var id=E(n.id), dv=n.me?(n.roy?'roy':'me'):'acc';
+    var id=E(n.id), dv=isMe(n)?((n.roy||n.who==='mgr')?'roy':'me'):'acc';
     var dsel='<select class="nx-isel nx-dest d-'+dv+'" data-act="irow" data-f="dest" data-id="'+id+'" title="למי"><option value="acc"'+(dv==='acc'?' selected':'')+'>לחשבת</option><option value="me"'+(dv==='me'?' selected':'')+'>🔒 לעצמי</option><option value="roy"'+(dv==='roy'?' selected':'')+'>❓ לרועי</option></select>';
     var tsel='<select class="nx-isel nx-type t-'+TYPES.indexOf(ty)+'" data-act="irow" data-f="type" data-id="'+id+'" title="סוג"><option value="">'+E(ty)+'</option>'+TYPES.map(function(x){ return '<option value="'+x+'">'+x+'</option>'; }).join('')+'</select>';
     var ssel='<select class="nx-isel nx-pill '+ST[s][1]+'" data-act="irow" data-f="st" data-id="'+id+'" title="סטטוס">'+['new','wip','sent','done'].map(function(k){ return '<option value="'+k+'"'+(k===s?' selected':'')+'>'+SICON[k]+' '+ST[k][0]+'</option>'; }).join('')+'</select>';
@@ -173,7 +177,7 @@
       +'<div class="nx-c nx-date">'+E(shortD(x.f.at||''))+'</div></div>'; }
   /* מה שרועי רשם על עובד שכבר יש לו תיקון — באותה שורה (איילת 4.11: «חבר מה שרועי רשם ומה שאני רשמתי») */
   function hasAfterNote(nm){ return all().some(function(n){ return n.emp===nm&&stageOf(n)==='after'; }); }
-  function royLine(n){ if(V.tab!=='after'||n.me) return ''; var F=flagsOpen().filter(function(x){ return flagEmp(x.f)===n.emp; });
+  function royLine(n){ if(V.tab!=='after'||isMe(n)) return ''; var F=flagsOpen().filter(function(x){ return flagEmp(x.f)===n.emp; });
     return F.map(function(x){ return '<div class="nx-roysrc nx-roylive">🔎 רועי רשם: <span class="nx-ed" data-act="iflag" data-i="'+x.i+'" title="לחיצה לעריכה">'+E(x.f.t)+'</span>'
       +' <button class="nx-btn sm" data-act="flagin" data-i="'+x.i+'" title="ההערה שלך כבר מכסה את זה">✓ כלול בהערה שלי</button><button class="nx-btn ghost sm" data-act="flagno" data-i="'+x.i+'">לא רלוונטי</button></div>'; }).join(''); }
   function flagsGroup(){ if(V.tab!=='after') return ''; var F=flagsOpen().filter(function(x){ return !hasAfterNote(flagEmp(x.f)); }); if(V.q){ var q=V.q.trim().toLowerCase(); F=F.filter(function(x){ return (flagEmp(x.f)+' '+x.f.t).toLowerCase().indexOf(q)>=0; }); }
@@ -216,7 +220,7 @@
   function drawerHtml(){ var n=V.edit, isNew=!NOTES2.some(function(x){ return x.id===n.id; }), emp=n.emp||'';
     var empOpts=EMPS().map(function(e){ return '<option value="'+E(e.name)+'">'; }).join('');
     var seg=function(k,v,L){ return '<div class="nx-seg">'+L.map(function(x){ return '<button type="button" class="'+(v===x[0]?'on':'')+'" data-act="seg" data-k="'+k+'" data-v="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'; };
-    var dest=n.me?(n.roy?'roy':'me'):'acc', stage=(n.r||1)===2?'after':'before', st=stOf(n);
+    var dest=isMe(n)?((n.roy||n.who==='mgr')?'roy':'me'):'acc', stage=(n.r||1)===2?'after':'before', st=stOf(n);
     var prev=emp?prevNotes(emp):[], info=slipInfo(n);
     var log=(n.log||[]).slice().reverse();
     return '<div class="nx-dim" data-act="dclose"></div><aside class="nx-drawer" role="dialog" aria-label="הערה">'
@@ -229,7 +233,7 @@
       +'<div class="nx-f"><span>למי</span>'+seg('dest',dest,[['acc','לחשבת שכר'],['me','🔒 לעצמי'],['roy','❓ לשאול את רועי']])+'</div>'
       +'<div class="nx-f"><span>שלב</span>'+seg('stage',stage,[['before','לפני הפקת תלושים'],['after','אחרי התלושים (תיקון)']])+'</div>'
       +'<div class="nx-f"><span>סטטוס</span>'+seg('st',st,[['new','חדשה'],['wip','בטיפול'],['sent','נשלחה'],['done','טופלה']])+'</div>'
-      +(stage==='after'&&!n.me?'<label class="nx-f"><span>תשובת החשבת</span><input data-f="resp" value="'+E(n.resp||'')+'" placeholder="מה החשבת ענתה…"></label>':'')
+      +(stage==='after'&&!isMe(n)?'<label class="nx-f"><span>תשובת החשבת</span><input data-f="resp" value="'+E(n.resp||'')+'" placeholder="מה החשבת ענתה…"></label>':'')
       +(info?'<div class="nx-dinfo">'+E(info)+'<small>מידע בלבד — לא משנה את הסטטוס</small></div>':'')
       +'<div class="nx-hist"><h3>היסטוריה</h3>'+(log.length?log.map(function(l){ return '<div><i>'+E(l.at)+'</i> '+E(l.w)+'</div>'; }).join(''):'')
       +'<div><i>'+E(n.src?'מקור':'')+'</i> '+E(n.src||(isNew?'הערה חדשה':'נכתבה לפני השדרוג'))+'</div></div>'
@@ -246,7 +250,7 @@
   function closeEdit(){ V.edit=null; draw(); }
   function saveEdit(){ readDrawer(); var n=V.edit; if(!String(n.t||'').trim()){ alert('ההערה ריקה'); return; }
     var i=NOTES2.findIndex(function(x){ return x.id===n.id; });
-    if(i<0){ addLog(n,'נוצרה'+(n.me?(n.roy?' · לשאול את רועי':' · לעצמי'):' · לחשבת')); NOTES2.push(n); }
+    if(i<0){ addLog(n,'נוצרה'+(n.me?(n.roy?' · לשאול את רועי':' · לעצמי'):' · לחשבת')); newWho(n); NOTES2.push(n); }
     else { var o=NOTES2[i], ch=[];
       if(o.t!==n.t) ch.push('הטקסט שונה'); if((o.emp||'')!==(n.emp||'')) ch.push('עובד: '+(n.emp||'כללי'));
       if(!!o.me!==!!n.me||!!o.roy!==!!n.roy) ch.push(n.me?(n.roy?'הועברה: לשאול את רועי':'הועברה: לעצמי'):'הועברה: לחשבת');
@@ -279,11 +283,11 @@
     else if(a==='dsave') saveEdit();
     else if(a==='ddel'){ if(!confirm('למחוק את ההערה הזו לגמרי?')) return; var i=NOTES2.findIndex(function(x){ return x.id===V.edit.id; }); if(i>=0) NOTES2.splice(i,1); V.edit=null; save(); draw(); }
     else if(a==='seg'){ readDrawer(); var n2=V.edit, k2=b.dataset.k, v=b.dataset.v;
-      if(k2==='dest'){ n2.me=v!=='acc'; n2.roy=v==='roy'; } else if(k2==='stage'){ n2.r=v==='after'?2:1; } else if(k2==='st'){ setStatus(n2,v); n2.log=(n2.log||[]).slice(0,-1); }
+      if(k2==='dest'){ n2.me=v!=='acc'; n2.roy=v==='roy'; setWho(n2,v); } else if(k2==='stage'){ n2.r=v==='after'?2:1; } else if(k2==='st'){ setStatus(n2,v); n2.log=(n2.log||[]).slice(0,-1); }
       draw(); }
     else if(a==='bulk'){ var ids=Object.keys(V.sel).filter(function(k){ return V.sel[k]; }), k3=b.dataset.k;
       if(k3==='del'){ if(!confirm('למחוק '+ids.length+' הערות לגמרי?')) return; ids.forEach(function(id){ var i=NOTES2.findIndex(function(x){ return x.id===id; }); if(i>=0) NOTES2.splice(i,1); }); V.sel={}; save(); draw(); return; }
-      if(k3!=='clear') ids.forEach(function(id){ var n=byId(id); if(!n) return; if(k3==='done') setStatus(n,'done'); else if(k3==='sent') setStatus(n,'sent'); else if(k3==='me'){ n.me=true; addLog(n,'הועברה: לעצמי'); } else if(k3==='acc'){ n.me=false; n.roy=false; addLog(n,'הועברה: לחשבת'); } });
+      if(k3!=='clear') ids.forEach(function(id){ var n=byId(id); if(!n) return; if(k3==='done') setStatus(n,'done'); else if(k3==='sent') setStatus(n,'sent'); else if(k3==='me'){ n.me=true; setWho(n,'me'); addLog(n,'הועברה: לעצמי'); } else if(k3==='acc'){ n.me=false; n.roy=false; setWho(n,'acc'); addLog(n,'הועברה: לחשבת'); } });
       V.sel={}; if(k3!=='clear') save(); draw(); }
     else if(a==='flag2note'||a==='flagme'||a==='flagno'||a==='flagin'){ var x=flagsOpen().find(function(y){ return String(y.i)===b.dataset.i; }); if(!x) return;
       if(a==='flagno'){ flagDone(x.i,'לא רלוונטי'); draw(); return; }
@@ -291,7 +295,7 @@
       /* נכנס ישר לטבלה — ההערה שלה (אם כתבה) + מה שרועי רשם נשמר לידה */
       var by=x.f.by||'רועי', mine=String(V.fmine[x.i]||'').trim();
       var nn={id:n2id(),emp:flagEmp(x.f),topic:'הערות שוטפות',t:mine||x.f.t,royT:mine?x.f.t:'',done:false,me:a==='flagme',r:2,resp:'',st:'new',src:by+' כתב אחרי התלושים'+(x.f.at?' ('+x.f.at+')':'')};
-      addLog(nn,'נוצרה מהערה של '+by+(nn.me?' · לעצמי':' · לחשבת')); NOTES2.push(nn); flagDone(x.i,a==='flagme'?'הועבר לעצמי':'הפך לתיקון'); delete V.fmine[x.i]; save(); draw(); toastNx(nn.me?'נשמר בהערות לעצמי':'נוסף לתיקונים לחשבת'); }
+      addLog(nn,'נוצרה מהערה של '+by+(nn.me?' · לעצמי':' · לחשבת')); newWho(nn); NOTES2.push(nn); flagDone(x.i,a==='flagme'?'הועבר לעצמי':'הפך לתיקון'); delete V.fmine[x.i]; save(); draw(); toastNx(nn.me?'נשמר בהערות לעצמי':'נוסף לתיקונים לחשבת'); }
     else if(a==='bexp'){ var S=NOTES2.filter(function(n){ return V.sel[n.id]; }), k4=b.dataset.k;
       if(k4==='img'){ V.ssel={}; S.forEach(function(n){ V.ssel[n.id]=true; }); V.view='send'; draw(); root.scrollTop=0; exportImg(); }
       else if(k4==='xls') exportXls(S); else exportPdf(S,k4==='print'); }
@@ -318,7 +322,7 @@
     if(a==='dept'||a==='type'||a==='st'){ V[a]=t.value; draw(); }
     else if(a==='irow'){ var n=byId(t.dataset.id), f=t.dataset.f, v=t.value; if(!n) return;
       if(f==='st') setStatus(n,v);
-      else if(f==='dest'){ n.me=v!=='acc'; n.roy=v==='roy'; addLog(n,v==='acc'?'הועברה: לחשבת':v==='me'?'הועברה: לעצמי':'הועברה: לשאול את רועי'); }
+      else if(f==='dest'){ n.me=v!=='acc'; n.roy=v==='roy'; setWho(n,v); addLog(n,v==='acc'?'הועברה: לחשבת':v==='me'?'הועברה: לעצמי':'הועברה: לשאול את רועי'); }
       else if(f==='type'){ n.type=v||undefined; addLog(n,'סוג: '+(v||'אוטומטי')); }
       else if(f==='amt'){ var am=String(v).replace(/[,₪\s]/g,''); n.amt=am===''?undefined:+am; addLog(n,'סכום: '+(am||'—')); }
       save(); draw(); }
@@ -337,7 +341,7 @@
   function copy(T){ if(!T){ toastNx('אין מה להעתיק'); return; } try{ navigator.clipboard.writeText(T).then(function(){ toastNx('הועתק'); },function(){ prompt('להעתקה:',T); }); }catch(_){ prompt('להעתקה:',T); } }
 
   /* ---------- הכנת משלוח לחשבת ---------- */
-  function sendList(){ return all().filter(function(n){ return !n.me&&String(n.t||'').trim(); }).sort(function(a,b){ return ((a.r||1)-(b.r||1))||String(a.emp||'').localeCompare(String(b.emp||''),'he'); }); }
+  function sendList(){ return all().filter(function(n){ return !isMe(n)&&String(n.t||'').trim(); }).sort(function(a,b){ return ((a.r||1)-(b.r||1))||String(a.emp||'').localeCompare(String(b.emp||''),'he'); }); }
   function defaultOut(){ return sendList().filter(function(n){ return stOf(n)==='new'||stOf(n)==='wip'; }); }
   function sendChosen(){ var L=sendList(); if(!V.ssel){ V.ssel={}; L.forEach(function(n){ var s=stOf(n); V.ssel[n.id]=s==='new'||s==='wip'; }); } return L.filter(function(n){ return V.ssel[n.id]; }); }
   function sendHtml(){ var L=sendList(), C=sendChosen(), groups={};
@@ -472,7 +476,7 @@
     var src='וואטסאפ · '+w.chat+(w.sender&&w.sender!==w.chat?' · '+w.sender:'')+' ('+waWhen(w)+')', st=k, msg='';
     if(k==='here'){ f.set(w.id,null,{sys:f.sys(),month:f.month(),rest:waRest()}).then(waLoad); toastNx('שויך — עכשיו אפשר לבחור מה לעשות'); return; }
     if(k==='acc'||k==='me'){ var nn={id:n2id(),emp:flagEmp({emp:w.emp}),topic:'הערות שוטפות',t:w.summary||w.msg,done:false,me:k==='me',r:DATA.prepay?1:2,resp:'',st:'new',src:src,waT:w.msg};
-      addLog(nn,'נוצרה מהוואטסאפ'+(nn.me?' · לעצמי':' · לחשבת')); NOTES2.push(nn); st=k==='me'?'me':'note'; msg=nn.me?'נשמר בהערות לעצמי':'נוסף להערות לחשבת'; }
+      addLog(nn,'נוצרה מהוואטסאפ'+(nn.me?' · לעצמי':' · לחשבת')); newWho(nn); NOTES2.push(nn); st=k==='me'?'me':'note'; msg=nn.me?'נשמר בהערות לעצמי':'נוסף להערות לחשבת'; }
     else if(k==='in'){ var t=waNote(w)||waEmpNote(w); if(t){ t.waT=(t.waT?t.waT+'\n':'')+(w.summary||w.msg); addLog(t,'צורף מהוואטסאפ: '+src); } st='ok'; msg='צורף להערה'; }
     else if(k==='done'){ var t2=waNote(w); if(t2){ addLog(t2,'ענו בוואטסאפ: '+src+' — '+(w.summary||'').slice(0,120)); setStatus(t2,'done'); } st='ok'; msg='ההערה סומנה טופלה'; }
     else if(k==='answered'){ msg='סומן שענית'; }
