@@ -559,6 +559,8 @@ function dTask(x){
    '<div><label for="tDue">לתאריך (לא חובה)</label><input class="in" type="date" id="tDue"></div></div>'+
    '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tUrg"'+(x.urgent?' checked':'')+'> דחוף</label>'+
    '<div class="er" id="tEr"></div><div class="ft"><button class="btn pri" id="tOk">ליצור משימה</button><button class="btn q" id="tNo">ביטול</button></div>');
+  /* שורה שהועתקה מהערות השכר: השאלות לרועי נכנסות לפירוט המשימה, כדי שלא יהיה צריך לחפש אותן שוב */
+  if(x.src==='paynote') rpc('wa_inbox_msgs',{p_id:x.id}).then(function(j){ var q=j&&j.orig&&j.orig.roy_q, el=$('tDe'); if(q&&el&&el.value.indexOf(q)<0) el.value=el.value.replace(/\s+$/,'')+'\n\nהשאלות לרועי:\n'+String(q).replace(/\? /g,'?\n'); },function(){});
   $('tNo').onclick=function(){ dlg(''); };
   $('tOk').onclick=function(){ var b=this, p={title:$('tTi').value.trim(),detail:$('tDe').value.trim(),rest:$('tRest').value,urgent:$('tUrg').checked,due:$('tDue').value,topic:x.pay?'שכר':'וואטסאפ'};
     if(!p.title){ $('tEr').textContent='חסרה כותרת'; return; } b.disabled=true;
