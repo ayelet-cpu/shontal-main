@@ -477,7 +477,8 @@ function dSplit(x,lines){
   dlg('<h2>הערות שכר — '+lines.length+' שורות בהודעה</h2><div class="to" id="sTo"></div>'+
    '<div class="row"><div><label for="sRest">מסעדה</label><select class="in" id="sRest"><option value="">לבחור…</option>'+opts(RESTS,x.rest)+'</select></div>'+
    '<div><label for="sMon">חודש השכר</label><input class="in" type="month" id="sMon"></div></div>'+
-   '<div class="spk">לכל שורה בוחרים: הערת שכר (על עובד), לטיפולי (משימה שלך, נושא «שכר»), או לא להעביר. מה שמסומן הוא הצעה בלבד — אפשר לשנות כל שורה, ולתקן שם, נושא ונוסח.</div>'+
+   '<div class="spk">את מחליטה לכל שורה: הערת שכר (על עובד), לטיפולי (משימה שלך, נושא «שכר»), או לא להעביר. שום שורה לא מסומנת מראש. שם העובד והנושא הם מה שזיהיתי בטקסט — אפשר לתקן.</div>'+
+   '<div class="row" style="margin-top:8px"><div><label for="sAll">לסמן את כל השורות שעוד לא נבחרו כ־</label><select class="in" id="sAll"><option value="">—</option><option value="note">הערת שכר</option><option value="task">לטיפולי (משימה)</option><option value="skip">לא להעביר</option></select></div><div></div></div>'+
    '<datalist id="sNames"></datalist><div id="sRows"></div>'+
    '<div class="er" id="sEr"></div><div class="ft"><button class="btn pri" id="sOk"></button><button class="btn q" id="sOne">הערה אחת בלבד</button><button class="btn q" id="sNo">ביטול</button></div>');
   document.querySelector('#dlg .dl').classList.add('wide');
@@ -488,7 +489,7 @@ function dSplit(x,lines){
     $('sTo').textContent=!r?'קודם בוחרים מסעדה':(pk?'הערות שכר ייכנסו אל: הערות השכר בפנקס — '+(r==='אסא'?'אסא':'צ\'אקולי')+(r==='בית הקפה'?' (בית הקפה)':''):'הערות שכר ייכנסו אל: הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'))+' · משימות: למשימות בדף הבית';
     $('sNames').innerHTML=(names||[]).map(function(n){ return '<option value="'+esc(n)+'">'; }).join('');
     $('sRows').innerHTML=R.map(function(o,i){
-      if(!o.touched){ o.emp=guessEmp(o.s,names); o.to=o.emp?'note':''; o.topic=guessTopic(o.s,pk); }
+      if(!o.touched){ o.emp=guessEmp(o.s,names); o.topic=guessTopic(o.s,pk); }
       else if((pk?TOPICS:SECS).indexOf(o.topic)<0) o.topic=guessTopic(o.s,pk);
       var unk=o.to==='note'&&pk&&o.emp&&names&&names.length&&names.indexOf(o.emp)<0, miss=o.to==='note'&&pk&&!o.emp;
       return '<div class="sp'+(o.to==='skip'?' off':'')+'" data-i="'+i+'">'+
@@ -496,7 +497,7 @@ function dSplit(x,lines){
         '<input class="in" data-f="emp" list="sNames" placeholder="שם העובד" aria-label="שם העובד" value="'+esc(o.emp)+'"'+(o.to==='note'?'':' disabled')+'>'+
         '<select class="in" data-f="topic" aria-label="'+(pk?'נושא':'סעיף')+'"'+(o.to==='note'?'':' disabled')+'>'+opts(pk?TOPICS:SECS,o.topic)+'</select>'+
         '<textarea class="in" data-f="s" aria-label="נוסח">'+esc(o.s)+'</textarea>'+
-        (o.to===''?'<div class="wn">לא זוהה שם עובד — צריך לבחור: הערת שכר, לטיפולי או לא להעביר</div>':'')+(miss?'<div class="wn">חסר שם עובד — בלי שם השורה לא תעבור</div>':(unk?'<div class="wn">השם לא מוכר בהערות הפנקס — לבדוק שהוא כתוב נכון</div>':''))+'</div>'; }).join('');
+        (miss?'<div class="wn">חסר שם עובד — בלי שם השורה לא תעבור</div>':(unk?'<div class="wn">השם לא מוכר בהערות הפנקס — לבדוק שהוא כתוב נכון</div>':''))+'</div>'; }).join('');
     count(); }
   function count(){ var n=R.filter(function(o){ return o.to==='note'; }).length, k=R.filter(function(o){ return o.to==='task'; }).length;
     sure=false; $('sOk').textContent=(n||k)?('להעביר: '+(n?n+' הערות שכר':'')+(n&&k?' + ':'')+(k?k+' משימות':'')):'אין מה להעביר'; $('sOk').disabled=!(n||k); }
@@ -504,6 +505,7 @@ function dSplit(x,lines){
   function reload(){ var r=$('sRest').value, code=r==='אסא'?'asa':((r==='צ\'אקולי'||r==='בית הקפה')?'chakoli':''); $('sMon').value=defMonth(r);
     return empNames(code).then(function(n){ NM=n; draw(n); }); }
   $('sRest').onchange=reload; reload();
+  $('sAll').onchange=function(){ var v=this.value; if(!v) return; R.forEach(function(o){ if(o.to==='') o.to=v; }); this.value=''; draw(NM); };
   $('sRows').addEventListener('input',function(e){ var el=e.target, w=el.closest('.sp'); if(!w||!el.dataset.f) return; var o=R[+w.dataset.i]; o.touched=true; o[el.dataset.f]=el.value; if(el.dataset.f==='s'||el.dataset.f==='emp'){ sure=false; count(); } });
   $('sRows').addEventListener('change',function(e){ var el=e.target; if(el.dataset.f==='to'||el.dataset.f==='emp') draw(NM); });
   $('sNo').onclick=function(){ dlg(''); }; $('sOne').onclick=function(){ dNote(x,true); };
