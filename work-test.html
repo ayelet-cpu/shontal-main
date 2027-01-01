@@ -77,6 +77,7 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(120%);background:var(--pri);color:var(--pri-ink);border-radius:12px;padding:10px 16px;display:flex;gap:14px;align-items:center;font-size:14.5px;transition:transform .22s ease-out;z-index:9;max-width:92vw}
 .toast.on{transform:translateX(-50%) translateY(0)}.toast button{all:unset;cursor:pointer;font-weight:700;color:#e9cf96}
 .hid{display:none!important}
+@media(hover:hover){.r .sall{visibility:hidden}.r:hover .sall,.r.focus .sall,.r.open .sall{visibility:visible}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 .testbar{background:#3a2f22;color:#f1e9da;font-size:14px;font-weight:700;padding:8px 16px;text-align:center}
 .testbar a{color:#e9cf96}
@@ -182,8 +183,8 @@ function groups(){
   var g=gf(); $('rule').innerHTML='<b>'+g[1]+' — איך נכנסו לכאן:</b> '+g[3]+' <b>הקבוצות חופפות:</b> אותה הודעה יכולה להופיע בכמה קבוצות.';
 }
 function relLine(x){
-  if(x.also.length) return '<div class="rel">אותה הודעה נשלחה גם ל: '+x.also.map(function(y){return y.rest!==x.rest?esc(y.rest||'צ׳אט אחר'):'קבוצה «'+esc(y.chat||'פרטי')+'» (אותה מסעדה)';}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(', ')+' — כל אחת שורה נפרדת. <button data-cmp="'+x.id+'">להציג</button></div>';
-  if(x.sim.length) return '<div class="rel">דומה להודעה מ-'+x.sim.slice(0,3).map(function(y){return y.day;}).join(', ')+(x.sim.length>3?' ועוד':'')+' (אותו שולח, אותו צ׳אט, אותו תקציר) — רק לבדיקה. <button data-cmp="'+x.id+'">להשוות</button></div>';
+  if(x.also.length) return '<div class="rel">נשלח גם ל: '+x.also.map(function(y){return y.rest!==x.rest?esc(y.rest||'צ׳אט אחר'):'קבוצה נוספת';}).filter(function(v,i,a){return a.indexOf(v)===i;}).join(', ')+' · <button data-cmp="'+x.id+'">להציג</button></div>';
+  if(x.sim.length) return '<div class="rel">דומה להודעה מ-'+x.sim[0].day+(x.sim.length>1?' (+'+(x.sim.length-1)+')':'')+' · <button data-cmp="'+x.id+'">להשוות</button></div>';
   return ''; }
 function empsOf(rest){ var o={}; D.forEach(function(y){ if(y.emp&&(!rest||y.rest===rest)) o[y.emp]=1; }); return Object.keys(o).sort(); }
 function dest(rest){ return PK.test(rest||'')?'pinkas':'pay'; }
