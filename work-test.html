@@ -220,7 +220,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-02b', VIEWK='inbox-test-view';
+var VER='2027-01-02c', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -424,7 +424,7 @@ function save(kind){ grab(); var x=byId(S.open.id), o=S.open, f=o.f||{};
   if(o.monNeed&&x.src!=='wa'&&out.some(function(q){return q.to==='note';})){ $('pEr').textContent='החודש לא הגיע מהמקור — צריך לבדוק אותו ולסמן «אישרתי את החודש», או לבחור חודש בעצמך.'; return; }
   var ck=CTXV[r+'|'+mon]; if(out.some(function(q){ return q.to==='note'&&q.p.emp; })&&(ck==='l'||ck===undefined)){ $('pEr').textContent='בודקת מה כבר כתוב על העובד לחודש הזה…'; var pr=ctxLoad(r,mon)||Promise.resolve(); pr.then(function(){ setTimeout(function(){ if(S.open===o&&!o.conf) save('pay'); },50); }); return; }
   if(o.same&&!o.sameOk){ o.sameOk=true; rows(); $('pEr').textContent='כבר יש הערה באותו נושא על עובד לחודש הזה. לחיצה נוספת ממשיכה בכל זאת.'; return; }
-  if(o.ctxFail&&!o.failOk){ o.failOk=true; rows(); $('pEr').textContent='בדיקת הכפילות לא בוצעה (לא הצלחתי לקרוא מה כבר כתוב). לחיצה נוספת ממשיכה בלי הבדיקה.'; return; }
+  if(o.ctxFail&&out.some(function(q){ return q.to==='note'; })){ delete CTXV[r+'|'+mon]; $('pEr').textContent='בדיקת הכפילות לא בוצעה (לא הצלחתי לקרוא מה כבר כתוב), ולכן אי אפשר לשמור הערת שכר עכשיו. לנסות שוב בעוד דקה.'; return; }
   o.conf={rows:out,noCheck:!!o.ctxFail}; rows(); }
 function confirmSave(kind){ if(S.busy||!S.open||!S.open.conf) return; S.busy=true; var x=byId(S.open.id), c=S.open.conf; S.open.conf=null;
   if(kind==='task'){ would('wa_inbox_to_task',{p_id:x.id,p:c}); act([x],'משימה: '+c.title,'בגרסה הסופית: ההחזרה מוחקת את המשימה רק אם לא נערכה מאז'); }
