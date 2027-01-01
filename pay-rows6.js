@@ -688,3 +688,30 @@
     x.parentNode.insertBefore(b,x);
   }catch(_){}
 })();
+
+/* ===== 1.1.2027 (איילת: «כן, להכין») — הסבר מטעה ליד פער גדול (אסא וצ'אקולי).
+   בחלק מהחודשים נשמר מהאקסל טקסט כמו «הפרש בטווח סביר (עיגול/מדרגות)» או «✅ תקין — הבסיס תואם לשעות»
+   גם כשהפער גדול מ-35 ₪. הסטטוס עצמו מחושב נכון (חריגה) — רק טקסט «מקור הפער» מטעה.
+   כאן, בתצוגה בלבד: כשהפער מעל 35 ₪, השורה לא מאושרת ולא גלובלית, והטקסט אומר סביר/עיגול/תקין —
+   מוצג «הפער חורג מהטווח המותר (עד 35 ₪) ודורש בדיקה», ופירוט אחר שהיה בטקסט (תפקידים, שעות) נשאר.
+   לא משנה סכומים, סטטוסים, אישורים או נתונים. ===== */
+(function(){ try{
+  if(typeof rowHtml!=="function"||!/מקור הפער/.test(String(rowHtml))||!/o\.explain/.test(String(rowHtml))) return;
+  var BAD=/סביר|עיגול|תקין/;
+  var fixText=function(o){ try{
+    if(!o||o.approved||o.isGlobal||o.diff==null||!(Math.abs(+o.diff)>35)||!o.explain||!BAD.test(String(o.explain))) return null;
+    var keep=String(o.explain).split(/\s*·\s*/).filter(function(p){ return p&&!BAD.test(p); });
+    return 'הפער חורג מהטווח המותר (עד 35 ₪) ודורש בדיקה'+(keep.length?' · '+keep.join(' · '):'');
+  }catch(_){ return null; } };
+  var E=function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+  var old=rowHtml;
+  window.rowHtml=function(o){ var h=old.apply(this,arguments); try{
+    var nt=fixText(o); if(nt==null) return h;
+    var m=/<div class="expl">💡 <b>[^<]*:<\/b> /.exec(h); if(!m) return h; var i=m.index+m[0].length;
+    var cands=[]; try{ if(typeof esc==="function") cands.push(String(esc(o.explain))); }catch(_){} cands.push(E(o.explain));
+    for(var k=0;k<cands.length;k++){ var c=cands[k]; if(c&&h.substr(i,c.length)===c) return h.slice(0,i)+E(nt)+h.slice(i+c.length); }
+    return h;
+  }catch(_){ return h; } };
+  window.__payExplFix=fixText;
+  if(typeof renderCheck==="function"&&document.getElementById('checkList')) renderCheck();
+}catch(_ef){ try{ console.warn('pay-expl-fix',_ef); }catch(_){} } })();
