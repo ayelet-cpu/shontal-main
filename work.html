@@ -609,7 +609,7 @@ function dNote(x,one){
    '<div id="nAmtW"><label for="nAmt">סכום (לא חובה)</label><input class="in" id="nAmt" inputmode="decimal" dir="ltr"></div>'+
    '<label for="nTxt">נוסח ההערה — אפשר לערוך</label><textarea class="in" id="nTxt">'+esc(x.src==='wa'?(x.summary||srcTxt(x)):(auto(x)?(x._full||srcTxt(x)):srcTxt(x)))+'</textarea>'+
    (x.src==='wa'&&srcTxt(x)?'<label>מה נכתב בוואטסאפ</label><div class="src">'+esc(srcTxt(x))+'</div>':'')+
-   '<div class="er" id="nEr"></div><div class="ft"><button class="btn pri" id="nOk">להעביר להערות השכר</button><button class="btn q" id="nNo">ביטול</button></div>');
+   '<div class="er" id="nEr"></div><div class="ft"><button class="btn pri" id="nOk">להעביר להערות השכר</button><button class="btn q" id="nSp">לפצל לכמה הערות</button><button class="btn q" id="nNo">ביטול</button></div>');
   function sync(){ var r=$('nRest').value, pk=(r==='אסא'||r==='צ\'אקולי'||r==='בית הקפה');
     $('nTo').textContent=!r?'קודם בוחרים מסעדה':(pk?'תיכנס אל: הערות השכר בפנקס — '+(r==='אסא'?'אסא':'צ\'אקולי')+(r==='בית הקפה'?' (בית הקפה)':''):'תיכנס אל: הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'));
     $('nTopL').textContent=pk?'נושא':'סעיף'; $('nTop').innerHTML=opts(pk?TOPICS:SECS,pk?(TOPICS.indexOf(x.orig_topic)>=0?x.orig_topic:'כללי'):(SECS.indexOf(x._sec)>=0?x._sec:'הערות שוטפות'));
@@ -623,6 +623,13 @@ function dNote(x,one){
   $('nEmp').addEventListener('input',function(){ clearTimeout(exT); exT=setTimeout(ex,350); });
   $('nMon').addEventListener('change',ex); $('nTop').addEventListener('change',ex);
   $('nRest').onchange=sync; sync(); $('nNo').onclick=function(){ dlg(''); };
+  /* פיצול ידני (איילת 1.1.2027): כל הודעה / שורה במקור = שורה בחלון הפיצול; היא בוחרת לכל שורה לאן, שום דבר לא מסומן מראש */
+  $('nSp').onclick=function(){ var b=this; b.disabled=true;
+    function lines(t){ return String(t||'').split('\n').map(function(l){ return l.replace(BUL,'').replace(/[\u2060\u200e\u200f]/g,'').trim(); }).filter(Boolean); }
+    function go(ls){ if(ls.length<2){ $('nEr').textContent='אין בהודעה יותר משורה אחת לפצל.'; b.disabled=false; return; } dSplit(x,ls); }
+    if(x.src==='wa') rpc('wa_inbox_msgs',{p_id:x.id}).then(function(j){ var m=((j&&j.msgs)||[]).filter(function(m){ return m['in']&&!m.me&&m.text; }).sort(function(a,c){ return a.ts<c.ts?-1:1; }),
+        ls=[]; m.forEach(function(q){ ls=ls.concat(lines(q.text)); }); go(ls.length?ls:lines(srcTxt(x))); },function(){ go(lines(srcTxt(x))); });
+    else go(lines(x._full||srcTxt(x))); };
   $('nOk').onclick=function(){ var r=$('nRest').value, pk=(r==='אסא'||r==='צ\'אקולי'||r==='בית הקפה'), b=this;
     var p={rest:r,month:$('nMon').value,text:$('nTxt').value.trim(),emp:$('nEmp').value.trim()}; if(pk){ p.topic=$('nTop').value; p.amount=$('nAmt').value.trim(); } else p.sec=$('nTop').value;
     if(!r){ $('nEr').textContent='צריך לבחור מסעדה'; return; } if(pk&&!p.emp){ $('nEr').textContent='בפנקס הערה נרשמת על עובד — צריך לכתוב את שמו'; return; }
