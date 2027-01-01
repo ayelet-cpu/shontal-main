@@ -80,7 +80,11 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
 .prev{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:14px;line-height:1.55}.prev>div{display:flex;gap:10px}.prev>div>span{min-width:90px;color:var(--ink3);font-weight:700;flex:none}.prev .blk{display:block;margin-top:8px;font-weight:700;color:var(--acc-ink)}
 .er{color:var(--urg);font-weight:700;font-size:13.5px;min-height:1px}.ctx{margin:4px 0 0;padding-inline-start:18px}
 .emp.bot{color:var(--ink2)}.emp.bot small{display:block;font-size:11px;font-weight:600;color:var(--ink3)}
-.what .s.orig{white-space:pre-line}.sum{font-size:12.5px;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.what .s.orig{white-space:pre-line}
+.srcb{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--surf2);font-size:13.5px}
+.srcb>b{display:block;margin-bottom:4px}.srcb>div>span{display:inline-block;min-width:118px;color:var(--ink3)}.srcb small{color:var(--ink3);margin-inline-start:4px}
+.srcb .stl{margin-top:6px;font-size:12.5px;color:var(--ink3)}.srcb .stx{white-space:pre-line;max-height:220px;overflow:auto;padding:4px 0}
+.miss{color:var(--urg);font-weight:600}.sum{font-size:12.5px;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lnk{all:unset;cursor:pointer;font-weight:700;color:var(--acc-ink);border-bottom:1px dotted var(--acc)}
 .tabs{flex-wrap:wrap;align-items:center}.vsw{margin-right:auto;display:flex;gap:6px;align-items:center;font-size:13.5px;font-weight:700;color:var(--ink2)}
 @media(hover:hover){.r .sall{visibility:hidden}.r:hover .sall,.r.focus .sall,.r.open .sall{visibility:visible}}
@@ -99,7 +103,7 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
  .r .who{grid-area:who}.r .t{grid-area:t;text-align:left}.r .what{grid-area:what}.r .st{grid-area:st}.r .acts{grid-area:acts;justify-content:stretch}.r .acts .qa{flex:1;padding:8px 6px}
  .r>.rc,.r .emp{display:none}.search{min-width:0;width:100%}.cmp{grid-template-columns:1fr}}
 </style></head><body>
-<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.6 · הכפתורים מחוברים, השמירה חסומה · הבדיקה החיה על הברכה של רועי עברה והסתיימה</span></div>
+<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.7 · הכפתורים מחוברים, השמירה חסומה · מקור מלא לפריטי מייל, פנקס והערות שכר</span></div>
 <div class="wrap">
 <div class="top"><h1>תיבת המיון — טבלה</h1><span class="done" id="done">נבחרו בבדיקה: 0</span>
  <div class="topbtn"><button class="btn" id="bRecent">פעולות אחרונות (0)</button><button class="btn" id="bMuted">שולחים מושתקים (0)</button></div></div>
@@ -214,7 +218,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-01f', VIEWK='inbox-test-view';
+var VER='2027-01-01g', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -249,30 +253,55 @@ function relLine(x){
   return ''; }
 function empsOf(rest){ var o={}; D.forEach(function(y){ if(y.emp&&(!rest||y.rest===rest)) o[y.emp]=1; }); return Object.keys(o).sort(); }
 function dest(rest){ return PK.test(rest||'')?'pinkas':'pay'; }
+/* המקור של פריט שלא מוואטסאפ (מייל / פנקס / הערות שכר / בנק / תזרים): נקרא מ-wa_inbox_msgs (קריאה בלבד), כל שדה מסומן «מהמקור» או «חסר במקור». לא משלימים מניחוש. */
+var SRCD={};
+function srcInfo(x){ if(!x||x.src==='wa') return null; var m=SRCD[x.id];
+  if(m===undefined){ SRCD[x.id]='l'; rpc('wa_inbox_msgs',{p_id:x.id}).then(function(j){ SRCD[x.id]=j&&j.ok?srcNorm(x,j):{err:(j&&j.error)||'לא נטען'}; if(S.open&&S.open.id===x.id) rows(); },function(e){ SRCD[x.id]={err:e.message}; if(S.open&&S.open.id===x.id) rows(); }); return {loading:true}; }
+  return m==='l'?{loading:true}:m; }
+function srcNorm(x,j){ var o=(j&&j.orig)||{}, d=o.data||{}, R={label:SRCL[x.src]||x.src,head:[],text:'',textLbl:'',month:'',monthF:'',sec:'',topic:'',emp:'',roy:'',lines:[]};
+  if(x.src==='mail'){ R.head=[['מאת',o.from],['נושא המייל (מקורי)',o.subject],['נכתב על ידי','מיון המייל האוטומטי']]; R.text=o.detail||''; R.textLbl='תקציר של מיון המייל — לא גוף המייל. המייל המקורי לא נשמר בענן.'; }
+  else if(x.src==='pinkas'){ R.head=[['נכתב על ידי',d.by],['נרשם בפנקס',d.at?(/^\d{4}-\d\d-\d\d$/.test(d.at)?(+d.at.slice(8))+'.'+(+d.at.slice(5,7))+'.'+d.at.slice(0,4):fmtT(d.at)):''],['אל',d.to]]; R.text=d.detail||''; R.textLbl='הנוסח כפי שנשמר בפנקס'; R.monthF='y, m'; R.month=(d.y&&d.m)?d.y+'-'+p2(+d.m):''; R.topic=d.topic||''; R.emp=d.emp||''; }
+  else if(x.src==='paynote'){ R.head=[['מסעדה',o.rest],['נכתב',o.created_at?fmtT(o.created_at):'']]; R.text=o.text||''; R.textLbl='הנוסח כפי שנשמר בהערות השכר'; R.month=o.month||''; R.sec=o.sec||''; R.roy=o.roy_q||''; }
+  else { R.head=[['מאת',o.from||o.by],['נושא',o.subject||o.title]]; R.text=o.detail||o.text||''; R.textLbl='הנוסח כפי שנשמר'; R.month=o.month||''; R.sec=o.sec||''; R.lines=(o.lines||[]).filter(function(l){ return l&&l.text; }); }
+  if(!/^20\d\d-\d\d$/.test(R.month)) R.month=''; return R; }
+function srcBox(x,R,pk){ if(!R) return '';
+  if(R.loading) return '<div class="srcb"><div class="hint">טוענת את המקור…</div></div>';
+  if(R.err) return '<div class="warn">לא הצלחתי לטעון את המקור ('+esc(R.err)+'). בחלון מוצג רק מה שיש ברשימה — לא לסמוך עליו כמקור.</div>';
+  var miss='<span class="miss">חסר במקור</span>', fld=function(l,v){ return '<div><span>'+l+'</span>'+(v?esc(v)+' <small>מהמקור</small>':miss)+'</div>'; };
+  return '<div class="srcb"><b>המקור: '+esc(R.label)+'</b>'+R.head.filter(function(h){return h[1];}).map(function(h){ return '<div><span>'+esc(h[0])+'</span>'+esc(h[1])+'</div>'; }).join('')+
+    '<div class="stl">'+esc(R.textLbl)+'</div><div class="stx">'+(R.text?esc(R.text):miss)+'</div>'+
+    (R.lines.length?'<div class="stl">ההערות שברשימה ('+R.lines.length+')</div><ul class="ctx">'+R.lines.map(function(l){ return '<li>'+(l.sec?'<b>'+esc(l.sec)+'</b> — ':'')+esc(l.text)+'</li>'; }).join('')+'</ul>':'')+
+    (R.roy?'<div class="stl">השאלות לרועי</div><div class="stx">'+esc(R.roy)+'</div>':'')+
+    fld('חודש',R.month)+(x.src==='pinkas'?fld('נושא',R.topic)+fld('עובד',R.emp):fld('סעיף',R.sec))+'</div>'; }
 function fullBox(x){ var m=MSGS[x.id];
   var h='<div class="full">'+esc(x.tx||x.s||'אין טקסט')+(x.fnames?'\n\nקבצים: '+esc(x.fnames):'')+'</div>';
   if(m==='l') h+='<div class="hint">טוענת את ההודעות המלאות…</div>';
   else if(m&&m.err) h+='<div class="warn">'+esc(m.err)+'</div>';
   else if(m&&m.src==='wa') h+='<div class="full">'+m.msgs.map(function(z){ var d=new Date(z.ts); return '<div class="m'+(z.in?' in':'')+'"><b>'+(z.me?'את':esc(z.sender||''))+' · '+p2(d.getDate())+'.'+p2(d.getMonth()+1)+' '+p2(d.getHours())+':'+p2(d.getMinutes())+(z.in?' · חלק מהפנייה':'')+'</b>'+esc(z.text||'')+(z.file?' [קובץ: '+esc(z.file)+']':(z.kind&&z.kind!=='text'&&!z.text?' ['+esc(z.kind)+']':''))+'</div>'; }).join('')+'</div>';
-  else if(m&&m.orig) h+='<div class="full">'+esc([m.orig.from?'מאת: '+m.orig.from:'',m.orig.subject?'נושא: '+m.orig.subject:'',m.orig.title||'',m.orig.detail||''].filter(Boolean).join('\n'))+'</div>';
+  else if(m&&m.src&&m.src!=='wa') h+=srcBox(x,srcNorm(x,m));
   return h; }
 function prevBox(rows,where){ return '<div class="prev"><b>זה מה שהיה נכתב — '+esc(where)+'</b>'+rows.filter(function(r){return r[1]!==''&&r[1]!=null;}).map(function(r){ return '<div><span>'+esc(r[0])+'</span>'+esc(r[1])+'</div>'; }).join('')+
   '<div class="blk">השמירה חסומה בגרסת הבדיקה — שום דבר לא נכתב.</div></div>'; }
-function taskDrawer(x,o){ var who=x.src==='wa'?(x.sender||''):(auto(x)?(x.sender||SRCL[x.src]||''):'פנקס'), f=o.f||{};
-  var ti=f.title!=null?f.title:(x.summary||srcTxt(x)).slice(0,140), de=f.detail!=null?f.detail:(who?who+', '+fmtT(x.t1)+':\n':'')+srcTxt(x), r=f.rest!=null?f.rest:(x.rest||''), ur=f.urgent!=null?f.urgent:!!x.urgent, due=f.due||'';
+function taskDrawer(x,o){ var who=x.src==='wa'?(x.sender||''):(auto(x)?(x.sender||SRCL[x.src]||''):(x.src==='pinkas'?'פנקס':'הערות השכר')), f=o.f||{}, R=srcInfo(x), rt=R&&R.text?R.text+(R.roy?'\n\nהשאלות לרועי:\n'+R.roy:''):'';
+  var ti=f.title!=null?f.title:(x.summary||srcTxt(x)).slice(0,140), de=f.detail!=null?f.detail:(who?who+', '+fmtT(x.t1)+':\n':'')+(rt||srcTxt(x)), r=f.rest!=null?f.rest:(x.rest||''), ur=f.urgent!=null?f.urgent:!!x.urgent, due=f.due||'';
   if(o.conf) return '<h4>משימה חדשה — לאשר?</h4>'+prevBox([['כותרת',o.conf.title],['פירוט',o.conf.detail],['מסעדה',o.conf.rest||'כללי'],['לתאריך',o.conf.due],['דחוף',o.conf.urgent?'כן':''],['נושא',o.conf.topic]],'המשימות בדף הבית')+
     '<div class="btns"><button class="btn main" data-ok="task"'+(S.busy?' disabled':'')+'>לאשר ולשמור</button><button class="btn" data-back>לחזור לעריכה</button></div>';
-  return '<h4>משימה חדשה — תיכנס אל: המשימות בדף הבית</h4>'+
+  if(R&&R.loading) return '<h4>משימה חדשה</h4>'+srcBox(x,R)+'<div class="btns"><button class="btn" data-close>ביטול</button></div>';
+  return '<h4>משימה חדשה — תיכנס אל: המשימות בדף הבית</h4>'+srcBox(x,R)+
     '<div class="row"><label>כותרת</label><input class="inp" id="tTitle" value="'+esc(ti)+'"></div>'+(x.summary&&ti===(x.summary||'').slice(0,140)?'<div class="sum">הכותרת היא סיכום הבוט — אפשר לערוך.</div>':'')+
+    (R&&!R.loading&&!R.text&&f.detail==null?'<div class="warn">אין נוסח במקור. הפירוט כאן הוא מה שיש ברשימה — לבדוק לפני שמירה.</div>':'')+
     '<div class="row"><label>פירוט</label></div><textarea class="inp" id="tDet">'+esc(de)+'</textarea>'+
     '<div class="row" style="margin-top:8px"><label>מסעדה</label><select class="sel" id="tRest"><option value="">כללי</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
     '<label>לתאריך (לא חובה)</label><input class="inp" type="date" id="tDue" value="'+esc(due)+'" style="width:auto"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tUrg"'+(ur?' checked':'')+'> דחוף</label></div>'+
     '<div class="er" id="tEr"></div><div class="btns"><button class="btn main" data-save="task">לבדוק לפני שמירה</button><button class="btn" data-close>ביטול</button></div>'; }
-function payDrawer(x,o){ var f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), pk=PK.test(r), code=pcode(r), mon=f.mon||defMonth(r);
-  var em=code?(EMPS[code]||null):[], emp=f.emp!=null?f.emp:'', top=f.top||(pk?(TOPICS.indexOf(x.orig_topic)>=0?x.orig_topic:'כללי'):'הערות שוטפות'), txt=f.txt!=null?f.txt:(x.src==='wa'?(x.summary||srcTxt(x)):srcTxt(x));
+function payDrawer(x,o){ var f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), pk=PK.test(r), code=pcode(r), R=srcInfo(x), RM=R&&R.month||'', mon=(f.monOk&&f.mon)||RM||f.mon||defMonth(r);
+  var monSrc=!!RM&&mon===RM&&!f.monOk; o.monNeed=!RM&&!f.monOk; o.monSrc=monSrc;
+  var tdef=pk?(R&&TOPICS.indexOf(R.topic)>=0?R.topic:(TOPICS.indexOf(x.orig_topic)>=0?x.orig_topic:'כללי')):(R&&SECS.indexOf(R.sec)>=0?R.sec:'הערות שוטפות');
+  var em=code?(EMPS[code]||null):[], emp=f.emp!=null?f.emp:'', top=f.top||tdef, txt=f.txt!=null?f.txt:(x.src==='wa'?(x.summary||srcTxt(x)):((R&&R.text)||srcTxt(x)));
+  if(R&&R.loading) return '<h4>הערת שכר</h4>'+srcBox(x,R)+'<div class="btns"><button class="btn" data-close>ביטול</button></div>';
   if(code&&!em){ empNames(code).then(function(){ if(S.open&&S.open.id===x.id) rows(); }); }
   var where=!r?'':(pk?'הערות השכר בפנקס — '+(r==='אסא'?'אסא':"צ'אקולי")+(r==='בית הקפה'?' (בית הקפה)':''):'הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'));
-  if(o.conf){ var c=o.conf; return '<h4>הערת שכר — לאשר?</h4>'+prevBox([['מסעדה',c.rest],['חודש השכר',c.month],['עובד',c.emp||'—'],[pk?'נושא':'סעיף',pk?c.topic:c.sec],['סכום',c.amount||''],['נוסח',c.text]],where)+
+  if(o.conf){ var c=o.conf; return '<h4>הערת שכר — לאשר?</h4>'+prevBox([['מסעדה',c.rest],['חודש השכר',c.month+(o.monSrc?' (מהמקור)':(RM||x.src!=='wa'?' (אושר ידנית — לא מהמקור)':''))],['עובד',c.emp||'—'],[pk?'נושא':'סעיף',pk?c.topic:c.sec],['סכום',c.amount||''],['נוסח',c.text]],where)+
     (x.files&&pk?'<div class="warn">הקובץ שצורף בוואטסאפ לא יישמר עם ההערה בפנקס.</div>':'')+(pk?'<div class="warn">אחרי שמירה: החזרה לתיבה לא מוחקת את ההערה מהפנקס.</div>':'')+
     '<div class="btns"><button class="btn main" data-ok="pay"'+(S.busy?' disabled':'')+'>לאשר ולשמור</button><button class="btn" data-back>לחזור לעריכה</button></div>'; }
   var inList=em&&em.indexOf(emp)>=0, free=f.free||(!!emp&&!inList);
@@ -281,16 +310,17 @@ function payDrawer(x,o){ var f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), pk=P
     var lst=CTXV[vk]; if(lst==='x') ctx='<div class="note">לא הצלחתי לבדוק מה כבר כתוב על העובד.</div>'; else if(Array.isArray(lst)){ var fd=ctxFind(lst,emp), same=fd.filter(function(n){return n.topic===top;}).length; o.same=same;
       ctx=fd.length?'<div class="'+(same?'warn':'note')+'">'+(same?'כבר יש הערה באותו נושא על '+esc(emp)+' לחודש הזה — לבדוק שזו לא אותה הערה.':'כבר כתוב על '+esc(emp)+' לחודש הזה ('+fd.length+'):')+'<ul class="ctx">'+fd.slice(0,6).map(function(n){ return '<li><b>'+esc(n.topic||'הערה')+'</b> — '+esc(String(n.text||'').slice(0,160))+(n.by?' <small>('+esc(n.by)+')</small>':'')+'</li>'; }).join('')+'</ul></div>'
         :'<div class="note">לא נמצאה הערה על '+esc(emp)+' '+(pk?'בפנקס':'בהערות השכר לחשבת')+' לחודש הזה.</div>'; } }
-  return '<h4>הערת שכר'+(where?' — תיכנס אל: '+esc(where):'')+'</h4>'+
+  return '<h4>הערת שכר'+(where?' — תיכנס אל: '+esc(where):'')+'</h4>'+srcBox(x,R,pk)+
     '<div class="row"><label>מסעדה</label><select class="sel" id="pRest"><option value="">בחירה…</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
-    '<label>חודש השכר</label><input class="inp" type="month" id="pMon" value="'+esc(mon)+'" style="width:auto">'+
+    '<label>חודש השכר</label><input class="inp" type="month" id="pMon" value="'+esc(mon)+'" style="width:auto">'+(R&&!R.loading?(monSrc?'<span class="hint">מהמקור</span>':(RM&&!f.monOk?'':(f.monOk?'<span class="hint">אושר ידנית</span>':'<span class="miss">הצעה לפי התאריך — לא מהמקור</span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pMonOk"> אישרתי את החודש</label>'))):'')+
     '<label>'+(pk?'נושא':'סעיף')+'</label><select class="sel" id="pTop">'+(pk?TOPICS:SECS).map(function(q){return '<option'+(q===top?' selected':'')+'>'+esc(q)+'</option>';}).join('')+'</select></div>'+
     '<div class="row"><label>עובד</label>'+(code&&!em?'<span class="hint">טוענת את רשימת העובדים מהפנקס…</span>':(code&&!free?'<select class="sel" id="pEmp"><option value="">בחירה מהרשימה…</option>'+em.map(function(e){return '<option'+(e===emp?' selected':'')+'>'+esc(e)+'</option>';}).join('')+'<option value="__free">לא ברשימה — לכתוב שם</option></select>'
       :'<input class="inp" id="pFree" value="'+esc(emp)+'" placeholder="שם העובד כפי שכתוב בהודעה" style="width:auto;min-width:220px">'+(code?'<button class="lnk" data-list>לבחור מהרשימה</button>':'')))+
-    (x.emp&&!emp?'<button class="lnk" data-sugg="'+esc(x.emp)+'">הבוט הציע: '+esc(x.emp)+' — לבחור</button>':'')+(pk?'<label>סכום (לא חובה)</label><input class="inp" id="pAmt" inputmode="decimal" dir="ltr" value="'+esc(f.amt||'')+'" style="width:110px">':'')+'</div>'+
+    (R&&R.emp&&!emp?'<button class="lnk" data-sugg="'+esc(R.emp)+'">במקור רשום: '+esc(R.emp)+' — לבחור</button>':(x.emp&&!emp?'<button class="lnk" data-sugg="'+esc(x.emp)+'">הבוט הציע: '+esc(x.emp)+' — לבחור</button>':''))+(pk?'<label>סכום (לא חובה)</label><input class="inp" id="pAmt" inputmode="decimal" dir="ltr" value="'+esc(f.amt||'')+'" style="width:110px">':'')+'</div>'+
     (code&&free&&emp?'<div class="warn">השם לא ברשימת הפנקס: ההערה תישמר לפי השם שכתבת, בלי קישור לכרטיס.</div>':'')+ctx+
     (x.files&&pk?'<div class="warn">יש כאן '+(x.files===1?'קובץ':x.files+' קבצים')+'. בפנקס הקובץ היום לא יישמר עם ההערה — הוא נשאר רק בוואטסאפ.</div>':'')+
     (x.s&&x.tx&&x.s!==x.tx&&txt===(x.summary||'')?'<div class="sum">הנוסח כאן הוא סיכום הבוט — לבדוק לפני שמירה. <button class="lnk" data-origin="'+x.id+'" data-to="pTxt">להכניס את ההודעה המקורית במקום</button></div>':'')+
+    (R&&!R.loading&&!R.text&&f.txt==null?'<div class="warn">אין נוסח במקור. הנוסח כאן הוא סיכום הבוט — לבדוק ולתקן לפני שמירה.</div>':'')+
     '<textarea class="inp" id="pTxt">'+esc(txt)+'</textarea>'+
     '<div class="er" id="pEr"></div><div class="btns" style="margin-top:8px"><button class="btn main" data-save="pay">'+(o.sameOk?'להוסיף בכל זאת — לבדוק לפני שמירה':'לבדוק לפני שמירה')+'</button><button class="btn" data-close>ביטול</button></div>'; }
 var CTXV={};
@@ -322,7 +352,7 @@ function mainHtml(x){ var cl=' data-view="'+x.id+'"', ex=S.exp[x.id]?' full':'';
   if(S.view==='sum'){ var m=x.s||x.tx; return '<div class="s'+(m?'':' no')+ex+'"'+cl+'>'+esc(m||(x.files?'קובץ בלי טקסט':'אין טקסט'))+'</div>'; }
   var bt=[x.topic,(x.s&&x.s!==x.tx)?x.s:''].filter(Boolean).join(' — '), sum=bt?'<div class="sum" title="'+esc(bt)+'">סיכום הבוט: '+esc(bt)+'</div>':'';
   if(x.tx) return (x.src==='mail'?'<div class="sum">מייל — זה התקציר שנשמר; המייל עצמו בתיבת המייל</div>':'')+'<div class="s orig'+ex+'"'+cl+'>'+esc(x.tx)+'</div>'+(x.tx.length>=500?'<div class="sum"><button class="lnk" data-view="'+x.id+'">ההודעה ממשיכה — לפתוח</button></div>':'')+sum;
-  return '<div class="s no'+ex+'"'+cl+'>'+(x.files?'רק קובץ, בלי טקסט'+(x.fnames?': '+esc(x.fnames):''):(x.aud?'הקלטה קולית, בלי טקסט':'אין טקסט'))+'</div>'+sum; }
+  return '<div class="s no'+ex+'"'+cl+'>'+(x.files?'רק קובץ, בלי טקסט'+(x.fnames?': '+esc(x.fnames):''):(x.aud?'הקלטה קולית, בלי טקסט':(moved(x)?'הנוסח לא מגיע לרשימה — ללחוץ כאן כדי לראות אותו':'אין טקסט')))+'</div>'+sum; }
 function rows(){
   document.querySelectorAll('[data-vw]').forEach(function(z){ z.classList.toggle('main',z.dataset.vw===S.view); });
   groups(); var L=visible(), V=L.slice(0,S.lim), op0=S.tab==='open';
@@ -363,6 +393,7 @@ function save(kind){ grab(); var x=byId(S.open.id), o=S.open, f=o.f||{};
   if(pk){ p2.topic=f.top||'כללי'; p2.amount=(f.amt||'').trim(); } else p2.sec=f.top||'הערות שוטפות';
   if(!r){ $('pEr').textContent='צריך לבחור מסעדה'; return; } if(pk&&!p2.emp){ $('pEr').textContent='בפנקס הערה נרשמת על עובד — צריך לבחור או לכתוב את שמו'; return; }
   if(!p2.text){ $('pEr').textContent='חסר נוסח ההערה'; return; }
+  if(o.monNeed&&x.src!=='wa'){ $('pEr').textContent='החודש לא הגיע מהמקור — צריך לבדוק אותו ולסמן «אישרתי את החודש», או לבחור חודש בעצמך.'; return; }
   if(o.same&&!o.sameOk){ o.sameOk=true; rows(); $('pEr').textContent='כבר יש הערה באותו נושא על העובד לחודש הזה. לחיצה נוספת ממשיכה בכל זאת.'; return; }
   o.conf=p2; rows(); }
 function confirmSave(kind){ if(S.busy||!S.open||!S.open.conf) return; S.busy=true; var x=byId(S.open.id), c=S.open.conf; S.open.conf=null;
@@ -372,7 +403,7 @@ function confirmSave(kind){ if(S.busy||!S.open||!S.open.conf) return; S.busy=tru
 function loadMsgs(x){ MSGS[x.id]='l'; rows(); rpc('wa_inbox_msgs',{p_id:x.id}).then(function(j){ MSGS[x.id]=j&&j.ok?j:{err:(j&&j.error)||'לא נטען'}; rows(); },function(e){ MSGS[x.id]={err:e.message}; rows(); }); }
 document.addEventListener('click',function(e){ var b;
   if((b=e.target.closest('[data-tab]'))){ S.tab=b.dataset.tab; S.open=null; S.focus=-1; S.lim=STEP; document.querySelectorAll('[data-tab]').forEach(function(z){ z.classList.toggle('main',z===b); }); rows(); return; }
-  if((b=e.target.closest('[data-origin]'))){ var xo=D.filter(function(z){return z.id===b.dataset.origin;})[0], ta=$(b.dataset.to); if(xo&&ta){ ta.value=xo.tx; grab(); ta.focus(); } return; }
+  if((b=e.target.closest('[data-origin]'))){ var xo=D.filter(function(z){return z.id===b.dataset.origin;})[0], ta=$(b.dataset.to); if(xo&&ta){ var Ro=SRCD[xo.id]; ta.value=(Ro&&Ro.text)||xo.tx; grab(); ta.focus(); } return; }
   if((b=e.target.closest('[data-sugg]'))){ grab(); var nm=b.dataset.sugg, fo=S.open.f, el=EMPS[pcode(fo.rest)]; fo.emp=nm; fo.free=!(el&&el.indexOf(nm)>=0); S.open.sameOk=false; rows(); return; }
   if((b=e.target.closest('[data-vw]'))){ S.view=b.dataset.vw; try{ localStorage.setItem(VIEWK,S.view); }catch(_){} rows(); return; }
   if((b=e.target.closest('.g'))){ S.g=b.dataset.g; S.open=null; S.focus=-1; S.lim=STEP; rows(); return; }
@@ -402,9 +433,10 @@ function grab(){ var o=S.open; if(!o) return; var f=o.f=o.f||{}, v=function(id){
   if(o.mode==='pay'&&$('pRest')){ f.rest=v('pRest'); f.mon=v('pMon'); f.top=v('pTop'); f.txt=v('pTxt'); if($('pAmt')) f.amt=v('pAmt'); if($('pFree')) f.emp=v('pFree').trim(); else if($('pEmp')&&$('pEmp').value!=='__free') f.emp=$('pEmp').value; } }
 document.addEventListener('input',function(e){ if(S.open&&/^(t|p)[A-Z]/.test(e.target.id||'')) grab(); });
 document.addEventListener('change',function(e){ if(!S.open||!/^(t|p)[A-Z]/.test(e.target.id||'')) return; grab(); var f=S.open.f;
-  if(e.target.id==='pRest'){ f.emp=''; f.free=false; f.top=null; f.mon=null; S.open.sameOk=false; rows(); }
+  if(e.target.id==='pRest'){ f.emp=''; f.free=false; f.top=null; f.mon=null; f.monOk=false; S.open.sameOk=false; rows(); }
   else if(e.target.id==='pEmp'){ if(e.target.value==='__free'){ f.free=true; f.emp=''; rows(); if($('pFree')) $('pFree').focus(); } else { f.emp=e.target.value; S.open.sameOk=false; rows(); } }
-  else if(e.target.id==='pMon'||e.target.id==='pTop'){ S.open.sameOk=false; rows(); } });
+  else if(e.target.id==='pMonOk'){ f.monOk=e.target.checked; rows(); }
+  else if(e.target.id==='pMon'||e.target.id==='pTop'){ if(e.target.id==='pMon') f.monOk=true; S.open.sameOk=false; rows(); } });
 document.addEventListener('keydown',function(e){ var tg=e.target.tagName;
   if(e.key==='Enter'&&S.open&&(S.open.mode==='task'||S.open.mode==='pay')&&tg==='INPUT'&&e.target.type!=='checkbox'){ e.preventDefault(); if(S.open.conf) confirmSave(S.open.mode); else save(S.open.mode); return; }
   if(e.key==='Escape'&&S.open){ S.open=null; rows(); return; }
