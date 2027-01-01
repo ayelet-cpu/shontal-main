@@ -496,8 +496,12 @@ function guessTopic(s,pk){ if(/גמר חשבון/.test(s)) return pk?'מתפטר
   if(/בונוס|תוספת/.test(s)) return pk?'תוספות שכר ובונוסים':'בונוסים חד פעמיים'; if(/חופש|פדיון/.test(s)&&pk) return 'ניצול ימי חופש'; if(/מחלה/.test(s)&&pk) return 'מחלה';
   if(/מילואים/.test(s)) return 'מילואים'; return pk?'כללי':'הערות שוטפות'; }
 var EMPS={};
+/* רשימת העובדים מהפנקס (2.1.2027): דרך wa_inbox_emps (קריאה בלבד, רק איילת) — הקריאה הישירה לפנקס חוזרת ריקה, כי bills.ayelet אינו משתמש פנקס.
+   כשל → null (לא נשמר בזיכרון, ינוסה שוב), והחלון אומר שהרשימה לא נטענה */
 function empNames(code){ if(!code) return Promise.resolve([]); if(EMPS[code]) return Promise.resolve(EMPS[code]);
-  return rest('GET','pinkas_notes?select=emp:data->>emp&rest=eq.'+code+'&limit=1000').then(function(r){ var s={}; (r||[]).forEach(function(o){ var n=String(o.emp||'').trim(); if(n.length>2) s[n]=1; }); return (EMPS[code]=Object.keys(s)); },function(){ return []; }); }
+  var d=new Date(), m=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);
+  return rpc('wa_inbox_emps',{p_rest:code,p_month:m}).then(function(j){ if(!j||!j.ok||!Array.isArray(j.emps)) return null;
+    var s={}; j.emps.forEach(function(n){ n=String(n||'').trim(); if(n.length>2) s[n]=1; }); return (EMPS[code]=Object.keys(s).sort()); },function(){ return null; }); }
 /* מה כבר כתוב על העובד (איילת 1.1.2027, «כן, לבנות»): לפני שמעבירים הערת שכר — ההערות שכבר יש באותו חודש בפנקס (אסא/צ'אקולי)
    או בהערות השכר לחשבת (פאסטל/אריאלה וטופול). רק מציג ומזהיר — לא מחליט, לא חוסם, לא כותב. */
 function nrm(s,keep){ var x=String(s||'').replace(/[ךםןףץ]/g,function(c){ return 'כמנפצ'['ךםןףץ'.indexOf(c)]; }).replace(/[^א-ת ]+/g,' '); if(!keep) x=x.replace(/[יו]/g,''); return x.replace(/\s+/g,' ').trim(); }
@@ -510,11 +514,8 @@ function ctxLoad(r,mon){ var pk=(r==='אסא'||r==='צ\'אקולי'||r==='בית
   if(!/^20\d\d-\d\d$/.test(mon||'')||!(code||pay)) return Promise.resolve(null);
   var key=(code||pay)+'|'+mon; if(CTX[key]) return CTX[key];
   var y=+mon.slice(0,4), m=+mon.slice(5), ym=y*12+m;
-  var q=code?rest('GET','pinkas_notes?select=id,data&rest=eq.'+code+'&or='+encodeURIComponent('(and(data->>y.eq.'+y+',data->>m.eq.'+m+'),data->>topic.eq."הערות קבועות")')+'&limit=1000').then(function(rows){
-      return (rows||[]).map(function(o){ var d=o.data||{}, fx=d.topic==='הערות קבועות', u=d.until;
-        if(fx&&(d.status==='done'||(+d.y*12+ +d.m)>ym||(u&&(+u.y*12+ +u.m)<ym))) return null;
-        if(!fx&&(+d.y!==y||+d.m!==m)) return null;
-        return {emp:String(d.emp||''),eid:d.eid==null?null:+d.eid,topic:fx?'הערה קבועה':String(d.topic||''),text:String(d.detail||''),amount:d.amount,by:String(d.by||''),done:d.status==='done'}; }).filter(Boolean); })
+  var q=code?rpc('wa_inbox_emps',{p_rest:code,p_month:mon}).then(function(j){ if(!j||!j.ok||!Array.isArray(j.notes)) throw new Error('x');
+      return j.notes.map(function(n){ return {emp:String(n.emp||''),eid:n.eid==null?null:+n.eid,topic:String(n.topic||''),text:String(n.text||''),amount:n.amount,by:String(n.by||''),done:!!n.done}; }); })
     :rest('GET','mc_pay_notes?select=id,sec,text,state&rest=eq.'+encodeURIComponent(pay)+'&month=eq.'+mon+'&deleted=is.false&limit=1000').then(function(rows){
       return (rows||[]).map(function(o){ return {emp:'',topic:String(o.sec||''),text:String(o.text||''),by:'',done:o.state==='ok'}; }); });
   CTX[key]=q.then(function(a){ return a; },function(){ delete CTX[key]; return null; });
@@ -547,6 +548,7 @@ function dSplit(x,lines,secs){
   function draw(names){
     var r=$('sRest').value, pk=pkOf(r);
     $('sTo').textContent=!r?'קודם בוחרים מסעדה':(pk?'הערות שכר ייכנסו אל: הערות השכר בפנקס — '+(r==='אסא'?'אסא':'צ\'אקולי')+(r==='בית הקפה'?' (בית הקפה)':''):'הערות שכר ייכנסו אל: הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'))+' · משימות: למשימות בדף הבית';
+    if(x._nmFail) $('sTo').textContent+=' · רשימת העובדים לא נטענה — אפשר לכתוב את השם';
     $('sNames').innerHTML=(names||[]).map(function(n){ return '<option value="'+esc(n)+'">'; }).join('');
     $('sRows').innerHTML=R.map(function(o,i){
       if(!o.touched){ o.emp=guessEmp(o.s,names); o.topic=(!pk&&SECS.indexOf(o.sec0)>=0)?o.sec0:guessTopic(o.s,pk); }
@@ -565,7 +567,7 @@ function dSplit(x,lines,secs){
   var NM=[], CL=null;
   function ctxGet(){ var r=$('sRest').value, mon=$('sMon').value; return ctxLoad(r,mon).then(function(l){ if($('sRest')&&$('sMon')&&$('sRest').value===r&&$('sMon').value===mon){ CL=l; draw(NM); } }); }
   function reload(){ var r=$('sRest').value, code=r==='אסא'?'asa':((r==='צ\'אקולי'||r==='בית הקפה')?'chakoli':''); $('sMon').value=x._mon||defMonth(r); CL=null;
-    return empNames(code).then(function(n){ NM=n; draw(n); ctxGet(); }); }
+    return empNames(code).then(function(n){ NM=n||[]; x._nmFail=(n===null); draw(NM); ctxGet(); }); }
   $('sRest').onchange=reload; reload();
   $('sMon').addEventListener('change',function(){ CL=null; draw(NM); ctxGet(); });
   $('sAll').onchange=function(){ var v=this.value; if(!v) return; R.forEach(function(o){ if(o.to==='') o.to=v; }); this.value=''; draw(NM); };
@@ -580,6 +582,11 @@ function dSplit(x,lines,secs){
       if(o.to==='task') rows.push({to:'task',p:{title:s.slice(0,140),detail:(who?who+', '+fmtT(x.t1)+':\n':'')+s,rest:r,urgent:false,due:'',topic:'שכר'}});
       else{ if(pk&&!e){ bad=bad||('שורה '+(i+1)+': חסר שם עובד'); return; } var p={rest:r,month:mon,text:s,emp:e}; if(pk){ p.topic=o.topic; p.amount=''; } else p.sec=o.topic; rows.push({to:'note',p:p}); } });
     if(bad){ $('sEr').textContent=bad; return; }
+    if(!/^20\d\d-\d\d$/.test(mon||'')){ $('sEr').textContent='צריך לבחור חודש שכר'; return; }
+    if(rows.some(function(q){ return q.to==='note'; })&&!b._ck){ b.disabled=true; $('sEr').textContent='בודקת מה כבר כתוב…';
+      ctxLoad(r,mon).then(function(l){ if(!$('sOk')) return; b.disabled=false;
+        if(!l){ $('sEr').textContent='בדיקת הכפילות לא בוצעה (לא הצלחתי לקרוא מה כבר כתוב), ולכן אי אפשר לשמור הערות שכר עכשיו. לנסות שוב בעוד דקה.'; return; }
+        CL=l; $('sEr').textContent=''; b._ck=true; b.click(); b._ck=false; }); return; }
     if(!sure){ sure=true; var n=rows.filter(function(q){ return q.to==='note'; }).length, k=rows.length-n;
       var dup=CL?R.filter(function(o){ return o.to==='note'&&o.emp&&ctxFind(CL,o.emp).some(function(q){ return q.topic===o.topic; }); }).length:0;
       $('sEr').textContent='לאשר: '+(n?n+' הערות שכר ייכנסו ל'+(pk?'פנקס':'הערות השכר לחשבת'):'')+(n&&k?', ו-':'')+(k?k+' משימות ייווצרו':'')+'.'+(dup?' שימי לב: ב-'+dup+(dup===1?' שורה':' שורות')+' כבר יש הערה באותו נושא על העובד.':'')+' לחיצה נוספת מעבירה.'; b.textContent='כן, להעביר'; return; }
@@ -604,7 +611,7 @@ function dNote(x,one){
    (x.dup&&x.dup.length?'<div class="note">נראה שההודעה הזו כבר נכנסה להערות השכר דרך הבוט. כדאי לבדוק שם לפני שמוסיפים שוב.</div>':'')+
    '<div class="row"><div><label for="nRest">מסעדה</label><select class="in" id="nRest"><option value="">לבחור…</option>'+opts(RESTS,x.rest)+'</select></div>'+
    '<div><label for="nMon">חודש השכר</label><input class="in" type="month" id="nMon"></div></div>'+
-   '<div class="row"><div><label for="nEmp">שם העובד</label><input class="in" id="nEmp" value="'+esc(x.emp||'')+'"></div>'+
+   '<div class="row"><div><label for="nEmp">שם העובד</label><input class="in" type="search" id="nEmp" list="nNames" placeholder="להקליד חלק מהשם…" autocomplete="off" value="'+esc(x.emp||'')+'"><datalist id="nNames"></datalist><div class="es" id="nNm"></div></div>'+
    '<div><label for="nTop" id="nTopL">נושא</label><select class="in" id="nTop"></select></div></div><div id="nEx"></div>'+
    '<div id="nAmtW"><label for="nAmt">סכום (לא חובה)</label><input class="in" id="nAmt" inputmode="decimal" dir="ltr"></div>'+
    '<label for="nTxt">נוסח ההערה — אפשר לערוך</label><textarea class="in" id="nTxt">'+esc(x.src==='wa'?(x.summary||srcTxt(x)):(auto(x)?(x._full||srcTxt(x)):srcTxt(x)))+'</textarea>'+
@@ -613,7 +620,11 @@ function dNote(x,one){
   function sync(){ var r=$('nRest').value, pk=(r==='אסא'||r==='צ\'אקולי'||r==='בית הקפה');
     $('nTo').textContent=!r?'קודם בוחרים מסעדה':(pk?'תיכנס אל: הערות השכר בפנקס — '+(r==='אסא'?'אסא':'צ\'אקולי')+(r==='בית הקפה'?' (בית הקפה)':''):'תיכנס אל: הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'));
     $('nTopL').textContent=pk?'נושא':'סעיף'; $('nTop').innerHTML=opts(pk?TOPICS:SECS,pk?(TOPICS.indexOf(x.orig_topic)>=0?x.orig_topic:'כללי'):(SECS.indexOf(x._sec)>=0?x._sec:'הערות שוטפות'));
-    $('nAmtW').classList.toggle('hid',!pk); $('nMon').value=x._mon||defMonth(r); ex(); }
+    $('nAmtW').classList.toggle('hid',!pk); $('nMon').value=x._mon||defMonth(r); ex();
+    var code=r==='אסא'?'asa':(pk?'chakoli':''); $('nNames').innerHTML=''; $('nNm').textContent='';
+    if(code) empNames(code).then(function(n){ if(!$('nNames')||$('nRest').value!==r) return;
+      if(n===null){ $('nNm').textContent='רשימת העובדים לא נטענה — אפשר לכתוב את השם'; return; }
+      $('nNames').innerHTML=n.map(function(q){ return '<option value="'+esc(q)+'">'; }).join(''); $('nNm').textContent='להקליד אותיות — נפתחים השמות המתאימים (ברשימה גם עובדים שעזבו)'; }); }
   var exSame=0, exOk=false, exT=null;
   function ex(){ if(!$('nEx')||!$('nEmp')) return; var r=$('nRest').value, mon=$('nMon').value, emp=$('nEmp').value.trim(), top=$('nTop').value; exOk=false; $('nOk').textContent='להעביר להערות השכר';
     if(!r||!emp){ $('nEx').innerHTML=''; exSame=0; return; }
@@ -634,6 +645,13 @@ function dNote(x,one){
     var p={rest:r,month:$('nMon').value,text:$('nTxt').value.trim(),emp:$('nEmp').value.trim()}; if(pk){ p.topic=$('nTop').value; p.amount=$('nAmt').value.trim(); } else p.sec=$('nTop').value;
     if(!r){ $('nEr').textContent='צריך לבחור מסעדה'; return; } if(pk&&!p.emp){ $('nEr').textContent='בפנקס הערה נרשמת על עובד — צריך לכתוב את שמו'; return; }
     if(!p.text){ $('nEr').textContent='חסר נוסח ההערה'; return; }
+    /* בדיקת הכפילות חייבת לרוץ על הערכים שבחלון עכשיו; נכשלה → אי אפשר לשמור (2.1.2027) */
+    if(!/^20\d\d-\d\d$/.test(p.month||'')){ $('nEr').textContent='צריך לבחור חודש שכר'; return; }
+    if(!b._ck){ b.disabled=true; $('nEr').textContent='בודקת מה כבר כתוב…';
+      ctxLoad(r,p.month).then(function(list){ if(!$('nOk')) return; b.disabled=false;
+        if(!list){ $('nEr').textContent='בדיקת הכפילות לא בוצעה (לא הצלחתי לקרוא מה כבר כתוב), ולכן אי אפשר לשמור הערת שכר עכשיו. לנסות שוב בעוד דקה.'; return; }
+        var f=ctxFind(list,p.emp); exSame=f.filter(function(n){ return n.topic===$('nTop').value; }).length;
+        $('nEx').innerHTML=ctxHtml(f,p.emp,$('nTop').value,r,p.month,false); $('nEr').textContent=''; b._ck=true; b.click(); b._ck=false; }); return; }
     if(exSame&&!exOk){ exOk=true; $('nEr').textContent='כבר יש הערה באותו נושא על העובד לחודש הזה. לחיצה נוספת מוסיפה בכל זאת.'; b.textContent='להוסיף בכל זאת'; return; }
     b.disabled=true; rpc('wa_inbox_to_note',{p_id:x.id,p:p}).then(function(j){ if(j&&j.ok){ dlg(''); mark(x,'done',pk?'pinkas':'pay'); toast('נכנס להערות השכר.'+(pk&&j.eid==null?' העובד לא זוהה בפנקס לפי השם — ההערה נשמרה עם השם שכתבת.':''),pk?null:function(){ undo(x,false); }); }
       else{ $('nEr').textContent=(j&&j.error)||'לא בוצע'; b.disabled=false; } },function(e){ $('nEr').textContent=e.message; b.disabled=false; }); };
