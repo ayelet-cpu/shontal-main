@@ -87,6 +87,16 @@ button.card:hover{border-color:var(--acc)}
 .m.in{border-color:var(--acc);background:#fff}
 .m small{display:block;color:var(--ink3);font-size:12.5px}
 .empty{text-align:center;color:var(--ink2);padding:44px 10px;background:var(--surf);border:1px dashed var(--line);border-radius:12px}
+.lks{display:flex;flex-wrap:wrap;gap:8px}
+.lk{display:inline-flex;align-items:center;gap:6px;background:var(--surf2);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-weight:600;color:var(--ink);text-decoration:none}
+.lk:hover{border-color:var(--acc);background:var(--acc-soft)}
+.lk .x{background:none;border:0;color:var(--ink3);padding:0 2px;font-size:17px;line-height:1}
+.lk.add{border-style:dashed;color:var(--ink2);background:none}
+.rs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.rc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surf2)}
+.rc b{display:block;font:700 18px "Frank Ruhl Libre",serif;margin-bottom:6px}
+.rc a{display:block;color:var(--acc-ink);font-weight:600;text-decoration:none;padding:3px 0}
+.rc a:hover{text-decoration:underline}
 /* חלון */
 .ov{position:fixed;inset:0;background:rgba(38,33,28,.5);display:grid;place-items:center;padding:16px;z-index:20}
 .dl{width:min(620px,100%);max-height:92vh;overflow:auto;background:var(--surf);border-radius:14px;border:1px solid var(--line);padding:22px}
@@ -128,16 +138,15 @@ button.card:hover{border-color:var(--acc)}
     <button class="nv on" data-v="today"><span>היום</span></button>
     <button class="nv" data-v="inbox"><span>תיבת המיון</span><b id="nOpen">0</b></button>
     <button class="nv" data-v="chats"><span>צ'אטים במעקב</span><b id="nNew" class="hid">0</b></button>
-    <div class="sep">המערכות הקיימות</div>
-    <a class="nv" href="mission.html"><span>דף הבית הקודם</span></a>
-    <a class="nv" href="https://ayelet-cpu.github.io/" target="_blank" rel="noopener"><span>פנקס עובדים</span></a>
-    <a class="nv" href="index.html" target="_blank" rel="noopener"><span>שונטל</span></a>
+    <button class="nv" data-v="nb"><span>מחברת</span></button>
     <div class="ft"><div id="upd"></div><button class="nv" id="bOut" style="padding:6px 0"><span>יציאה</span></button></div>
   </nav>
   <main>
     <section id="vToday">
       <div class="top"><div><h1>היום</h1><div class="sub" id="tdSub"></div></div><button class="btn" data-refresh>רענון</button></div>
-      <div class="note">הדף הזה חדש. בשלב הזה «היום» מציג רק את תיבת המיון: מה שמנהלים כתבו לך בוואטסאפ מ-1.12, ומה שהיה רשום בפנקס כ«פתוח אצלך». משימות, מייל והערות השכר עצמן עדיין בדף הבית הקודם.</div>
+      <div class="box" style="margin-bottom:16px"><h2>קיצורים — כל המערכות והאתרים</h2><div class="lks" id="tdLinks"></div></div>
+      <div class="box" style="margin-bottom:22px"><h2>מסעדות</h2><div class="rs" id="tdRests"></div></div>
+      <h2 style="font-size:20px;margin-bottom:10px">תיבת המיון</h2>
       <div class="cards" id="tdCards"></div>
       <div class="two"><div class="box"><h2>שכר — לפי מי שכתב</h2><div id="tdWho"></div></div><div class="box"><h2>כדאי לעבור גם על</h2><div id="tdMore"></div></div></div>
     </section>
@@ -149,6 +158,7 @@ button.card:hover{border-color:var(--acc)}
       <div id="ibList"></div>
       <div style="text-align:center;margin:14px"><button class="btn hid" id="ibMore">להציג עוד</button></div>
     </section>
+    <section id="vNb" class="hid"><iframe id="nbFrame" title="מחברת" style="width:100%;height:calc(100vh - 52px);border:1px solid var(--line);border-radius:12px;background:var(--surf)"></iframe></section>
     <section id="vChats" class="hid">
       <div class="top"><div><h1>צ'אטים במעקב</h1><div class="sub">רק מצ'אטים במעקב נאספות פניות. צ'אט שמתעלמים ממנו לא נקרא.</div></div></div>
       <div id="chBody"></div>
@@ -250,12 +260,13 @@ function refresh(){
     function(e){ toast('הרענון לא הצליח: '+e.message); })
     .then(function(){ return load(true); }).then(function(){ document.querySelectorAll('[data-refresh]').forEach(function(b){ b.disabled=false; b.textContent='רענון'; }); });
 }
-function start(){ $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid'); $('ibList').innerHTML='<div class="empty">טוענת…</div>'; load().then(function(){ if(D.items.length) refresh(); }); }
+function start(){ $('vLogin').classList.add('hid'); $('vApp').classList.remove('hid'); $('ibList').innerHTML='<div class="empty">טוענת…</div>'; rLinks(); loadSites(); load().then(function(){ if(D.items.length) refresh(); }); }
 
 /* ---------- תצוגה ---------- */
 function go(v,f){ VIEW=v; if(f){ F={pay:false,kind:'all',rest:'',who:'',sp:'',q:''}; for(var k in f) F[k]=f[k]; TAB='open'; LIM=60; }
   document.querySelectorAll('.nv[data-v]').forEach(function(b){ b.classList.toggle('on',b.dataset.v===v); });
-  $('vToday').classList.toggle('hid',v!=='today'); $('vInbox').classList.toggle('hid',v!=='inbox'); $('vChats').classList.toggle('hid',v!=='chats');
+  $('vToday').classList.toggle('hid',v!=='today'); $('vInbox').classList.toggle('hid',v!=='inbox'); $('vChats').classList.toggle('hid',v!=='chats'); $('vNb').classList.toggle('hid',v!=='nb');
+  if(v==='nb'&&!$('nbFrame').src) $('nbFrame').src='mission.html?embed=nb';
   render(); window.scrollTo(0,0); }
 document.querySelectorAll('.nv[data-v]').forEach(function(b){ b.onclick=function(){ go(b.dataset.v); }; });
 document.querySelectorAll('[data-refresh]').forEach(function(b){ b.onclick=refresh; });
@@ -263,8 +274,33 @@ function render(){
   var op=openItems(), need=op.filter(isReq);
   $('nOpen').textContent=need.length;
   var nw=D.chats.filter(function(c){ return c.mode==='new'; }).length; $('nNew').textContent=nw; $('nNew').classList.toggle('hid',!nw);
-  if(VIEW==='today') rToday(op,need); else if(VIEW==='inbox') rInbox(); else rChats();
+  if(VIEW==='today') rToday(op,need); else if(VIEW==='inbox') rInbox(); else if(VIEW==='chats') rChats();
 }
+/* קיצורים: הקבועים של דף הבית + מה שאיילת הוסיפה בעצמה (mc_kv «sites» — אותו מקום כמו קודם) */
+var FIXED=[['שונטל','https://ayelet-cpu.github.io/shontal-main/'],['תזרים','tazrim.html'],['פנקס עובדים','https://ayelet-cpu.github.io/'],['התקזזויות','pay.html?s=hz'],
+  ['בקרת שעות ושכר','daily.html'],['דיג\'יים','dj.html'],['איסוף בנקים','shontal-collector://open'],['חתימה על מסמך','sign.html']];
+var RCARDS=[['פאסטל','pastel','pastel',0],['אריאלה','cafe','ariela',0],['טופול','cafe','topol',0],['צ\'אקולי','pincus','chakoli',1],['אסא','asa','asa',1]];
+var SITES=null;
+function rest(method,q,body,extra){ return fresh().then(function(){ var h=hdr(); for(var k in extra||{}) h[k]=extra[k];
+    return fetch(SB+'/rest/v1/'+q,{method:method,headers:h,body:body==null?undefined:JSON.stringify(body)}); })
+  .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(t||('שגיאה '+r.status)); return t?JSON.parse(t):null; }); }); }
+function loadSites(){ return rest('GET','mc_kv?select=v&k=eq.sites').then(function(r){ SITES=(r&&r[0]&&Array.isArray(r[0].v))?r[0].v:[]; rLinks(); },function(){ SITES=null; rLinks(); }); }
+function saveSites(){ return rest('POST','mc_kv',{k:'sites',v:SITES,updated_at:new Date().toISOString()},{'Prefer':'resolution=merge-duplicates,return=minimal'}).catch(function(e){ toast('לא נשמר: '+e.message); }); }
+function rLinks(){
+  var h=FIXED.map(function(l){ return '<a class="lk" href="'+esc(l[1])+'" target="_blank" rel="noopener">'+esc(l[0])+'</a>'; }).join('');
+  (SITES||[]).forEach(function(s,i){ if(/^https?:\/\//i.test(s.target||'')) h+='<span class="lk"><a href="'+esc(s.target)+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+esc(s.nm)+'</a><button class="x" data-rm="'+i+'" aria-label="להסיר את הקיצור '+esc(s.nm)+'">×</button></span>'; });
+  if(SITES) h+='<button class="lk add" id="lkAdd">+ קיצור</button>';
+  $('tdLinks').innerHTML=h;
+  $('tdRests').innerHTML=RCARDS.map(function(r){ return '<div class="rc"><b>'+esc(r[0])+'</b><a href="pay.html?s='+r[1]+'" target="_blank" rel="noopener">שכר</a><a href="pnl.html?r='+r[2]+'" target="_blank" rel="noopener">רווח והפסד</a>'+(r[3]?'<a href="https://ayelet-cpu.github.io/" target="_blank" rel="noopener">פנקס והערות שכר</a>':'')+'</div>'; }).join('');
+  if($('lkAdd')) $('lkAdd').onclick=function(){
+    dlg('<h2>קיצור חדש</h2><label for="lN">שם</label><input class="in" id="lN"><label for="lT">כתובת האתר</label><input class="in" id="lT" dir="ltr" placeholder="https://"><div class="er" id="lEr"></div><div class="ft"><button class="btn pri" id="lOk">הוספה</button><button class="btn q" id="lNo">ביטול</button></div>');
+    $('lNo').onclick=function(){ dlg(''); };
+    $('lOk').onclick=function(){ var n=$('lN').value.trim(), u=$('lT').value.trim(); if(u&&!/^https?:\/\//i.test(u)) u='https://'+u;
+      if(!n||!u){ $('lEr').textContent='צריך שם וכתובת'; return; } SITES.push({nm:n,target:u}); dlg(''); rLinks(); saveSites(); }; };
+}
+$('tdLinks').addEventListener('click',function(e){ var b=e.target.closest('[data-rm]'); if(!b||!SITES) return; var i=+b.dataset.rm, s=SITES[i]; if(!s) return;
+  dlg('<h2>להסיר את הקיצור?</h2><p><b>'+esc(s.nm)+'</b></p><div class="ft"><button class="btn pri" id="dOk">להסיר</button><button class="btn q" id="dNo">ביטול</button></div>');
+  $('dNo').onclick=function(){ dlg(''); }; $('dOk').onclick=function(){ dlg(''); SITES.splice(i,1); rLinks(); saveSites(); }; });
 function rToday(op,need){
   var pay=need.filter(isPay), d=new Date();
   $('tdSub').textContent=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});

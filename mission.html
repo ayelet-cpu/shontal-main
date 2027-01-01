@@ -238,6 +238,13 @@ body.emb #pnRest{display:none}
 body.emb .sky,body.emb #stkLayer,body.emb #stkStrip{display:none!important}
 body.emb{background:transparent!important;overflow:hidden}
 body.emb #pn{border:0;box-shadow:none;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+/* 1.1.2027 (איילת: «מחברת חשוב» — בדף הבית החדש): ?embed=nb — רק המחברת, בתוך מרכז העבודה (work.html), בצבעי השנהב שלו */
+html.embnb{--bg:#f3eee4;--bg2:#f3eee4;--glass:#fbf8f1;--glass2:#fff;--glass-hi:#fff;--line:#e2d8c5;--line2:#d3c6ac;--ink:#2a2521;--ink2:#564e44;--ink3:#73695c;--acc:#8a6a2c;--acc2:#b08a45;--acc-ink:#fff;--acc-soft:#eee1c4;--shadow:none;--blur:none}
+body.embnb #vApp>*:not(#nb){display:none!important}
+body.embnb .sky,body.embnb #stkLayer,body.embnb #stkStrip{display:none!important}
+body.embnb{background:var(--bg)!important}
+body.embnb #vApp{padding:0;margin:0;max-width:none}
+body.embnb #nb{margin:0;border-radius:0;border:0;min-height:100vh}
 body.emb .pn-row{box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* החלון בגובה התוכן — חלונות קופצים והודעות במקום שרואים במסך של הפנקס */
 body.emb .mask{padding-top:calc(var(--embTop,0px) + 40px)}
@@ -648,6 +655,8 @@ function isUrl(t){return /^https?:\/\//i.test(t||'');}
 /* ---------- ערכת צבעים ---------- */
 function themeLoad(){ try{ var t=localStorage.getItem('mc-theme'); if(t) document.documentElement.setAttribute('data-theme',t); }catch(_){} }
 themeLoad();
+var EMBNB=/[?&]embed=nb(&|$)/.test(location.search);   /* רק המחברת, בתוך מרכז העבודה */
+if(EMBNB){ document.documentElement.classList.add('embnb'); document.documentElement.setAttribute('data-theme','light'); document.body.classList.add('embnb'); }
 $('bTheme').onclick=function(){
   var cur=document.documentElement.getAttribute('data-theme');
   if(!cur) cur=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
@@ -1990,7 +1999,7 @@ var FOLD={}; try{ FOLD=JSON.parse(localStorage.getItem('mc-fold')||'{}'); }catch
 document.querySelectorAll('.sec-h').forEach(function(h){
   var sec=h.nextElementSibling, t=h.querySelector('h2'); if(!sec||!t) return;
   var k=t.textContent.trim(), b=document.createElement('button'); b.type='button'; b.className='fold-b'; h.appendChild(b);
-  function draw(){ var f=!!FOLD[k]&&!(EMB&&sec.id==='pn'); /* 20.12.2026: בתוך הפנקס אין כפתור פתיחה — לא לקפל */ sec.classList.toggle('folded',f); b.textContent=f?'▸ פתיחה':'▾ קיפול'; b.setAttribute('aria-expanded',String(!f)); }
+  function draw(){ var f=!!FOLD[k]&&!(EMB&&sec.id==='pn')&&!(EMBNB&&sec.id==='nb'); /* 20.12.2026: בתוך הפנקס אין כפתור פתיחה — לא לקפל */ sec.classList.toggle('folded',f); b.textContent=f?'▸ פתיחה':'▾ קיפול'; b.setAttribute('aria-expanded',String(!f)); }
   function tog(){ FOLD[k]=!FOLD[k]; if(!FOLD[k]) delete FOLD[k]; try{ localStorage.setItem('mc-fold',JSON.stringify(FOLD)); }catch(e){} draw(); }
   b.onclick=tog; t.onclick=tog; draw();
 });
