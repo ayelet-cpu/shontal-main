@@ -112,6 +112,7 @@ button.card:hover{border-color:var(--acc)}
 .ex li{margin:2px 0;line-height:1.45}
 .ex li.same{font-weight:600}
 .ex small{color:var(--ink3)}
+.ex .es{color:var(--ink3);font-size:13px;margin-top:4px}
 .sp .ex{grid-column:1/-1;margin:0}
 .spk{color:var(--ink3);font-size:14px;margin-top:10px}
 @media (max-width:820px){.sp{grid-template-columns:1fr 1fr}.sp textarea.in{grid-column:1/-1}}
@@ -510,19 +511,24 @@ function ctxLoad(r,mon){ var pk=(r==='אסא'||r==='צ\'אקולי'||r==='בית
       return (rows||[]).map(function(o){ var d=o.data||{}, fx=d.topic==='הערות קבועות', u=d.until;
         if(fx&&(d.status==='done'||(+d.y*12+ +d.m)>ym||(u&&(+u.y*12+ +u.m)<ym))) return null;
         if(!fx&&(+d.y!==y||+d.m!==m)) return null;
-        return {emp:String(d.emp||''),topic:fx?'הערה קבועה':String(d.topic||''),text:String(d.detail||''),amount:d.amount,by:String(d.by||''),done:d.status==='done'}; }).filter(Boolean); })
+        return {emp:String(d.emp||''),eid:d.eid==null?null:+d.eid,topic:fx?'הערה קבועה':String(d.topic||''),text:String(d.detail||''),amount:d.amount,by:String(d.by||''),done:d.status==='done'}; }).filter(Boolean); })
     :rest('GET','mc_pay_notes?select=id,sec,text,state&rest=eq.'+encodeURIComponent(pay)+'&month=eq.'+mon+'&deleted=is.false&limit=1000').then(function(rows){
       return (rows||[]).map(function(o){ return {emp:'',topic:String(o.sec||''),text:String(o.text||''),by:'',done:o.state==='ok'}; }); });
   CTX[key]=q.then(function(a){ return a; },function(){ delete CTX[key]; return null; });
   return CTX[key]; }
-function ctxFind(list,emp){ return (list||[]).filter(function(n){ return nameIn(emp,n.emp)||(!n.emp&&nameIn(emp,n.text))||(n.emp&&nrm(n.emp)===nrm(emp)); }); }
+/* לפי השם; ואם ההערות שנמצאו מקושרות לכרטיס אחד בפנקס — גם הערות אחרות של אותו כרטיס (שם באיות אחר) */
+function ctxFind(list,emp){ var f=(list||[]).filter(function(n){ return nameIn(emp,n.emp)||(!n.emp&&nameIn(emp,n.text))||(n.emp&&nrm(n.emp)===nrm(emp)); }),
+    ids={}, nm={}; f.forEach(function(n){ if(n.eid) ids[n.eid]=1; if(n.emp) nm[nrm(n.emp)]=1; }); var k=Object.keys(ids);
+  if(k.length===1&&Object.keys(nm).length<=1) (list||[]).forEach(function(n){ if(n.eid===+k[0]&&f.indexOf(n)<0) f.push(n); });
+  f.cards=Math.max(k.length,Object.keys(nm).length); return f; }
 function ctxHtml(found,emp,topic,r,mon,short){ var pk=(r==='אסא'||r==='צ\'אקולי'||r==='בית הקפה'), where=pk?'בפנקס':'בהערות השכר לחשבת', ml=mon?(+mon.slice(5))+'.'+mon.slice(0,4):'';
   if(!found) return '';
-  if(!found.length) return '<div class="ex none">אין עדיין הערה על '+esc(emp)+' '+where+' לשכר '+esc(ml)+'.</div>';
+  var chk=pk?'נבדקו הערות הפנקס של החודש והערות קבועות. מסמכים שהועלו לא נבדקו.':'נבדקו הערות השכר לחשבת של החודש, לפי השם בטקסט. מסמכים לא נבדקו.';
+  if(!found.length) return '<div class="ex none">לא נמצאה הערה על '+esc(emp)+' '+where+' לשכר '+esc(ml)+'.'+(short?'':'<div class="es">'+chk+'</div>')+'</div>';
   var same=found.filter(function(n){ return topic&&n.topic===topic; }).length;
   var rows=found.slice(0,short?3:8).map(function(n){ var s=topic&&n.topic===topic;
-    return '<li'+(s?' class="same"':'')+'><b>'+esc(n.topic||'הערה')+'</b>'+(n.emp&&nrm(n.emp)!==nrm(emp)?' · '+esc(n.emp):'')+(n.amount?' · ₪'+esc(String(n.amount)):'')+' — '+esc(String(n.text||'').slice(0,short?90:180))+(n.by?' <small>('+esc(n.by)+')</small>':'')+(s?' <span class="tg">אותו נושא</span>':'')+'</li>'; }).join('');
-  return '<div class="ex'+(same?' warn':'')+'"><div class="eh">'+(same?'כבר יש הערה באותו נושא על '+esc(emp)+' '+where+' לשכר '+esc(ml)+' — לבדוק שזו לא אותה הערה.':'כבר כתוב על '+esc(emp)+' '+where+' לשכר '+esc(ml)+' ('+found.length+'):')+'</div><ul>'+rows+'</ul>'+(found.length>(short?3:8)?'<div class="eh">ועוד '+(found.length-(short?3:8))+'</div>':'')+'</div>'; }
+    return '<li'+(s?' class="same"':'')+'><b>'+esc(n.topic||'הערה')+'</b>'+(n.emp&&nrm(n.emp)!==nrm(emp)?' · '+esc(n.emp):'')+(n.amount?' · ₪'+esc(String(n.amount)):'')+' — '+esc(String(n.text||'').slice(0,short?90:180))+(n.by?' <small>('+esc(n.by)+')</small>':'')+(n.done?' <span class="tg">'+(pk?'טופל':'נבדק')+'</span>':'')+(s?' <span class="tg">אותו נושא</span>':'')+'</li>'; }).join('');
+  return '<div class="ex'+(same?' warn':'')+'"><div class="eh">'+(same?'כבר יש הערה באותו נושא על '+esc(emp)+' '+where+' לשכר '+esc(ml)+' — לבדוק שזו לא אותה הערה.':'כבר כתוב על '+esc(emp)+' '+where+' לשכר '+esc(ml)+' ('+found.length+'):')+'</div><ul>'+rows+'</ul>'+(found.length>(short?3:8)?'<div class="eh">ועוד '+(found.length-(short?3:8))+'</div>':'')+(found.cards>1?'<div class="es">השם מתאים ליותר מעובד אחד בפנקס — לבדוק על מי כל הערה.</div>':'')+(short?'':'<div class="es">'+chk+'</div>')+'</div>'; }
 function dSplit(x,lines,secs){
   var who=x.src==='wa'?(x.sender||(!x.grp&&x.chat)||''):(auto(x)?(x.sender||''):'');
   dlg('<h2>הערות שכר — '+lines.length+' שורות בהודעה</h2><div class="to" id="sTo"></div>'+
