@@ -97,6 +97,15 @@ button.card:hover{border-color:var(--acc)}
 .rc b{display:block;font:700 18px "Frank Ruhl Libre",serif;margin-bottom:6px}
 .rc a{display:block;color:var(--acc-ink);font-weight:600;text-decoration:none;padding:3px 0}
 .rc a:hover{text-decoration:underline}
+/* פיצול רשימה להערות */
+.dl.wide{width:min(1020px,100%)}
+.sp{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:var(--surf2);display:grid;grid-template-columns:176px 170px 210px 1fr;gap:8px;align-items:start}
+.sp.off{opacity:.55}
+.sp .in{margin:0}
+.sp textarea.in{min-height:44px;height:44px}
+.sp .wn{grid-column:1/-1;color:var(--urg);font-weight:600;font-size:14px}
+.spk{color:var(--ink3);font-size:14px;margin-top:10px}
+@media (max-width:820px){.sp{grid-template-columns:1fr 1fr}.sp textarea.in{grid-column:1/-1}}
 /* חלון */
 .ov{position:fixed;inset:0;background:rgba(38,33,28,.5);display:grid;place-items:center;padding:16px;z-index:20}
 .dl{width:min(620px,100%);max-height:92vh;overflow:auto;background:var(--surf);border-radius:14px;border:1px solid var(--line);padding:22px}
@@ -379,7 +388,7 @@ function rList(){
   $('ibMore').classList.toggle('hid',L.length<=LIM); $('ibMore').onclick=function(){ LIM+=60; rList(); };
   Object.keys(OPENED).forEach(function(id){ if(OPENED[id]) showMsgs(id,true); });
 }
-var DEST={task:'משימה בדף הבית',pinkas:'הערות השכר בפנקס',pay:'הערות השכר לחשבת'};
+var DEST={task:'משימה בדף הבית',pinkas:'הערות השכר בפנקס',pay:'הערות השכר לחשבת',multi:'הערות שכר ומשימות (כמה שורות)'};
 function card(x){
   var h='<article class="it'+(x.urgent&&x.status==='open'?' urg':'')+'" data-id="'+esc(x.id)+'"><div class="hd"><span class="who">'+esc(x.src==='wa'?(x.sender||(!x.grp&&x.chat)||'לא ידוע'):(x.emp||'בלי שם עובד'))+'</span>';
   if(x.src==='wa'){ if(x.grp) h+='<span>בקבוצה: '+esc(x.chat)+'</span>'; } else h+='<span class="tg">'+(x.src==='pinkas'?'הועבר מהפנקס':'הועבר מהערות השכר')+'</span>';
@@ -406,7 +415,7 @@ $('ibList').addEventListener('click',function(e){
   if(a==='msgs'){ OPENED[id]=!OPENED[id]; if(OPENED[id]) showMsgs(id); else el.querySelector('.ms').classList.add('hid'); }
   else if(a==='skip') act(x,'wa_inbox_set',{p_ids:[id],p_status:'irrelevant'},'סומן לא רלוונטי');
   else if(a==='undo') undo(x,false);
-  else if(a==='more') rpc('wa_inbox_again',{p_id:id}).then(function(j){ if(j&&j.ok){ mark(x,'open'); dNote(x); } else toast((j&&j.error)||'לא בוצע'); },function(e){ toast('לא בוצע: '+e.message); });
+  else if(a==='more') rpc('wa_inbox_again',{p_id:id}).then(function(j){ if(j&&j.ok){ mark(x,'open'); dNote(x,true); } else toast((j&&j.error)||'לא בוצע'); },function(e){ toast('לא בוצע: '+e.message); });
   else if(a==='note') dNote(x); else if(a==='task') dTask(x); else if(a==='rest') dRest(x);
 });
 function elOf(id){ var r=null; document.querySelectorAll('.it').forEach(function(e){ if(e.dataset.id===id) r=e; }); return r; }
@@ -416,7 +425,7 @@ function showMsgs(id,again){
   rpc('wa_inbox_msgs',{p_id:id}).then(function(j){ box.dataset.ok='1';
     if(j&&j.msgs&&j.msgs.length){ box.innerHTML=j.msgs.map(function(m){ return '<div class="m'+(m.me?' me':'')+(m['in']?' in':'')+'"><small>'+esc(m.me?'את':(m.sender||''))+' · '+fmtT(m.ts)+'</small>'+
         esc(m.text||'')+(m.file||(!m.text&&m.kind&&m.kind!=='text')?'<div><span class="tg">'+esc(m.file||({image:'תמונה',document:'מסמך',audio:'הקלטה',video:'סרטון'}[m.kind]||'קובץ'))+' — לבדוק בוואטסאפ</span></div>':'')+'</div>'; }).join(''); }
-    else if(j&&j.orig){ var o=j.orig.data||j.orig; box.innerHTML='<div class="m in"><small>'+esc((o.by||'')+' · '+(o.at||''))+'</small>'+esc(o.detail||o.text||'')+'</div>'; }
+    else if(j&&j.orig){ var o=j.orig.data||j.orig; box.innerHTML='<div class="m in"><small>'+esc((o.by||'')+' · '+(o.at||''))+'</small>'+esc(o.detail||o.text||'')+(o.roy_q?'<br><br><b>השאלות לרועי:</b><br>'+esc(o.roy_q).replace(/\? /g,'?<br>'):'')+'</div>'; }
     else box.textContent='אין הודעות להצגה.';
   },function(e){ box.textContent='לא נטען: '+e.message; });
 }
@@ -445,7 +454,80 @@ function opts(a,sel){ return a.map(function(o){ return '<option'+(o===sel?' sele
 function srcTxt(x){ return (x.txt&&String(x.txt).trim())||x.summary||''; }
 function defMonth(rest){ var d=new Date(Date.now()-10*864e5), m=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);
   var k=rest==='פאסטל'?'פאסטל':((rest==='אריאלה'||rest==='טופול')?'אריאלה וטופול':''), c=k&&D.pay_cur&&D.pay_cur[k]; return (c&&c>m)?c:m; }
-function dNote(x){
+/* רשימה בהודעה אחת (למשל «הערות שכר חודש דצמבר») → שורה לכל הערה. איילת עוברת, מתקנת, ולוחצת פעם אחת. */
+var BUL=/^[\s\u2060\u200e\u200f]*(?:[-–—•*·]|\d{1,2}[.)])\s*/;
+function splitLines(txt){ var raw=String(txt||'').split('\n'), any=raw.some(function(l){ return BUL.test(l)&&l.replace(BUL,'').trim(); }), out=[];
+  if(!any) return out;
+  raw.forEach(function(l){ var b=BUL.test(l), s=l.replace(BUL,'').replace(/[\u2060\u200e\u200f]/g,'').trim(); if(!s) return;
+    if(!b&&(/[:：]$/.test(s)||s.split(/\s+/).length<=2)) return;       /* כותרת / «בוקר טוב» */
+    out.push(s); });
+  return out; }
+var KW=/(גמר חשבון|בונוס|העלא|פדיון|חופש|השלמ|מחלה|מילואים|תוספת|מפרעה|שעות)/;
+function guessEmp(s,names){ var best=''; (names||[]).forEach(function(n){ if(n&&n.length>best.length&&s.indexOf(n)>=0) best=n; }); if(best) return best;
+  var m=/^([א-ת'"״׳]+(?: [א-ת'"״׳]+){1,2}?)\s*(?:[-–—:]|גמר חשבון|בונוס|העלא|פדיון|חופש|השלמ|מחלה|מילואים|תוספת|מפרעה)/.exec(s); if(m&&!KW.test(m[1])&&!/^(להוריד|להוסיף|לשלם|לבדוק|כל|גם)$/.test(m[1].split(' ')[0])) return m[1].trim();
+  m=/ ל([א-ת'"״׳]+ [א-ת'"״׳]+)$/.exec(s); if(m&&/גמר חשבון|בונוס|העלא/.test(s)) return m[1].trim(); return ''; }
+function guessTopic(s,pk){ if(/גמר חשבון/.test(s)) return pk?'מתפטרים ומפוטרים- גמר חשבון':'גמר חשבון'; if(/העלא/.test(s)) return pk?'העלאות שכר':'עדכוני שכר';
+  if(/בונוס|תוספת/.test(s)) return pk?'תוספות שכר ובונוסים':'בונוסים חד פעמיים'; if(/חופש|פדיון/.test(s)&&pk) return 'ניצול ימי חופש'; if(/מחלה/.test(s)&&pk) return 'מחלה';
+  if(/מילואים/.test(s)) return 'מילואים'; return pk?'כללי':'הערות שוטפות'; }
+var EMPS={};
+function empNames(code){ if(!code) return Promise.resolve([]); if(EMPS[code]) return Promise.resolve(EMPS[code]);
+  return rest('GET','pinkas_notes?select=emp:data->>emp&rest=eq.'+code+'&limit=1000').then(function(r){ var s={}; (r||[]).forEach(function(o){ var n=String(o.emp||'').trim(); if(n.length>2) s[n]=1; }); return (EMPS[code]=Object.keys(s)); },function(){ return []; }); }
+function dSplit(x,lines){
+  var who=x.src==='wa'?(x.sender||(!x.grp&&x.chat)||''):'';
+  dlg('<h2>הערות שכר — '+lines.length+' שורות בהודעה</h2><div class="to" id="sTo"></div>'+
+   '<div class="row"><div><label for="sRest">מסעדה</label><select class="in" id="sRest"><option value="">לבחור…</option>'+opts(RESTS,x.rest)+'</select></div>'+
+   '<div><label for="sMon">חודש השכר</label><input class="in" type="month" id="sMon"></div></div>'+
+   '<div class="spk">לכל שורה בוחרים: הערת שכר (על עובד), לטיפולי (משימה שלך, נושא «שכר»), או לא להעביר. מה שמסומן הוא הצעה בלבד — אפשר לשנות כל שורה, ולתקן שם, נושא ונוסח.</div>'+
+   '<datalist id="sNames"></datalist><div id="sRows"></div>'+
+   '<div class="er" id="sEr"></div><div class="ft"><button class="btn pri" id="sOk"></button><button class="btn q" id="sOne">הערה אחת בלבד</button><button class="btn q" id="sNo">ביטול</button></div>');
+  document.querySelector('#dlg .dl').classList.add('wide');
+  var R=lines.map(function(s){ return {s:s,to:'',emp:'',topic:'',touched:false}; }), sure=false;
+  function pkOf(r){ return r==='אסא'||r==='צ\'אקולי'||r==='בית הקפה'; }
+  function draw(names){
+    var r=$('sRest').value, pk=pkOf(r);
+    $('sTo').textContent=!r?'קודם בוחרים מסעדה':(pk?'הערות שכר ייכנסו אל: הערות השכר בפנקס — '+(r==='אסא'?'אסא':'צ\'אקולי')+(r==='בית הקפה'?' (בית הקפה)':''):'הערות שכר ייכנסו אל: הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'))+' · משימות: למשימות בדף הבית';
+    $('sNames').innerHTML=(names||[]).map(function(n){ return '<option value="'+esc(n)+'">'; }).join('');
+    $('sRows').innerHTML=R.map(function(o,i){
+      if(!o.touched){ o.emp=guessEmp(o.s,names); o.to=o.emp?'note':''; o.topic=guessTopic(o.s,pk); }
+      else if((pk?TOPICS:SECS).indexOf(o.topic)<0) o.topic=guessTopic(o.s,pk);
+      var unk=o.to==='note'&&pk&&o.emp&&names&&names.length&&names.indexOf(o.emp)<0, miss=o.to==='note'&&pk&&!o.emp;
+      return '<div class="sp'+(o.to==='skip'?' off':'')+'" data-i="'+i+'">'+
+        '<select class="in" data-f="to" aria-label="לאן">'+(o.to===''?'<option value="" selected>לבחור…</option>':'')+'<option value="note"'+(o.to==='note'?' selected':'')+'>הערת שכר</option><option value="task"'+(o.to==='task'?' selected':'')+'>לטיפולי (משימה)</option><option value="skip"'+(o.to==='skip'?' selected':'')+'>לא להעביר</option></select>'+
+        '<input class="in" data-f="emp" list="sNames" placeholder="שם העובד" aria-label="שם העובד" value="'+esc(o.emp)+'"'+(o.to==='note'?'':' disabled')+'>'+
+        '<select class="in" data-f="topic" aria-label="'+(pk?'נושא':'סעיף')+'"'+(o.to==='note'?'':' disabled')+'>'+opts(pk?TOPICS:SECS,o.topic)+'</select>'+
+        '<textarea class="in" data-f="s" aria-label="נוסח">'+esc(o.s)+'</textarea>'+
+        (o.to===''?'<div class="wn">לא זוהה שם עובד — צריך לבחור: הערת שכר, לטיפולי או לא להעביר</div>':'')+(miss?'<div class="wn">חסר שם עובד — בלי שם השורה לא תעבור</div>':(unk?'<div class="wn">השם לא מוכר בהערות הפנקס — לבדוק שהוא כתוב נכון</div>':''))+'</div>'; }).join('');
+    count(); }
+  function count(){ var n=R.filter(function(o){ return o.to==='note'; }).length, k=R.filter(function(o){ return o.to==='task'; }).length;
+    sure=false; $('sOk').textContent=(n||k)?('להעביר: '+(n?n+' הערות שכר':'')+(n&&k?' + ':'')+(k?k+' משימות':'')):'אין מה להעביר'; $('sOk').disabled=!(n||k); }
+  var NM=[];
+  function reload(){ var r=$('sRest').value, code=r==='אסא'?'asa':((r==='צ\'אקולי'||r==='בית הקפה')?'chakoli':''); $('sMon').value=defMonth(r);
+    return empNames(code).then(function(n){ NM=n; draw(n); }); }
+  $('sRest').onchange=reload; reload();
+  $('sRows').addEventListener('input',function(e){ var el=e.target, w=el.closest('.sp'); if(!w||!el.dataset.f) return; var o=R[+w.dataset.i]; o.touched=true; o[el.dataset.f]=el.value; if(el.dataset.f==='s'||el.dataset.f==='emp'){ sure=false; count(); } });
+  $('sRows').addEventListener('change',function(e){ var el=e.target; if(el.dataset.f==='to'||el.dataset.f==='emp') draw(NM); });
+  $('sNo').onclick=function(){ dlg(''); }; $('sOne').onclick=function(){ dNote(x,true); };
+  $('sOk').onclick=function(){ var b=this, r=$('sRest').value, pk=pkOf(r), mon=$('sMon').value, rows=[], bad='';
+    if(!r){ $('sEr').textContent='צריך לבחור מסעדה'; return; }
+    R.forEach(function(o,i){ var s=String(o.s||'').trim(), e=String(o.emp||'').trim(); if(o.to==='skip') return;
+      if(o.to===''){ bad=bad||('שורה '+(i+1)+': צריך לבחור לאן היא הולכת'); return; }
+      if(!s){ bad=bad||('שורה '+(i+1)+': חסר נוסח'); return; }
+      if(o.to==='task') rows.push({to:'task',p:{title:s.slice(0,140),detail:(who?who+', '+fmtT(x.t1)+':\n':'')+s,rest:r,urgent:false,due:'',topic:'שכר'}});
+      else{ if(pk&&!e){ bad=bad||('שורה '+(i+1)+': חסר שם עובד'); return; } var p={rest:r,month:mon,text:s,emp:e}; if(pk){ p.topic=o.topic; p.amount=''; } else p.sec=o.topic; rows.push({to:'note',p:p}); } });
+    if(bad){ $('sEr').textContent=bad; return; }
+    if(!sure){ sure=true; var n=rows.filter(function(q){ return q.to==='note'; }).length, k=rows.length-n;
+      $('sEr').textContent='לאשר: '+(n?n+' הערות שכר ייכנסו ל'+(pk?'פנקס':'הערות השכר לחשבת'):'')+(n&&k?', ו-':'')+(k?k+' משימות ייווצרו':'')+'. לחיצה נוספת מעבירה.'; b.textContent='כן, להעביר'; return; }
+    b.disabled=true; rpc('wa_inbox_split',{p_id:x.id,p_rows:rows}).then(function(j){
+      if(j&&j.ok){ dlg(''); var last=rows[rows.length-1]; mark(x,'done',rows.length>1?'multi':(last.to==='task'?'task':(pk?'pinkas':'pay'))); toast('הועברו '+j.n+' שורות.'); }
+      else{ $('sEr').textContent=((j&&j.error)||'לא בוצע')+' — שום שורה לא הועברה.'; b.disabled=false; count(); } },
+      function(e){ $('sEr').textContent=e.message+' — שום שורה לא הועברה.'; b.disabled=false; count(); }); };
+}
+function dNote(x,one){
+  if(!one&&x.status==='open'){ var ls=splitLines(x.txt); if(ls.length>=2){
+      if(x.src!=='wa'){ dSplit(x,ls); return; }
+      /* ברשימה מגיעים רק 500 התווים הראשונים — לפיצול קוראים את ההודעות המלאות של הפנייה */
+      rpc('wa_inbox_msgs',{p_id:x.id}).then(function(j){ var full=((j&&j.msgs)||[]).filter(function(m){ return m['in']&&!m.me&&m.text; }).sort(function(a,b){ return a.ts<b.ts?-1:1; }).map(function(m){ return m.text; }).join('\n');
+        var l=splitLines(full); if(l.length<2) l=ls; dSplit(x,l); },function(){ dSplit(x,ls); }); return; } }
   dlg('<h2>הערת שכר</h2><div class="to" id="nTo"></div>'+
    (x.dup&&x.dup.length?'<div class="note">נראה שההודעה הזו כבר נכנסה להערות השכר דרך הבוט. כדאי לבדוק שם לפני שמוסיפים שוב.</div>':'')+
    '<div class="row"><div><label for="nRest">מסעדה</label><select class="in" id="nRest"><option value="">לבחור…</option>'+opts(RESTS,x.rest)+'</select></div>'+
