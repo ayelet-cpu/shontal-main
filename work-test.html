@@ -103,7 +103,7 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
  .r .who{grid-area:who}.r .t{grid-area:t;text-align:left}.r .what{grid-area:what}.r .st{grid-area:st}.r .acts{grid-area:acts;justify-content:stretch}.r .acts .qa{flex:1;padding:8px 6px}
  .r>.rc,.r .emp{display:none}.search{min-width:0;width:100%}.cmp{grid-template-columns:1fr}}
 </style></head><body>
-<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.7 · הכפתורים מחוברים, השמירה חסומה · מקור מלא לפריטי מייל, פנקס והערות שכר</span></div>
+<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.8 · הכפתורים מחוברים, השמירה חסומה · מקור מלא לפריטי מייל, פנקס והערות שכר</span></div>
 <div class="wrap">
 <div class="top"><h1>תיבת המיון — טבלה</h1><span class="done" id="done">נבחרו בבדיקה: 0</span>
  <div class="topbtn"><button class="btn" id="bRecent">פעולות אחרונות (0)</button><button class="btn" id="bMuted">שולחים מושתקים (0)</button></div></div>
@@ -218,7 +218,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-01g', VIEWK='inbox-test-view';
+var VER='2027-01-01h', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -263,12 +263,13 @@ function srcNorm(x,j){ var o=(j&&j.orig)||{}, d=o.data||{}, R={label:SRCL[x.src]
   else if(x.src==='pinkas'){ R.head=[['נכתב על ידי',d.by],['נרשם בפנקס',d.at?(/^\d{4}-\d\d-\d\d$/.test(d.at)?(+d.at.slice(8))+'.'+(+d.at.slice(5,7))+'.'+d.at.slice(0,4):fmtT(d.at)):''],['אל',d.to]]; R.text=d.detail||''; R.textLbl='הנוסח כפי שנשמר בפנקס'; R.monthF='y, m'; R.month=(d.y&&d.m)?d.y+'-'+p2(+d.m):''; R.topic=d.topic||''; R.emp=d.emp||''; }
   else if(x.src==='paynote'){ R.head=[['מסעדה',o.rest],['נכתב',o.created_at?fmtT(o.created_at):'']]; R.text=o.text||''; R.textLbl='הנוסח כפי שנשמר בהערות השכר'; R.month=o.month||''; R.sec=o.sec||''; R.roy=o.roy_q||''; }
   else { R.head=[['מאת',o.from||o.by],['נושא',o.subject||o.title]]; R.text=o.detail||o.text||''; R.textLbl='הנוסח כפי שנשמר'; R.month=o.month||''; R.sec=o.sec||''; R.lines=(o.lines||[]).filter(function(l){ return l&&l.text; }); }
-  if(!/^20\d\d-\d\d$/.test(R.month)) R.month=''; return R; }
+  if(!/^20\d\d-\d\d$/.test(R.month)) R.month='';
+  R.byClaude=moved(x)&&/קלוד/.test(String(d.by||x.sender||'')); return R; }
 function srcBox(x,R,pk){ if(!R) return '';
   if(R.loading) return '<div class="srcb"><div class="hint">טוענת את המקור…</div></div>';
   if(R.err) return '<div class="warn">לא הצלחתי לטעון את המקור ('+esc(R.err)+'). בחלון מוצג רק מה שיש ברשימה — לא לסמוך עליו כמקור.</div>';
   var miss='<span class="miss">חסר במקור</span>', fld=function(l,v){ return '<div><span>'+l+'</span>'+(v?esc(v)+' <small>מהמקור</small>':miss)+'</div>'; };
-  return '<div class="srcb"><b>המקור: '+esc(R.label)+'</b>'+R.head.filter(function(h){return h[1];}).map(function(h){ return '<div><span>'+esc(h[0])+'</span>'+esc(h[1])+'</div>'; }).join('')+
+  return '<div class="srcb"><b>המקור: '+esc(R.label)+'</b>'+(R.byClaude?'<div class="warn">זו תזכורת שנכתבה על ידי קלוד לבקשת איילת, ולא הודעה מקורית של מנהל או עובד.</div>':'')+R.head.filter(function(h){return h[1];}).map(function(h){ return '<div><span>'+esc(h[0])+'</span>'+esc(h[1])+'</div>'; }).join('')+
     '<div class="stl">'+esc(R.textLbl)+'</div><div class="stx">'+(R.text?esc(R.text):miss)+'</div>'+
     (R.lines.length?'<div class="stl">ההערות שברשימה ('+R.lines.length+')</div><ul class="ctx">'+R.lines.map(function(l){ return '<li>'+(l.sec?'<b>'+esc(l.sec)+'</b> — ':'')+esc(l.text)+'</li>'; }).join('')+'</ul>':'')+
     (R.roy?'<div class="stl">השאלות לרועי</div><div class="stx">'+esc(R.roy)+'</div>':'')+
