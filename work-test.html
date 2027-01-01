@@ -84,7 +84,9 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
 .srcb{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--surf2);font-size:13.5px}
 .srcb>b{display:block;margin-bottom:4px}.srcb>div>span{display:inline-block;min-width:118px;color:var(--ink3)}.srcb small{color:var(--ink3);margin-inline-start:4px}
 .srcb .stl{margin-top:6px;font-size:12.5px;color:var(--ink3)}.srcb .stx{white-space:pre-line;max-height:220px;overflow:auto;padding:4px 0}
-.miss{color:var(--urg);font-weight:600}.sum{font-size:12.5px;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miss{color:var(--urg);font-weight:600}
+.nt{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}.nt textarea{min-height:64px}.prev .pit{border-top:1px solid var(--line);margin-top:6px;padding-top:4px}
+#origTxt{max-height:260px;user-select:text}.sum{font-size:12.5px;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lnk{all:unset;cursor:pointer;font-weight:700;color:var(--acc-ink);border-bottom:1px dotted var(--acc)}
 .tabs{flex-wrap:wrap;align-items:center}.vsw{margin-right:auto;display:flex;gap:6px;align-items:center;font-size:13.5px;font-weight:700;color:var(--ink2)}
 @media(hover:hover){.r .sall{visibility:hidden}.r:hover .sall,.r.focus .sall,.r.open .sall{visibility:visible}}
@@ -103,7 +105,7 @@ h1{font-family:"Frank Ruhl Libre",serif;margin:0;font-size:26px}
  .r .who{grid-area:who}.r .t{grid-area:t;text-align:left}.r .what{grid-area:what}.r .st{grid-area:st}.r .acts{grid-area:acts;justify-content:stretch}.r .acts .qa{flex:1;padding:8px 6px}
  .r>.rc,.r .emp{display:none}.search{min-width:0;width:100%}.cmp{grid-template-columns:1fr}}
 </style></head><body>
-<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.8 · הכפתורים מחוברים, השמירה חסומה · מקור מלא לפריטי מייל, פנקס והערות שכר</span></div>
+<div class="testbar">גרסת בדיקה — נתונים אמיתיים, קריאה בלבד. שום לחיצה כאן לא נשמרת. לעבודה אמיתית: <a href="work.html">מרכז העבודה</a> <span style="opacity:.6;font-weight:500">· גרסה 1.9 · הכפתורים מחוברים, השמירה חסומה · מקור מלא לפריטי מייל, פנקס והערות שכר</span></div>
 <div class="wrap">
 <div class="top"><h1>תיבת המיון — טבלה</h1><span class="done" id="done">נבחרו בבדיקה: 0</span>
  <div class="topbtn"><button class="btn" id="bRecent">פעולות אחרונות (0)</button><button class="btn" id="bMuted">שולחים מושתקים (0)</button></div></div>
@@ -218,7 +220,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-01h', VIEWK='inbox-test-view';
+var VER='2027-01-02a', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -295,35 +297,54 @@ function taskDrawer(x,o){ var who=x.src==='wa'?(x.sender||''):(auto(x)?(x.sender
     '<div class="row" style="margin-top:8px"><label>מסעדה</label><select class="sel" id="tRest"><option value="">כללי</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
     '<label>לתאריך (לא חובה)</label><input class="inp" type="date" id="tDue" value="'+esc(due)+'" style="width:auto"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tUrg"'+(ur?' checked':'')+'> דחוף</label></div>'+
     '<div class="er" id="tEr"></div><div class="btns"><button class="btn main" data-save="task">לבדוק לפני שמירה</button><button class="btn" data-close>ביטול</button></div>'; }
-function payDrawer(x,o){ var f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), pk=PK.test(r), code=pcode(r), R=srcInfo(x), RM=R&&R.month||'', mon=(f.monOk&&f.mon)||RM||f.mon||defMonth(r);
+/* הערות שכר (איילת 2.1.2027: «אני פשוט אעתיק מה שאני רוצה מתוך ההודעה המקורית ואפצל לכמה הודעות שאני רוצה»):
+   למעלה ההודעה המקורית המלאה (לא משתנה, אפשר לסמן ולהעתיק), מתחת הערות ריקות — כמה שרוצים, לכל אחת עובד/נושא/נוסח או «משימה». שום דבר לא ממולא מראש. */
+function newNote(){ return {to:'note',emp:'',free:false,top:null,txt:'',amt:''}; }
+function origFull(x,R){ if(x.src!=='wa') return (R&&R.text)||x.tx||'';
+  var m=MSGS[x.id]; if(m&&m.msgs){ var t=m.msgs.filter(function(z){ return z['in']&&!z.me&&z.text; }).sort(function(a,b){ return a.ts<b.ts?-1:1; }).map(function(z){ return z.text; }).join('\n'); if(t) return t; }
+  return x.tx||''; }
+function payDrawer(x,o){ var f=o.f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), pk=PK.test(r), code=pcode(r), R=srcInfo(x), RM=R&&R.month||'', mon=(f.monOk&&f.mon)||RM||f.mon||defMonth(r);
+  if(!f.items) f.items=[newNote()];
+  if(R&&R.loading) return '<h4>הערת שכר</h4>'+srcBox(x,R)+'<div class="btns"><button class="btn" data-close>ביטול</button></div>';
+  if(x.src==='wa'&&(x.tx||'').length>=500&&!MSGS[x.id]) loadMsgs(x);
   var monSrc=!!RM&&mon===RM&&!f.monOk; o.monNeed=!RM&&!f.monOk; o.monSrc=monSrc;
   var tdef=pk?(R&&TOPICS.indexOf(R.topic)>=0?R.topic:(TOPICS.indexOf(x.orig_topic)>=0?x.orig_topic:'כללי')):(R&&SECS.indexOf(R.sec)>=0?R.sec:'הערות שוטפות');
-  var em=code?(EMPS[code]||null):[], emp=f.emp!=null?f.emp:'', top=f.top||tdef, txt=f.txt!=null?f.txt:(x.src==='wa'?(x.summary||srcTxt(x)):((R&&R.text)||srcTxt(x)));
-  if(R&&R.loading) return '<h4>הערת שכר</h4>'+srcBox(x,R)+'<div class="btns"><button class="btn" data-close>ביטול</button></div>';
-  if(code&&!em){ empNames(code).then(function(){ if(S.open&&S.open.id===x.id) rows(); }); }
+  var em=code?(EMPS[code]||null):[]; if(code&&!em){ empNames(code).then(function(){ if(S.open&&S.open.id===x.id) rows(); }); }
   var where=!r?'':(pk?'הערות השכר בפנקס — '+(r==='אסא'?'אסא':"צ'אקולי")+(r==='בית הקפה'?' (בית הקפה)':''):'הערות השכר לחשבת — '+(r==='פאסטל'?'פאסטל':'אריאלה וטופול'));
-  if(o.conf){ var c=o.conf; return '<h4>הערת שכר — לאשר?</h4>'+prevBox([['מסעדה',c.rest],['חודש השכר',c.month+(o.monSrc?' (מהמקור)':(RM||x.src!=='wa'?' (אושר ידנית — לא מהמקור)':''))],['עובד',c.emp||'—'],[pk?'נושא':'סעיף',pk?c.topic:c.sec],['סכום',c.amount||''],['נוסח',c.text]],where)+
-    (x.files&&pk?'<div class="warn">הקובץ שצורף בוואטסאפ לא יישמר עם ההערה בפנקס.</div>':'')+(pk?'<div class="warn">אחרי שמירה: החזרה לתיבה לא מוחקת את ההערה מהפנקס.</div>':'')+
-    '<div class="btns"><button class="btn main" data-ok="pay"'+(S.busy?' disabled':'')+'>לאשר ולשמור</button><button class="btn" data-back>לחזור לעריכה</button></div>'; }
-  var inList=em&&em.indexOf(emp)>=0, free=f.free||(!!emp&&!inList);
-  var ctx=''; o.same=0; if(r&&emp){ var vk=r+'|'+mon;
-    if(!(vk in CTXV)){ CTXV[vk]='l'; ctxLoad(r,mon).then(function(a){ CTXV[vk]=a||'x'; if(S.open&&S.open.id===x.id&&!S.open.conf) rows(); }); }
-    var lst=CTXV[vk]; if(lst==='x') ctx='<div class="note">לא הצלחתי לבדוק מה כבר כתוב על העובד.</div>'; else if(Array.isArray(lst)){ var fd=ctxFind(lst,emp), same=fd.filter(function(n){return n.topic===top;}).length; o.same=same;
-      ctx=fd.length?'<div class="'+(same?'warn':'note')+'">'+(same?'כבר יש הערה באותו נושא על '+esc(emp)+' לחודש הזה — לבדוק שזו לא אותה הערה.':'כבר כתוב על '+esc(emp)+' לחודש הזה ('+fd.length+'):')+'<ul class="ctx">'+fd.slice(0,6).map(function(n){ return '<li><b>'+esc(n.topic||'הערה')+'</b> — '+esc(String(n.text||'').slice(0,160))+(n.by?' <small>('+esc(n.by)+')</small>':'')+'</li>'; }).join('')+'</ul></div>'
-        :'<div class="note">לא נמצאה הערה על '+esc(emp)+' '+(pk?'בפנקס':'בהערות השכר לחשבת')+' לחודש הזה.</div>'; } }
+  if(o.conf){ var c=o.conf, one=c.rows.length===1;
+    return '<h4>'+(one?(c.rows[0].to==='task'?'משימה':'הערת שכר'):c.rows.length+' פריטים')+' — לאשר?</h4><div class="prev"><b>זה מה שהיה נכתב'+(where?' — '+esc(where):'')+'</b>'+
+      '<div><span>מסעדה</span>'+esc(r)+'</div><div><span>חודש השכר</span>'+esc(mon)+(o.monSrc?' (מהמקור)':(RM||x.src!=='wa'?' (אושר ידנית — לא מהמקור)':''))+'</div>'+
+      c.rows.map(function(q,i){ var p=q.p; return '<div class="pit"><b>'+(i+1)+'. '+(q.to==='task'?'משימה (המשימות בדף הבית)':'הערת שכר')+'</b>'+(q.to==='task'?'<div><span>כותרת</span>'+esc(p.title)+'</div>':'<div><span>עובד</span>'+esc(p.emp||'—')+'</div><div><span>'+(pk?'נושא':'סעיף')+'</span>'+esc(pk?p.topic:p.sec)+'</div>'+(p.amount?'<div><span>סכום</span>'+esc(p.amount)+'</div>':''))+'<div><span>נוסח</span>'+esc(q.to==='task'?p.detail:p.text)+'</div></div>'; }).join('')+
+      '<div class="blk">השמירה חסומה בגרסת הבדיקה — שום דבר לא נכתב.</div></div>'+
+      (x.files&&pk?'<div class="warn">הקובץ שצורף בוואטסאפ לא יישמר עם ההערה בפנקס.</div>':'')+(pk?'<div class="warn">אחרי שמירה: החזרה לתיבה לא מוחקת הערה מהפנקס.</div>':'')+
+      '<div class="btns"><button class="btn main" data-ok="pay"'+(S.busy?' disabled':'')+'>לאשר ולשמור</button><button class="btn" data-back>לחזור לעריכה</button></div>'; }
+  var org=origFull(x,R), anySame=0;
+  var items=f.items.map(function(it,i){ var isT=it.to==='task', emp=it.emp||'', top=it.top||tdef, inList=em&&em.indexOf(emp)>=0, free=it.free||(!!emp&&!inList), ctx=''; it.same=0;
+    if(!isT&&r&&emp){ var vk=r+'|'+mon; if(!(vk in CTXV)){ CTXV[vk]='l'; ctxLoad(r,mon).then(function(a){ CTXV[vk]=a||'x'; if(S.open&&S.open.id===x.id&&!S.open.conf) rows(); }); }
+      var lst=CTXV[vk]; if(lst==='x') ctx='<div class="note">לא הצלחתי לבדוק מה כבר כתוב על העובד.</div>'; else if(Array.isArray(lst)){ var fd=ctxFind(lst,emp), same=fd.filter(function(n){return n.topic===top;}).length; it.same=same; anySame+=same;
+        ctx=fd.length?'<div class="'+(same?'warn':'note')+'">'+(same?'כבר יש הערה באותו נושא על '+esc(emp)+' לחודש הזה — לבדוק שזו לא אותה הערה.':'כבר כתוב על '+esc(emp)+' לחודש הזה ('+fd.length+'):')+'<ul class="ctx">'+fd.slice(0,6).map(function(n){ return '<li><b>'+esc(n.topic||'הערה')+'</b> — '+esc(String(n.text||'').slice(0,160))+(n.by?' <small>('+esc(n.by)+')</small>':'')+'</li>'; }).join('')+'</ul></div>'
+          :'<div class="note">לא נמצאה הערה על '+esc(emp)+' '+(pk?'בפנקס':'בהערות השכר לחשבת')+' לחודש הזה.</div>'; } }
+    var empH=isT?'':'<label>עובד</label>'+(code&&!em?'<span class="hint">טוענת את רשימת העובדים מהפנקס…</span>':(code&&!free?'<select class="sel" id="pEmp_'+i+'"><option value="">בחירה מהרשימה…</option>'+em.map(function(e){return '<option'+(e===emp?' selected':'')+'>'+esc(e)+'</option>';}).join('')+'<option value="__free">לא ברשימה — לכתוב שם</option></select>'
+        :'<input class="inp" id="pFree_'+i+'" value="'+esc(emp)+'" placeholder="שם העובד" style="width:auto;min-width:200px">'+(code?'<button class="lnk" data-list="'+i+'">לבחור מהרשימה</button>':'')))+
+      (i===0&&R&&R.emp&&!emp?'<button class="lnk" data-sugg="'+esc(R.emp)+'" data-i="0">במקור רשום: '+esc(R.emp)+' — לבחור</button>':'')+
+      '<label>'+(pk?'נושא':'סעיף')+'</label><select class="sel" id="pTop_'+i+'">'+(pk?TOPICS:SECS).map(function(q){return '<option'+(q===top?' selected':'')+'>'+esc(q)+'</option>';}).join('')+'</select>'+
+      (pk?'<label>סכום</label><input class="inp" id="pAmt_'+i+'" inputmode="decimal" dir="ltr" value="'+esc(it.amt||'')+'" style="width:100px">':'');
+    return '<div class="nt"><div class="row"><b>'+(i+1)+'.</b><select class="sel" id="pTo_'+i+'"><option value="note"'+(isT?'':' selected')+'>הערת שכר</option><option value="task"'+(isT?' selected':'')+'>משימה (לטיפולי)</option></select>'+
+      (f.items.length>1?'<button class="lnk" data-rm="'+i+'">להסיר</button>':'')+'</div>'+(empH?'<div class="row">'+empH+'</div>':'')+
+      (!isT&&code&&free&&emp?'<div class="warn">השם לא ברשימת הפנקס: ההערה תישמר לפי השם שכתבת, בלי קישור לכרטיס.</div>':'')+ctx+
+      '<textarea class="inp" id="pTxt_'+i+'" placeholder="להדביק כאן את מה שרלוונטי מההודעה">'+esc(it.txt||'')+'</textarea>'+
+      '<div class="sum"><button class="lnk" data-fill="'+i+'">להדביק כאן את כל ההודעה</button></div></div>'; }).join('');
+  o.same=anySame;
   return '<h4>הערת שכר'+(where?' — תיכנס אל: '+esc(where):'')+'</h4>'+srcBox(x,R,pk)+
+    (x.src==='wa'?'<div class="srcb"><b>ההודעה המקורית — אפשר לסמן ולהעתיק ממנה</b><div class="stx" id="origTxt">'+(org?esc(org):'<span class="miss">אין טקסט בהודעה</span>')+'</div>'+
+      (MSGS[x.id]==='l'?'<div class="hint">טוענת את ההודעה המלאה…</div>':'')+(org?'<button class="lnk" data-copyorig>להעתיק את כל ההודעה</button>':'')+(x.s&&x.s!==org?'<div class="sum">סיכום הבוט (לא חלק מההודעה): '+esc(x.s)+'</div>':'')+'</div>':
+      (org?'<div class="sum"><button class="lnk" data-copyorig>להעתיק את כל הנוסח</button></div>':''))+
     '<div class="row"><label>מסעדה</label><select class="sel" id="pRest"><option value="">בחירה…</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
-    '<label>חודש השכר</label><input class="inp" type="month" id="pMon" value="'+esc(mon)+'" style="width:auto">'+(R&&!R.loading?(monSrc?'<span class="hint">מהמקור</span>':(RM&&!f.monOk?'':(f.monOk?'<span class="hint">אושר ידנית</span>':'<span class="miss">הצעה לפי התאריך — לא מהמקור</span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pMonOk"> אישרתי את החודש</label>'))):'')+
-    '<label>'+(pk?'נושא':'סעיף')+'</label><select class="sel" id="pTop">'+(pk?TOPICS:SECS).map(function(q){return '<option'+(q===top?' selected':'')+'>'+esc(q)+'</option>';}).join('')+'</select></div>'+
-    '<div class="row"><label>עובד</label>'+(code&&!em?'<span class="hint">טוענת את רשימת העובדים מהפנקס…</span>':(code&&!free?'<select class="sel" id="pEmp"><option value="">בחירה מהרשימה…</option>'+em.map(function(e){return '<option'+(e===emp?' selected':'')+'>'+esc(e)+'</option>';}).join('')+'<option value="__free">לא ברשימה — לכתוב שם</option></select>'
-      :'<input class="inp" id="pFree" value="'+esc(emp)+'" placeholder="שם העובד כפי שכתוב בהודעה" style="width:auto;min-width:220px">'+(code?'<button class="lnk" data-list>לבחור מהרשימה</button>':'')))+
-    (R&&R.emp&&!emp?'<button class="lnk" data-sugg="'+esc(R.emp)+'">במקור רשום: '+esc(R.emp)+' — לבחור</button>':(x.emp&&!emp?'<button class="lnk" data-sugg="'+esc(x.emp)+'">הבוט הציע: '+esc(x.emp)+' — לבחור</button>':''))+(pk?'<label>סכום (לא חובה)</label><input class="inp" id="pAmt" inputmode="decimal" dir="ltr" value="'+esc(f.amt||'')+'" style="width:110px">':'')+'</div>'+
-    (code&&free&&emp?'<div class="warn">השם לא ברשימת הפנקס: ההערה תישמר לפי השם שכתבת, בלי קישור לכרטיס.</div>':'')+ctx+
+    '<label>חודש השכר</label><input class="inp" type="month" id="pMon" value="'+esc(mon)+'" style="width:auto">'+(R&&!R.loading?(monSrc?'<span class="hint">מהמקור</span>':(RM&&!f.monOk?'':(f.monOk?'<span class="hint">אושר ידנית</span>':'<span class="miss">הצעה לפי התאריך — לא מהמקור</span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pMonOk"> אישרתי את החודש</label>'))):'')+'</div>'+
+    (x.emp?'<div class="sum">הבוט זיהה: '+esc(x.emp)+' — לא נבחר לבד.</div>':'')+items+
+    '<div class="btns"><button class="btn" data-add>＋ עוד הערה</button></div>'+
     (x.files&&pk?'<div class="warn">יש כאן '+(x.files===1?'קובץ':x.files+' קבצים')+'. בפנקס הקובץ היום לא יישמר עם ההערה — הוא נשאר רק בוואטסאפ.</div>':'')+
-    (x.s&&x.tx&&x.s!==x.tx&&txt===(x.summary||'')?'<div class="sum">הנוסח כאן הוא סיכום הבוט — לבדוק לפני שמירה. <button class="lnk" data-origin="'+x.id+'" data-to="pTxt">להכניס את ההודעה המקורית במקום</button></div>':'')+
-    (R&&!R.loading&&!R.text&&f.txt==null?'<div class="warn">אין נוסח במקור. הנוסח כאן הוא סיכום הבוט — לבדוק ולתקן לפני שמירה.</div>':'')+
-    '<textarea class="inp" id="pTxt">'+esc(txt)+'</textarea>'+
-    '<div class="er" id="pEr"></div><div class="btns" style="margin-top:8px"><button class="btn main" data-save="pay">'+(o.sameOk?'להוסיף בכל זאת — לבדוק לפני שמירה':'לבדוק לפני שמירה')+'</button><button class="btn" data-close>ביטול</button></div>'; }
+    '<div class="er" id="pEr"></div><div class="btns" style="margin-top:8px"><button class="btn main" data-save="pay">'+(o.sameOk?'להמשיך בכל זאת — לבדוק לפני שמירה':'לבדוק לפני שמירה')+'</button><button class="btn" data-close>ביטול</button></div>'; }
 var CTXV={};
 function drawer(x){ var o=S.open, h='';
   if(o.mode==='view'){
@@ -390,22 +411,34 @@ function open(x,mode){ S.open=(S.open&&S.open.id===x.id&&S.open.mode===mode)?nul
 function save(kind){ grab(); var x=byId(S.open.id), o=S.open, f=o.f||{};
   if(kind==='task'){ var p={title:(f.title||'').trim(),detail:(f.detail||'').trim(),rest:f.rest||'',urgent:!!f.urgent,due:f.due||'',topic:x.pay?'שכר':(STOPIC[x.src]||'וואטסאפ')};
     if(!p.title){ $('tEr').textContent='חסרה כותרת'; return; } o.conf=p; rows(); return; }
-  var r=f.rest||'', pk=PK.test(r), p2={rest:r,month:f.mon||defMonth(r),text:(f.txt||'').trim(),emp:(f.emp||'').trim()};
-  if(pk){ p2.topic=f.top||'כללי'; p2.amount=(f.amt||'').trim(); } else p2.sec=f.top||'הערות שוטפות';
-  if(!r){ $('pEr').textContent='צריך לבחור מסעדה'; return; } if(pk&&!p2.emp){ $('pEr').textContent='בפנקס הערה נרשמת על עובד — צריך לבחור או לכתוב את שמו'; return; }
-  if(!p2.text){ $('pEr').textContent='חסר נוסח ההערה'; return; }
-  if(o.monNeed&&x.src!=='wa'){ $('pEr').textContent='החודש לא הגיע מהמקור — צריך לבדוק אותו ולסמן «אישרתי את החודש», או לבחור חודש בעצמך.'; return; }
-  if(o.same&&!o.sameOk){ o.sameOk=true; rows(); $('pEr').textContent='כבר יש הערה באותו נושא על העובד לחודש הזה. לחיצה נוספת ממשיכה בכל זאת.'; return; }
-  o.conf=p2; rows(); }
+  var r=f.rest||x.rest||'', pk=PK.test(r), mon=$('pMon').value, who=x.src==='wa'?(x.sender||''):(x.sender||SRCL[x.src]||''), out=[], bad='';
+  if(!r){ $('pEr').textContent='צריך לבחור מסעדה'; return; }
+  (f.items||[]).forEach(function(it,i){ var t=String(it.txt||'').trim(), e=String(it.emp||'').trim(), n=(i+1)+'. ';
+    if(!t){ bad=bad||(n+'חסר נוסח — להדביק את מה שרלוונטי מההודעה'); return; }
+    if(it.to==='task'){ out.push({to:'task',p:{title:t.slice(0,140),detail:(who?who+', '+fmtT(x.t1)+':\n':'')+t,rest:r,urgent:false,due:'',topic:'שכר'}}); return; }
+    if(pk&&!e){ bad=bad||(n+'בפנקס הערה נרשמת על עובד — צריך לבחור או לכתוב את שמו'); return; }
+    var p={rest:r,month:mon,text:t,emp:e}; if(pk){ p.topic=it.top||$('pTop_'+i).value||'כללי'; p.amount=String(it.amt||'').trim(); } else p.sec=it.top||$('pTop_'+i).value||'הערות שוטפות'; out.push({to:'note',p:p}); });
+  if(bad){ $('pEr').textContent=bad; return; }
+  if(o.monNeed&&x.src!=='wa'&&out.some(function(q){return q.to==='note';})){ $('pEr').textContent='החודש לא הגיע מהמקור — צריך לבדוק אותו ולסמן «אישרתי את החודש», או לבחור חודש בעצמך.'; return; }
+  if(o.same&&!o.sameOk){ o.sameOk=true; rows(); $('pEr').textContent='כבר יש הערה באותו נושא על עובד לחודש הזה. לחיצה נוספת ממשיכה בכל זאת.'; return; }
+  o.conf={rows:out}; rows(); }
 function confirmSave(kind){ if(S.busy||!S.open||!S.open.conf) return; S.busy=true; var x=byId(S.open.id), c=S.open.conf; S.open.conf=null;
   if(kind==='task'){ would('wa_inbox_to_task',{p_id:x.id,p:c}); act([x],'משימה: '+c.title,'בגרסה הסופית: ההחזרה מוחקת את המשימה רק אם לא נערכה מאז'); }
+  else if(c.rows){ var q0=c.rows[0], pk0=PK.test((q0.p||{}).rest||'');
+    if(c.rows.length===1&&q0.to==='note'){ would('wa_inbox_to_note',{p_id:x.id,p:q0.p}); act([x],'הערת שכר: '+(q0.p.emp||'—')+' ('+q0.p.rest+')', pk0?'בגרסה הסופית: הערה בפנקס לא נמחקת מכאן — כדי לבטל מוחקים אותה בפנקס':'בגרסה הסופית: ההחזרה מוחקת את ההערה רק אם לא נערכה מאז',pk0); }
+    else if(c.rows.length===1){ would('wa_inbox_to_task',{p_id:x.id,p:q0.p}); act([x],'משימה: '+q0.p.title,'בגרסה הסופית: ההחזרה מוחקת את המשימה רק אם לא נערכה מאז'); }
+    else { would('wa_inbox_split',{p_id:x.id,p_rows:c.rows}); act([x],'פוצל ל-'+c.rows.length+' פריטים','בגרסה הסופית: ההחזרה לא מוחקת אף הערה או משימה — מוחקים כל אחת ביעד שלה',true); } }
   else { var pk=PK.test(c.rest); would('wa_inbox_to_note',{p_id:x.id,p:c}); act([x],'הערת שכר: '+(c.emp||'—')+' ('+c.rest+')', pk?'בגרסה הסופית: הערה בפנקס לא נמחקת מכאן — כדי לבטל מוחקים אותה בפנקס':'בגרסה הסופית: ההחזרה מוחקת את ההערה רק אם לא נערכה מאז',pk); }
   S.busy=false; }
 function loadMsgs(x){ MSGS[x.id]='l'; rows(); rpc('wa_inbox_msgs',{p_id:x.id}).then(function(j){ MSGS[x.id]=j&&j.ok?j:{err:(j&&j.error)||'לא נטען'}; rows(); },function(e){ MSGS[x.id]={err:e.message}; rows(); }); }
 document.addEventListener('click',function(e){ var b;
   if((b=e.target.closest('[data-tab]'))){ S.tab=b.dataset.tab; S.open=null; S.focus=-1; S.lim=STEP; document.querySelectorAll('[data-tab]').forEach(function(z){ z.classList.toggle('main',z===b); }); rows(); return; }
   if((b=e.target.closest('[data-origin]'))){ var xo=D.filter(function(z){return z.id===b.dataset.origin;})[0], ta=$(b.dataset.to); if(xo&&ta){ var Ro=SRCD[xo.id]; ta.value=(Ro&&Ro.text)||xo.tx; grab(); ta.focus(); } return; }
-  if((b=e.target.closest('[data-sugg]'))){ grab(); var nm=b.dataset.sugg, fo=S.open.f, el=EMPS[pcode(fo.rest)]; fo.emp=nm; fo.free=!(el&&el.indexOf(nm)>=0); S.open.sameOk=false; rows(); return; }
+  if((b=e.target.closest('[data-sugg]'))){ grab(); var nm=b.dataset.sugg, fo=S.open.f, el=EMPS[pcode(fo.rest)], ti=fo.items?fo.items[+(b.dataset.i||0)]:fo; ti.emp=nm; ti.free=!(el&&el.indexOf(nm)>=0); S.open.sameOk=false; rows(); return; }
+  if(e.target.closest('[data-add]')){ grab(); S.open.f.items.push(newNote()); S.open.sameOk=false; rows(); var ni=S.open.f.items.length-1; if($('pTxt_'+ni)) $('pTxt_'+ni).focus(); return; }
+  if((b=e.target.closest('[data-rm]'))){ grab(); S.open.f.items.splice(+b.dataset.rm,1); S.open.sameOk=false; rows(); return; }
+  if((b=e.target.closest('[data-fill]'))){ grab(); var xf=byId(S.open.id), tf=S.open.f.items[+b.dataset.fill], of=origFull(xf,srcInfo(xf)); tf.txt=tf.txt&&tf.txt.trim()?tf.txt.replace(/\s+$/,'')+'\n'+of:of; rows(); return; }
+  if(e.target.closest('[data-copyorig]')){ var xc=byId(S.open.id), oc=origFull(xc,srcInfo(xc)); (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(oc):Promise.reject()).then(function(){ toast('ההודעה הועתקה'); },function(){ toast('לא הצלחתי להעתיק — אפשר לסמן ולהעתיק ביד'); }); return; }
   if((b=e.target.closest('[data-vw]'))){ S.view=b.dataset.vw; try{ localStorage.setItem(VIEWK,S.view); }catch(_){} rows(); return; }
   if((b=e.target.closest('.g'))){ S.g=b.dataset.g; S.open=null; S.focus=-1; S.lim=STEP; rows(); return; }
   if((b=e.target.closest('.hd [data-s]'))){ if(S.sort===b.dataset.s) S.dir=-S.dir; else { S.sort=b.dataset.s; S.dir=-1; } rows(); return; }
@@ -417,7 +450,7 @@ document.addEventListener('click',function(e){ var b;
   if((b=e.target.closest('[data-save]'))){ save(b.dataset.save); return; }
   if((b=e.target.closest('[data-ok]'))){ confirmSave(b.dataset.ok); return; }
   if(e.target.closest('[data-back]')){ S.open.conf=null; rows(); return; }
-  if(e.target.closest('[data-list]')){ grab(); S.open.f.free=false; S.open.f.emp=''; rows(); return; }
+  if((b=e.target.closest('[data-list]'))){ grab(); var tl=S.open.f.items?S.open.f.items[+(b.dataset.list||0)]:S.open.f; tl.free=false; tl.emp=''; rows(); return; }
   if(e.target.closest('[data-close]')){ S.open=null; rows(); return; }
   if(false&&(b=e.target.closest('[data-sclose]'))){ var x0=byId(b.dataset.sclose), mine=D.filter(function(y){return y.who===x0.who&&y.status==='open'&&!LOC[y.id]&&!isMuted(y);}); act(mine,'לא רלוונטי — כל '+mine.length+' ההודעות'); return; }
   if((b=e.target.closest('[data-mute]'))){ var x1=byId(b.dataset.mute), sc=(document.querySelector('input[name=scope]:checked')||{}).value||'all', m={who:x1.who,chat:x1.chat,scope:sc};
@@ -431,11 +464,14 @@ document.addEventListener('click',function(e){ var b;
 });
 function grab(){ var o=S.open; if(!o) return; var f=o.f=o.f||{}, v=function(id){ var el=$(id); return el?el.value:null; };
   if(o.mode==='task'&&$('tTitle')){ f.title=v('tTitle'); f.detail=v('tDet'); f.rest=v('tRest'); f.due=v('tDue'); f.urgent=$('tUrg').checked; }
-  if(o.mode==='pay'&&$('pRest')){ f.rest=v('pRest'); f.mon=v('pMon'); f.top=v('pTop'); f.txt=v('pTxt'); if($('pAmt')) f.amt=v('pAmt'); if($('pFree')) f.emp=v('pFree').trim(); else if($('pEmp')&&$('pEmp').value!=='__free') f.emp=$('pEmp').value; } }
+  if(o.mode==='pay'&&$('pRest')){ f.rest=v('pRest'); f.mon=v('pMon'); (f.items||[]).forEach(function(it,i){ if(!$('pTo_'+i)) return; it.to=v('pTo_'+i); if($('pTop_'+i)) it.top=v('pTop_'+i); it.txt=v('pTxt_'+i); if($('pAmt_'+i)) it.amt=v('pAmt_'+i);
+    if($('pFree_'+i)) it.emp=v('pFree_'+i).trim(); else if($('pEmp_'+i)&&$('pEmp_'+i).value!=='__free') it.emp=$('pEmp_'+i).value; }); } }
 document.addEventListener('input',function(e){ if(S.open&&/^(t|p)[A-Z]/.test(e.target.id||'')) grab(); });
 document.addEventListener('change',function(e){ if(!S.open||!/^(t|p)[A-Z]/.test(e.target.id||'')) return; grab(); var f=S.open.f;
-  if(e.target.id==='pRest'){ f.emp=''; f.free=false; f.top=null; f.mon=null; f.monOk=false; S.open.sameOk=false; rows(); }
-  else if(e.target.id==='pEmp'){ if(e.target.value==='__free'){ f.free=true; f.emp=''; rows(); if($('pFree')) $('pFree').focus(); } else { f.emp=e.target.value; S.open.sameOk=false; rows(); } }
+  var mi=/^p(Emp|To|Top)_(\d+)$/.exec(e.target.id), it=mi&&f.items?f.items[+mi[2]]:null;
+  if(e.target.id==='pRest'){ (f.items||[]).forEach(function(q){ q.emp=''; q.free=false; q.top=null; }); f.mon=null; f.monOk=false; S.open.sameOk=false; rows(); }
+  else if(it&&mi[1]==='Emp'){ if(e.target.value==='__free'){ it.free=true; it.emp=''; rows(); if($('pFree_'+mi[2])) $('pFree_'+mi[2]).focus(); } else { it.emp=e.target.value; S.open.sameOk=false; rows(); } }
+  else if(it){ S.open.sameOk=false; rows(); }
   else if(e.target.id==='pMonOk'){ f.monOk=e.target.checked; rows(); }
   else if(e.target.id==='pMon'||e.target.id==='pTop'){ if(e.target.id==='pMon') f.monOk=true; S.open.sameOk=false; rows(); } });
 document.addEventListener('keydown',function(e){ var tg=e.target.tagName;
