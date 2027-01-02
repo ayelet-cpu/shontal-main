@@ -247,7 +247,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-02g', VIEWK='inbox-test-view';
+var VER='2027-01-02h', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -411,13 +411,13 @@ function payDrawer(x,o){ var f=o.f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), 
           (it.botMe&&!pk?'<div class="seg">מיון המייל סימן את השורה «מחוץ לתלוש» — אולי «רק לי». לא נבחר לבד.</div>':'')+ctx+'</div>'+
         '<div class="rwb">'+(pk?B('note','הערת שכר'):B('acc','לחשבת')+B('me','רק לי'))+B('task','משימה')+B('skip','לא צריך להעביר')+
           '<div class="rwl"><button class="lnk" data-rsplit="'+i+'">לפצל לשתיים</button>'+(it.copy?' · <button class="lnk" data-rdel="'+i+'">להסיר</button>':'')+(it.to?' · <button class="lnk" data-rd="'+i+'|">לבטל החלטה</button>':'')+'</div></div></div>'; }).join('');
-    o.same=sameR; o.ctxFail=failR; var tot=f.items.length, und=tot-nD;
+    o.same=sameR; o.ctxFail=failR; var tot=f.items.length, und=tot-nD, nCp=f.items.filter(function(q){ return q.copy; }).length;
     var slR=R&&!R.err?'<div class="sum" style="white-space:normal">המקור: '+esc(R.label)+R.head.filter(function(h){return h[1];}).slice(0,2).map(function(h){ return ' · '+esc(h[0])+': '+esc(h[1]); }).join('')+'</div>':'';
     return '<h4>הערות שכר'+(where?' — ייכנסו אל: '+esc(where):'')+'</h4>'+slR+filesBox(x)+
       '<div class="row"><label>מסעדה</label><select class="sel" id="pRest"><option value="">בחירה…</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
       '<label>חודש השכר</label><input class="inp" type="month" id="pMon" value="'+esc(mon)+'" style="width:auto;flex:none">'+(monSrc?'<span class="hint">מהמקור</span>':(f.monOk?'<span class="hint">אושר ידנית</span>':(RM?'':'<span class="miss">הצעה לפי התאריך — לא מהמקור</span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pMonOk"> אישרתי את החודש</label>')))+'</div>'+
       (Array.isArray(emR)?'<datalist id="empDl">'+emR.map(function(e){ return '<option value="'+esc(e)+'">'; }).join('')+'</datalist>':'')+
-      '<div class="rwh"><b>'+tot+' שורות</b><span>הוחלט על '+nD+' · בלי החלטה '+und+'</span>'+(und?'<span class="hint">את כל מה שבלי החלטה:</span>'+(pk?'<button class="lnk" data-rall="note">הערת שכר</button>':'<button class="lnk" data-rall="acc">לחשבת</button>')+'<button class="lnk" data-rall="skip">לא צריך להעביר</button>':'')+'</div>'+
+      '<div class="rwh"><b>'+(tot-nCp)+' שורות מהקובץ'+(nCp?' + '+nCp+(nCp===1?' שנוספה בפיצול':' שנוספו בפיצול'):'')+'</b><span>הוחלט על '+nD+' מתוך '+tot+' · בלי החלטה '+und+'</span>'+(und?'<span class="hint">את כל מה שבלי החלטה:</span>'+(pk?'<button class="lnk" data-rall="note">הערת שכר</button>':'<button class="lnk" data-rall="acc">לחשבת</button>')+'<button class="lnk" data-rall="skip">לא צריך להעביר</button>':'')+'</div>'+
       '<div class="hint">בכל שורה: שם העובד, הנוסח (אפשר לתקן), ומה לעשות איתה. שום דבר לא נבחר מראש'+(pk?'':'; לפאסטל אין רשימת עובדים — השם הוא ניחוש מתחילת השורה')+'.</div>'+
       rws+(x.files&&pk?'<div class="warn">יש כאן '+(x.files===1?'קובץ':x.files+' קבצים')+'. בפנקס הקובץ היום לא יישמר עם ההערה.</div>':'')+
       '<div class="er" id="pEr"></div><div class="btns" style="margin-top:8px"><button class="btn main" data-save="pay">'+(o.sameOk?'להמשיך בכל זאת — לבדוק לפני שמירה':'לבדוק לפני שמירה')+'</button><button class="btn" data-close>ביטול</button></div>'; }
