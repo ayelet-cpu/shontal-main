@@ -247,7 +247,7 @@ var G=[
  ['thx','תודה ותגובות קצרות',function(x){return /תודה|תגובה|שיחה כללית|ברכה/.test(x.topic||'');},'תודה / תגובה קצרה / שיחה כללית / ברכה. ייתכן שיש בהן אישור קצר.'],
  ['info','עדכונים ושיחות',function(x){return !isReq(x);},'לא דורש החלטה לפי הכללים של היום — מוסתר היום ממרכז העבודה.'],
  ['all','הכל',function(){return true;},'כל הפריטים הפתוחים מהצ׳אטים שבמעקב ומהאוטומציות.']];
-var VER='2027-01-02h', VIEWK='inbox-test-view';
+var VER='2027-01-02i', VIEWK='inbox-test-view';
 (function(){ if(/[?&]v=/.test(location.search)||location.protocol==='file:') return;
   fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){
     if(t.indexOf("VER='"+VER+"'")<0) location.replace(location.pathname+'?v='+Date.now()); }).catch(function(){}); })();
@@ -307,9 +307,12 @@ function srcBox(x,R,pk,noText){ if(!R) return '';
 /* איילת 2.1.2027 «ואיפה הקובץ או התמונה שהגיעה איתו?» — הקבצים של הפריט מוצגים בתוכו. קריאה בלבד. */
 var FILES={};
 function fileUrl(f){ var c=String(f.content||'').replace(/^data:[^,]*,/,'').replace(/\s+/g,''), bin=atob(c), n=bin.length, u=new Uint8Array(n); for(var i=0;i<n;i++) u[i]=bin.charCodeAt(i); return URL.createObjectURL(new Blob([u],{type:f.mime||'application/octet-stream'})); }
+/* רענון אחרי טעינה ברקע — בלי לאבד את השדה שבו היא מקלידה */
+function rowsKeep(){ var a=document.activeElement, id=a&&a.id, ss=null, se=null; try{ ss=a.selectionStart; se=a.selectionEnd; }catch(_){ } if(S.open&&S.open.f&&!S.open.conf) grab(); rows();
+  var n=id&&$(id); if(n&&n!==document.activeElement){ try{ n.focus({preventScroll:true}); if(ss!=null) n.setSelectionRange(ss,se); }catch(_){ } } }
 function filesBox(x){ if(x.src!=='wa'&&x.files&&SRCD[x.id]===undefined) srcInfo(x); var m=MSGS[x.id], Rf=SRCD[x.id], src=(Rf&&Rf.fileIds&&Rf.fileIds.length?Rf.fileIds:(m&&m.orig&&Array.isArray(m.orig.file_ids)?m.orig.file_ids:null)), ids=src?src.filter(function(v){ return /^\d+$/.test(String(v)); }):[];
   if(!ids.length) return ''; var F=FILES[x.id];
-  if(!F){ FILES[x.id]='l'; rget('mc_salary_files?select=id,name,mime,content&id=in.('+ids.join(',')+')').then(function(a){ FILES[x.id]=(a||[]).map(function(f){ try{ return {name:f.name,mime:f.mime||'',url:fileUrl(f)}; }catch(_){ return {name:f.name,mime:f.mime||'',bad:true}; } }); if(S.open&&S.open.id===x.id) rows(); },function(e){ FILES[x.id]={err:e.message}; if(S.open&&S.open.id===x.id) rows(); }); F='l'; }
+  if(!F){ FILES[x.id]='l'; rget('mc_salary_files?select=id,name,mime,content&id=in.('+ids.join(',')+')').then(function(a){ FILES[x.id]=(a||[]).map(function(f){ try{ return {name:f.name,mime:f.mime||'',url:fileUrl(f)}; }catch(_){ return {name:f.name,mime:f.mime||'',bad:true}; } }); if(S.open&&S.open.id===x.id) rowsKeep(); },function(e){ FILES[x.id]={err:e.message}; if(S.open&&S.open.id===x.id) rowsKeep(); }); F='l'; }
   var t='<b>'+(ids.length===1?'הקובץ שהגיע עם ההודעה':ids.length+' קבצים שהגיעו עם ההודעה')+'</b>';
   if(F==='l') return '<div class="fbx">'+t+'<span class="hint">טוענת…</span></div>';
   if(F.err) return '<div class="fbx">'+t+'<span class="miss">הקובץ לא נטען: '+esc(F.err)+'</span></div>';
@@ -394,8 +397,8 @@ function payDrawer(x,o){ var f=o.f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), 
       (x.files&&pk?'<div class="warn">הקובץ שצורף בוואטסאפ לא יישמר עם ההערה בפנקס.</div>':'')+(pk?'<div class="warn">אחרי שמירה: החזרה לתיבה לא מוחקת הערה מהפנקס.</div>':'')+
       '<div class="btns"><button class="btn main" data-ok="pay"'+(S.busy?' disabled':'')+'>לאשר ולשמור</button><button class="btn" data-back>לחזור לעריכה</button></div>'; }
   if(o.rowMode){ var nD=0, sameR=0, failR=0, last=null, vk=r+'|'+mon, isNote=function(it){ return it.to==='acc'||it.to==='me'||it.to==='note'; };
-    if(r&&f.items.some(function(it){ return isNote(it)&&it.emp; })&&!(vk in CTXV)){ CTXV[vk]='l'; ctxLoad(r,mon).then(function(a){ CTXV[vk]=a||'x'; if(S.open&&S.open.id===x.id&&!S.open.conf) rows(); }); }
-    var lst=CTXV[vk], emR=code?(EMPS[code]||null):null; if(code&&!emR){ empNames(code).then(function(){ if(S.open&&S.open.id===x.id&&!S.open.conf) rows(); }); }
+    if(r&&f.items.some(function(it){ return isNote(it)&&it.emp; })&&!(vk in CTXV)){ CTXV[vk]='l'; ctxLoad(r,mon).then(function(a){ CTXV[vk]=a||'x'; if(S.open&&S.open.id===x.id&&!S.open.conf) rowsKeep(); }); }
+    var lst=CTXV[vk], emR=code?(EMPS[code]||null):null; if(code&&!emR){ empNames(code).then(function(){ if(S.open&&S.open.id===x.id&&!S.open.conf) rowsKeep(); }); }
     var rws=f.items.map(function(it,i){ var top=it.top||(!pk&&SECS.indexOf(it.sec)>=0?it.sec:tdef), h='', ctx=''; if(it.to) nD++;
       if(it.sec&&it.sec!==last){ h='<div class="rwsec">'+esc(it.sec)+'</div>'; last=it.sec; }
       it.same=0; if(isNote(it)&&it.emp){ if(lst==='x') failR++; else if(Array.isArray(lst)){ var fd=ctxFind(lst,it.emp), sm=fd.filter(function(n){ return n.topic===top; }).length; it.same=sm; sameR+=sm;
@@ -417,7 +420,7 @@ function payDrawer(x,o){ var f=o.f=o.f||{}, r=f.rest!=null?f.rest:(x.rest||''), 
       '<div class="row"><label>מסעדה</label><select class="sel" id="pRest"><option value="">בחירה…</option>'+RESTS.map(function(q){return '<option'+(q===r?' selected':'')+'>'+q+'</option>';}).join('')+'</select>'+
       '<label>חודש השכר</label><input class="inp" type="month" id="pMon" value="'+esc(mon)+'" style="width:auto;flex:none">'+(monSrc?'<span class="hint">מהמקור</span>':(f.monOk?'<span class="hint">אושר ידנית</span>':(RM?'':'<span class="miss">הצעה לפי התאריך — לא מהמקור</span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pMonOk"> אישרתי את החודש</label>')))+'</div>'+
       (Array.isArray(emR)?'<datalist id="empDl">'+emR.map(function(e){ return '<option value="'+esc(e)+'">'; }).join('')+'</datalist>':'')+
-      '<div class="rwh"><b>'+(tot-nCp)+' שורות מהקובץ'+(nCp?' + '+nCp+(nCp===1?' שנוספה בפיצול':' שנוספו בפיצול'):'')+'</b><span>הוחלט על '+nD+' מתוך '+tot+' · בלי החלטה '+und+'</span>'+(und?'<span class="hint">את כל מה שבלי החלטה:</span>'+(pk?'<button class="lnk" data-rall="note">הערת שכר</button>':'<button class="lnk" data-rall="acc">לחשבת</button>')+'<button class="lnk" data-rall="skip">לא צריך להעביר</button>':'')+'</div>'+
+      '<div class="rwh"><b>'+(tot-nCp)+' שורות מהקובץ'+(nCp?' + '+nCp+(nCp===1?' שנוספה בפיצול':' שנוספו בפיצול'):'')+'</b><span>הוחלט על '+nD+' מתוך '+tot+' · בלי החלטה '+und+'</span>'+'</div>'+
       '<div class="hint">בכל שורה: שם העובד, הנוסח (אפשר לתקן), ומה לעשות איתה. שום דבר לא נבחר מראש'+(pk?'':'; לפאסטל אין רשימת עובדים — השם הוא ניחוש מתחילת השורה')+'.</div>'+
       rws+(x.files&&pk?'<div class="warn">יש כאן '+(x.files===1?'קובץ':x.files+' קבצים')+'. בפנקס הקובץ היום לא יישמר עם ההערה.</div>':'')+
       '<div class="er" id="pEr"></div><div class="btns" style="margin-top:8px"><button class="btn main" data-save="pay">'+(o.sameOk?'להמשיך בכל זאת — לבדוק לפני שמירה':'לבדוק לפני שמירה')+'</button><button class="btn" data-close>ביטול</button></div>'; }
